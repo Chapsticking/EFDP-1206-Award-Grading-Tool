@@ -37,6 +37,7 @@
   const fmt = n => Number(n).toFixed(2);
   const label = key => ({ current: 'Current EPB', previous1: 'Previous EPB', previous2: 'Two EPBs ago', EM: 'Executing the Mission', LP: 'Leading People', MR: 'Managing Resources', IU: 'Improving the Unit', HLR: 'Higher Level Reviewer' }[key] || key);
   const scoreOptions = (row, grader) => `<option value="" selected disabled>Choose a revised score</option>` + M.scoreValues.filter(n => !M.checkRevision(row, grader, n)).map(n => `<option value="${n}">${n}</option>`).join('');
+  const regradeOptions = score => `<option value="" selected disabled>Choose a revised score</option>` + M.scoreValues.filter(n => n !== Number(score)).map(n => `<option value="${n}">${n}</option>`).join('');
   function toast(message) { notice = message; render(); setTimeout(() => { if (notice === message) { notice = ''; const el = document.getElementById('notice'); if (el) el.textContent = ''; } }, 5000); }
   function event(type, data) { state.history.push({ at: now(), type, ...data }); }
   function scoreMap(report) { return Object.fromEntries(report.packages.map(p => [M.keyOf(p), Number(p.finalScore)])); }
@@ -58,7 +59,7 @@
     if (!state.config) return setup();
     const rows = M.rows(state), s = stats(rows);
     if (selected && !rows.some(r => r.key === selected)) selected = null;
-    app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>President's workspace</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions"><span class="saved">Saved on this device</span><button data-action="export" class="ghost">Export board record</button><button data-action="briefing" class="primary">Colonel briefing</button></div></header><div class="subbar"><a href="../index.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports · ${rows.length} packages</span><button data-action="settings">Allocations: ${state.config.pn} PN / ${state.config.mp} MP</button></div><main class="main"><section class="headline"><div><span class="eyebrow">BOARD DECISION WORKSPACE</span><h1>See the whole board.</h1><p>Compare final scores, read each grader’s rationale, and record split graders’ revised scores.</p></div><div class="headline-actions"><button data-action="import" class="primary">Import score files</button><button data-action="demo" class="secondary">Load five-grader demo</button></div></section><div class="metrics"><div class="metric"><span>Packages</span><strong>${rows.length}</strong></div><div class="metric"><span>Open splits</span><strong>${s.splits}</strong></div><div class="metric"><span>Cut-line ties</span><strong>${s.ties}</strong></div><div class="metric"><span>Board order</span><strong class="metric-status">${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</strong></div></div><nav class="tabs" aria-label="Board room views">${[['ranking','Ranking table'],['patterns','Grader patterns'],['history','Score history'],['briefing','Briefing view']].map(([id,name]) => `<button data-tab="${id}" class="${tab === id ? 'active' : ''}" aria-current="${tab === id ? 'page' : 'false'}">${name}</button>`).join('')}</nav>${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><div id="hover-preview" class="hover-preview" hidden></div></div>`;
+    app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>President's workspace</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions"><span class="saved">Saved on this device</span><button data-action="export" class="ghost">Export board record</button><button data-action="briefing" class="primary">Colonel briefing</button></div></header><div class="subbar"><a href="../index.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports · ${rows.length} packages</span><button data-action="settings">Allocations: ${state.config.pn} PN / ${state.config.mp} MP</button></div><main class="main"><section class="headline"><div><span class="eyebrow">BOARD DECISION WORKSPACE</span><h1>See the whole board.</h1><p>Compare final scores, read each grader’s rationale, and record package regrades or split resolutions.</p></div><div class="headline-actions"><button data-action="import" class="primary">Import score files</button><button data-action="demo" class="secondary">Load five-grader demo</button></div></section><div class="metrics"><div class="metric"><span>Packages</span><strong>${rows.length}</strong></div><div class="metric"><span>Open splits</span><strong>${s.splits}</strong></div><div class="metric"><span>Cut-line ties</span><strong>${s.ties}</strong></div><div class="metric"><span>Board order</span><strong class="metric-status">${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</strong></div></div><nav class="tabs" aria-label="Board room views">${[['ranking','Ranking table'],['patterns','Grader patterns'],['history','Score history'],['briefing','Briefing view']].map(([id,name]) => `<button data-tab="${id}" class="${tab === id ? 'active' : ''}" aria-current="${tab === id ? 'page' : 'false'}">${name}</button>`).join('')}</nav>${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><div id="hover-preview" class="hover-preview" hidden></div></div>`;
   }
 
   function ranking(rows, s) {
@@ -81,11 +82,16 @@
     return `<details class="grader-card"><summary><span><strong>${esc(e.grader)}</strong><small>${e.revision ? `Revised from ${e.originalScore} · ${esc(date(e.revision.at))}` : `Exported ${esc(date(e.exportedAt))}`}</small></span><b>${e.score}</b></summary><div class="grader-body">${e.revision ? `<p class="annotation"><b>Reason for revision</b><br>${esc(e.revision.reason)}</p>` : ''}${`<div class="period"><h4>Current EPB</h4>${M.areas.map(area => { const v = e.package.epbs.current[area]; return `<div class="area"><div><b>${area}</b><span>${label(area)}</span><strong>${esc(v.score)}</strong></div>${v.comment ? `<p>${esc(v.comment)}</p>` : ''}</div>`; }).join('')}</div>` + M.periods.slice(1).map(period => `<div class="period"><h4>${label(period)} · narrative</h4><p class="annotation">${esc(M.narrative(e.package, period) || 'No narrative supplied in this earlier export.')}</p></div>`).join('')}${(e.package.decorations || []).length ? `<h4>Decorations</h4>${e.package.decorations.map(d => `<p class="annotation"><b>${esc(d.name)} · ${esc(d.score)}</b><br>${esc(d.note || '')}</p>`).join('')}` : ''}${(e.package.pdfNotes || []).length ? `<h4>PDF page notes</h4>${e.package.pdfNotes.map(n => `<p class="annotation"><b>Page ${esc(n.page)} · ${esc(n.quote || '')}</b><br>${esc(n.comment || '')}</p>`).join('')}` : ''}</div></details>`;
   }
 
+  function regradeForm(r) {
+    const first = r.entries[0];
+    return `<section class="decision regrade"><h3>Regrade this package</h3><p>Have the board member review their score, choose a new final score, and record why it changed. A regrade may create a split; any new split will appear below for resolution.</p><form class="regrade-form" data-key="${esc(r.key)}"><label>Board member<select name="grader" required>${r.entries.map(e => `<option value="${esc(e.grader)}">${esc(e.grader)}</option>`).join('')}</select></label><div class="regrade-current">Current package score <strong data-current-score>${first.score}</strong></div><label>Change score to<select name="score" required>${regradeOptions(first.score)}</select></label><label>Why this score changed<textarea name="reason" required maxlength="2000" placeholder="Summarize the evidence and discussion…"></textarea></label><label class="revision-confirm"><input type="checkbox" name="attest" required> I am the selected board member, and this is my revised score.</label><button class="primary" type="submit">Record regrade</button></form></section>`;
+  }
+
   function detail(r) {
     if (!r) return '';
     const splitEntries = r.entries.filter(e => r.splitGraders.includes(e.grader)).sort((a,b) => b.score-a.score);
     const splitArea = r.openSplit ? `<section class="decision"><h3>Split discussion · ${fmt(r.spread)} point spread</h3><p>The graders below have scores at least two points apart. They discuss the record, then an involved grader may revise their own final package score. A revision cannot introduce a new conflicting pair.</p><div class="split-pairs">${r.splitPairs.map(pair => `<div><strong>${esc(pair.a.grader)} · ${pair.a.score}</strong><span>↔</span><strong>${esc(pair.b.grader)} · ${pair.b.score}</strong></div>`).join('')}</div>${splitEntries.map(e => { const options = scoreOptions(r,e.grader); const available = M.scoreValues.some(n => !M.checkRevision(r,e.grader,n)); return `<div class="split-grader"><h4>${esc(e.grader)} · current final score ${e.score}</h4><p class="split-rationale">${esc(e.package.epbs.current.EM.comment || 'Open the grader review below for their rationale.')}</p>${available ? `<form class="revision-form" data-key="${esc(r.key)}" data-grader="${esc(e.grader)}"><label>My revised final score<select name="score" required>${options}</select></label><label>Why I changed my score<textarea name="reason" required maxlength="2000" placeholder="Record the discussion and evidence behind this change…"></textarea></label><label class="revision-confirm"><input type="checkbox" name="attest" required> I am ${esc(e.grader)} and this is my revised score.</label><button class="primary" type="submit">Record ${esc(e.grader)}'s revision</button></form>` : '<p class="hint">Another involved grader needs to revise first.</p>'}</div>`; }).join('')}</section>` : `<section class="decision"><h3>No open split</h3><p>All grader final scores are within two points. Any meeting revisions remain in the score history.</p></section>`;
-    return `<div class="detail-head"><span class="eyebrow">MEMBER REVIEW</span><h2>${esc(r.name.replace(/\.pdf$/i,'').replace(/^[0-9]+_/, '').replace(/_/g,' '))}</h2><small>${esc(r.name)}</small></div><div class="detail-metrics"><div><span>Average</span><strong>${fmt(r.average)}</strong></div><div><span>Spread</span><strong>${fmt(r.spread)}</strong></div><div><span>Current EPB avg</span><strong>${fmt(r.currentAverage)}</strong></div></div><div class="trend"><span>Earlier EPBs: ${r.priorCoverage}/${r.entries.length * 2} narratives available</span></div>${splitArea}${r.entries.some(e => e.revision) ? `<section class="revision-history"><h3>Meeting revisions</h3>${r.entries.filter(e => e.revision).map(e => `<div><strong>${esc(e.grader)} · ${e.originalScore} → ${e.score}</strong><p>${esc(e.revision.reason)}</p><button type="button" class="text-button" data-action="undo-revision" data-grader="${esc(e.grader)}">Undo revision</button></div>`).join('')}</section>` : ''}<section class="grader-list"><h3>All graders’ full reviews</h3><p>Open a grader to review current EPB scores, both earlier narratives, decorations, and PDF page notes.</p>${r.entries.map(graderCard).join('')}</section>`;
+    return `<div class="detail-head"><span class="eyebrow">MEMBER REVIEW</span><h2>${esc(r.name.replace(/\.pdf$/i,'').replace(/^[0-9]+_/, '').replace(/_/g,' '))}</h2><small>${esc(r.name)}</small></div><div class="detail-metrics"><div><span>Average</span><strong>${fmt(r.average)}</strong></div><div><span>Spread</span><strong>${fmt(r.spread)}</strong></div><div><span>Current EPB avg</span><strong>${fmt(r.currentAverage)}</strong></div></div><div class="trend"><span>Earlier EPBs: ${r.priorCoverage}/${r.entries.length * 2} narratives available</span></div>${regradeForm(r)}${splitArea}${r.entries.some(e => e.revision) ? `<section class="revision-history"><h3>Meeting revisions</h3>${r.entries.filter(e => e.revision).map(e => `<div><strong>${esc(e.grader)} · ${e.originalScore} → ${e.score}</strong><p>${esc(e.revision.reason)}</p><button type="button" class="text-button" data-action="undo-revision" data-grader="${esc(e.grader)}">Undo revision</button></div>`).join('')}</section>` : ''}<section class="grader-list"><h3>All graders’ full reviews</h3><p>Open a grader to review current EPB scores, both earlier narratives, decorations, and PDF page notes.</p>${r.entries.map(graderCard).join('')}</section>`;
   }
 
   function patterns(rows) {
@@ -143,6 +149,24 @@
       invalidateLock(); event('Allocations changed', { reason: `${state.config.pn} Promote Now; ${state.config.mp} Must Promote` });
       await save(); tab = 'ranking'; render(); return;
     }
+    if (e.target.matches('.regrade-form')) {
+      e.preventDefault(); const f = new FormData(e.target), key = e.target.dataset.key;
+      const grader = String(f.get('grader') || ''), score = Number(f.get('score'));
+      const reason = String(f.get('reason') || '').trim();
+      if (!f.get('attest') || !reason) return toast('The revising board member must confirm their name and explain the change.');
+      const row = M.rows(state).find(r => r.key === key);
+      if (!row) return toast('Package not found.');
+      const error = M.checkRegrade(row, grader, score);
+      if (error) return toast(error);
+      const entry = row.entries.find(item => item.grader === grader);
+      state.revisions[key] ||= {};
+      state.revisions[key][grader] = { score, reason, at: now(), originalScore: entry.originalScore };
+      invalidateLock(); event('Package regraded', { key, grader, score, reason, before: { [key]: entry.score } });
+      await save();
+      const newRow = M.rows(state).find(r => r.key === key);
+      toast(newRow.openSplit && !row.openSplit ? 'Regrade recorded. This package now has a split to resolve.' : 'Regrade recorded.');
+      return;
+    }
     if (e.target.matches('.revision-form')) {
       e.preventDefault(); const f = new FormData(e.target), key = e.target.dataset.key, grader = e.target.dataset.grader;
       const score = Number(f.get('score')), reason = String(f.get('reason') || '').trim();
@@ -157,6 +181,16 @@
       invalidateLock(); event('Grader final score revised', { key, grader, score, reason, before: { [key]: entry.score } });
       await save(); render(); return;
     }
+  });
+
+  app.addEventListener('change', e => {
+    if (!e.target.matches('.regrade-form [name="grader"]')) return;
+    const form = e.target.form;
+    const row = M.rows(state).find(r => r.key === form.dataset.key);
+    const entry = row?.entries.find(item => item.grader === e.target.value);
+    if (!entry) return;
+    form.querySelector('[data-current-score]').textContent = entry.score;
+    form.elements.score.innerHTML = regradeOptions(entry.score);
   });
 
   app.addEventListener('click', async e => {

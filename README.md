@@ -21,6 +21,8 @@ Run `node tools/build.mjs` (or `npm run build`) from the project folder. It crea
 
 Copy the six files together to use either app offline. Open the HTML file directly. The grader JS contains the local PDF libraries, OCR engine, English model, workers, and license texts, so the compiled edition does not need `vendor/`. PDF packages remain separate and are selected in the grader setup.
 
+`Teal-Line-offline-six-files.zip` contains only these six files for email transfer. The full project ZIP also includes source code, sample packages, and guides, so it is larger.
+
 Browser storage is tied to the browser profile and app location. Export existing scores before switching from the source pages to the compiled edition, then keep using the compiled files from the same location.
 
 Run `node tools/build.mjs --watch` (or `npm run watch`) while editing; refresh the compiled page after a rebuild. `--out DIR` writes the six files to another directory. `--help` lists the options. The source pages below still work without running the compiler.
@@ -56,6 +58,8 @@ Automatic saving is on by default. Scores, notes, selected PDFs, grader name, an
 Open `board-room/index.html` directly, or use **President's board room** from the grader page. This is a separate offline workspace with separate browser storage. Set the Promote Now and Must Promote allocation counts before importing results. The ranked table shows cut lines, each grader's final score, the raw average, spread, current EPB average, and projected placement. Hover a row for a quick comment preview; select it to review all graders' current EPB scores and comments, earlier EPB narratives, decorations, and page notes.
 
 For a split, the graders whose scores are at least two points apart see their scores and rationale together. Every grader's final score is visible in the ranking table, hover preview, and member review; the conflicting pair is highlighted for split discussion. An involved grader can record their own revised final score and reason in the member panel. The form offers only changes that reduce conflicting pairs and cannot introduce or widen a split pair. The imported score remains in the record. A later revised grader export supersedes a meeting revision when that grader's exported final score changes. The offline page records the grader's attestation but cannot verify identity; the named grader should make the change at the meeting.
+
+For a general regrade, select any package and use **Regrade this package**. Choose the board member, review their current final score, choose a new score, and record the reason. A regrade can create a new split, which the board room flags for resolution. Both regrades and split resolutions appear in score history; neither assigns a separate board score.
 
 The **Grader patterns** view compares each grader to the other graders on the same packages; it is a discussion aid, especially with small boards. **Score history** records imports, revised imports, allocation changes, meeting revisions, and their reversals from the time they enter this workspace. It cannot reconstruct edits made in a grader's browser before an export.
 

@@ -20,13 +20,18 @@
     }
     return pairs;
   }
-  function checkRevision(row, grader, nextScore) {
+  function checkRegrade(row, grader, nextScore) {
     if (!valid(nextScore)) return 'Choose a score from 6 to 10 in half point steps.';
     const current = row.entries.find(e => e.grader === grader);
     if (!current) return 'Choose a grader on this package.';
+    if (Number(nextScore) === current.score) return 'Choose a different score.';
+    return '';
+  }
+  function checkRevision(row, grader, nextScore) {
+    const basicError = checkRegrade(row, grader, nextScore);
+    if (basicError) return basicError;
     const before = splitPairs(row.entries);
     if (!before.some(p => p.a.grader === grader || p.b.grader === grader)) return 'Only a grader involved in the split can revise a score here.';
-    if (Number(nextScore) === current.score) return 'Choose a different score.';
     const after = splitPairs(row.entries.map(e => ({ ...e, score: e.grader === grader ? Number(nextScore) : e.score })));
     const oldPairs = new Set(before.map(p => p.key));
     if (after.some(p => !oldPairs.has(p.key))) return 'This score would create a new split between graders.';
@@ -95,7 +100,7 @@
     return [...map].map(([grader, comparisons]) => ({ grader, comparisons, tendency: round(mean(comparisons.map(c => c.difference))), largestDifference: Math.max(...comparisons.map(c => Math.abs(c.difference))) })).sort((a, b) => a.grader.localeCompare(b.grader));
   }
 
-  const api = { areas, periods, scoreValues, keyOf, round, mean, valid, narrative, validate, rows, graderPatterns, splitPairs, checkRevision };
+  const api = { areas, periods, scoreValues, keyOf, round, mean, valid, narrative, validate, rows, graderPatterns, splitPairs, checkRegrade, checkRevision };
   root.BoardModel = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window === 'undefined' ? globalThis : window);
