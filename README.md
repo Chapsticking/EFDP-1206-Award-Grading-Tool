@@ -2,6 +2,22 @@
 
 A local, offline board grading workspace built with plain HTML, CSS, and JavaScript. Two PDF libraries are bundled locally for text scanning and packet assembly. No account, server, CDN connection, or build step is needed.
 
+## Six-file compiled edition
+
+Run `node tools/build.mjs` (or `npm run build`) from the project folder. It creates exactly six files in `dist/`:
+
+| Grader | President / Colonel board room |
+| --- | --- |
+| `grader.html` | `admin.html` |
+| `grader.js` | `admin.js` |
+| `grader.css` | `admin.css` |
+
+Copy the six files together to use either app offline. Open the HTML file directly. The grader JS contains the local PDF libraries, worker, and their license texts, so the compiled edition does not need `vendor/`. PDF packages remain separate and are selected in the grader setup.
+
+Browser storage is tied to the browser profile and app location. Export existing scores before switching from the source pages to the compiled edition, then keep using the compiled files from the same location.
+
+Run `node tools/build.mjs --watch` (or `npm run watch`) while editing; refresh the compiled page after a rebuild. `--out DIR` writes the six files to another directory. `--help` lists the options. The source pages below still work without running the compiler.
+
 ## Open the app
 
 1. Unzip the project folder.

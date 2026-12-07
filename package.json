@@ -1,0 +1,10 @@
+{
+  "name": "teal-line-boardroom",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Offline EFDP and award grading workspace",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "watch": "node tools/build.mjs --watch"
+  }
+}

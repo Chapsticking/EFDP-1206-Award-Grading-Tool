@@ -37,7 +37,7 @@ window.EFDPViewer = (() => {
   async function show(file, stage, onProgress, isCurrent) {
     const pdfjsLib = window.pdfjsLib;
     if (!pdfjsLib) throw new Error('The local PDF scanner did not load.');
-    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('vendor/pdf.worker.min.js', document.baseURI).href;
+    pdfjsLib.GlobalWorkerOptions.workerSrc = window.EFDP_PDF_WORKER_URL || new URL('vendor/pdf.worker.min.js', document.baseURI).href;
     const data = new Uint8Array(await file.arrayBuffer());
     const task = pdfjsLib.getDocument({ data, useSystemFonts: true });
     const pdf = await task.promise;
