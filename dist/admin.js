@@ -29,20 +29,6 @@
     if (Number(nextScore) === current.score) return 'Choose a different score.';
     return '';
   }
-  function checkRevision(row, grader, nextScore) {
-    const basicError = checkRegrade(row, grader, nextScore);
-    if (basicError) return basicError;
-    const before = splitPairs(row.entries);
-    if (!before.some(p => p.a.grader === grader || p.b.grader === grader)) return 'Only a grader involved in the split can revise a score here.';
-    const after = splitPairs(row.entries.map(e => ({ ...e, score: e.grader === grader ? Number(nextScore) : e.score })));
-    const oldPairs = new Set(before.map(p => p.key));
-    if (after.some(p => !oldPairs.has(p.key))) return 'This score would create a new split between graders.';
-    const oldGaps = new Map(before.map(p => [p.key, Math.abs(p.a.score - p.b.score)]));
-    if (after.some(p => Math.abs(p.a.score - p.b.score) > oldGaps.get(p.key))) return 'This score would widen an existing split.';
-    if (after.length >= before.length) return 'This score must reduce the number of conflicting grader pairs.';
-    return '';
-  }
-
   function validate(report) {
     if (report?.format !== 'efdp-board-desk' || report?.boardType !== 'efdp' || !String(report.grader || '').trim() || !Array.isArray(report.packages) || !report.packages.length) throw Error('Choose a complete EFDP grader export.');
     const seen = new Set();
@@ -102,7 +88,7 @@
     return [...map].map(([grader, comparisons]) => ({ grader, comparisons, tendency: round(mean(comparisons.map(c => c.difference))), largestDifference: Math.max(...comparisons.map(c => Math.abs(c.difference))) })).sort((a, b) => a.grader.localeCompare(b.grader));
   }
 
-  const api = { areas, periods, scoreValues, keyOf, round, mean, valid, narrative, validate, rows, graderPatterns, splitPairs, checkRegrade, checkRevision };
+  const api = { areas, periods, scoreValues, keyOf, round, mean, valid, narrative, validate, rows, graderPatterns, splitPairs, checkRegrade };
   root.BoardModel = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window === 'undefined' ? globalThis : window);
@@ -123,7 +109,7 @@ window.BOARD_DEMO_REPORTS = [{"format":"efdp-board-desk","version":1,"boardType"
   const input = document.getElementById('imports');
   const DB = 'efdp-board-room';
   const initial = () => ({ config: null, imports: {}, revisions: {}, history: [], locked: null });
-  let state = initial(), tab = 'ranking', selected = null, hovered = null, notice = '';
+  let state = initial(), tab = 'ranking', selected = null, hovered = null, notice = '', regradeWindow = null;
 
   function db() {
     return new Promise((resolve, reject) => {
@@ -154,8 +140,6 @@ window.BOARD_DEMO_REPORTS = [{"format":"efdp-board-desk","version":1,"boardType"
   const date = s => s ? new Date(s).toLocaleString() : '—';
   const fmt = n => Number(n).toFixed(2);
   const label = key => ({ current: 'Current EPB', previous1: 'Previous EPB', previous2: 'Two EPBs ago', EM: 'Executing the Mission', LP: 'Leading People', MR: 'Managing Resources', IU: 'Improving the Unit', HLR: 'Higher Level Reviewer' }[key] || key);
-  const scoreOptions = (row, grader) => `<option value="" selected disabled>Choose a revised score</option>` + M.scoreValues.filter(n => !M.checkRevision(row, grader, n)).map(n => `<option value="${n}">${n}</option>`).join('');
-  const regradeOptions = score => `<option value="" selected disabled>Choose a revised score</option>` + M.scoreValues.filter(n => n !== Number(score)).map(n => `<option value="${n}">${n}</option>`).join('');
   function toast(message) { notice = message; render(); setTimeout(() => { if (notice === message) { notice = ''; const el = document.getElementById('notice'); if (el) el.textContent = ''; } }, 5000); }
   function event(type, data) { state.history.push({ at: now(), type, ...data }); }
   function scoreMap(report) { return Object.fromEntries(report.packages.map(p => [M.keyOf(p), Number(p.finalScore)])); }
@@ -200,16 +184,108 @@ window.BOARD_DEMO_REPORTS = [{"format":"efdp-board-desk","version":1,"boardType"
     return `<details class="grader-card"><summary><span><strong>${esc(e.grader)}</strong><small>${e.revision ? `Revised from ${e.originalScore} · ${esc(date(e.revision.at))}` : `Exported ${esc(date(e.exportedAt))}`}</small></span><b>${e.score}</b></summary><div class="grader-body">${e.revision ? `<p class="annotation"><b>Reason for revision</b><br>${esc(e.revision.reason)}</p>` : ''}${`<div class="period"><h4>Current EPB</h4>${M.areas.map(area => { const v = e.package.epbs.current[area]; return `<div class="area"><div><b>${area}</b><span>${label(area)}</span><strong>${esc(v.score)}</strong></div>${v.comment ? `<p>${esc(v.comment)}</p>` : ''}</div>`; }).join('')}</div>` + M.periods.slice(1).map(period => `<div class="period"><h4>${label(period)} · narrative</h4><p class="annotation">${esc(M.narrative(e.package, period) || 'No narrative supplied in this earlier export.')}</p></div>`).join('')}${(e.package.decorations || []).length ? `<h4>Decorations</h4>${e.package.decorations.map(d => `<p class="annotation"><b>${esc(d.name)} · ${esc(d.score)}</b><br>${esc(d.note || '')}</p>`).join('')}` : ''}${(e.package.pdfNotes || []).length ? `<h4>PDF page notes</h4>${e.package.pdfNotes.map(n => `<p class="annotation"><b>Page ${esc(n.page)} · ${esc(n.quote || '')}</b><br>${esc(n.comment || '')}</p>`).join('')}` : ''}</div></details>`;
   }
 
-  function regradeForm(r) {
-    const first = r.entries[0];
-    return `<section class="decision regrade"><h3>Regrade this package</h3><p>Have the board member review their score, choose a new final score, and record why it changed. A regrade may create a split; any new split will appear below for resolution.</p><form class="regrade-form" data-key="${esc(r.key)}"><label>Board member<select name="grader" required>${r.entries.map(e => `<option value="${esc(e.grader)}">${esc(e.grader)}</option>`).join('')}</select></label><div class="regrade-current">Current package score <strong data-current-score>${first.score}</strong></div><label>Change score to<select name="score" required>${regradeOptions(first.score)}</select></label><label>Why this score changed<textarea name="reason" required maxlength="2000" placeholder="Summarize the evidence and discussion…"></textarea></label><label class="revision-confirm"><input type="checkbox" name="attest" required> I am the selected board member, and this is my revised score.</label><button class="primary" type="submit">Record regrade</button></form></section>`;
+  function openRegradeWindow(row) {
+    if (regradeWindow && !regradeWindow.closed) regradeWindow.close();
+    const popup = window.open('', 'teal-line-regrade', 'popup=yes,width=1050,height=760,resizable=yes,scrollbars=yes');
+    if (!popup) return toast('Allow pop-ups for this page to open the regrade table.');
+    regradeWindow = popup;
+    const member = row.name.replace(/\.pdf$/i, '').replace(/^[0-9]+_/, '').replace(/_/g, ' ');
+    const voteRows = row.entries.map(entry => `<tr data-vote data-grader="${esc(entry.grader)}" data-current="${entry.score}"><th scope="row">${esc(entry.grader)}</th><td class="current">${entry.score}</td><td><select aria-label="Revised score for ${esc(entry.grader)}">${M.scoreValues.map(score => `<option value="${score}" ${score === entry.score ? 'selected' : ''}>${score}</option>`).join('')}</select></td><td><textarea aria-label="Reason for ${esc(entry.grader)}" maxlength="2000" rows="2" placeholder="Required if score changes"></textarea></td><td class="split-status" data-split-status>—</td></tr>`).join('');
+    popup.document.open();
+    popup.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Regrade · ${esc(member)}</title><style>
+      :root{font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#173b40;background:#f1f7f6}*{box-sizing:border-box}body{margin:0}header{background:#083c42;color:white;padding:22px 30px}header small{color:#a9d4d3;font-weight:800;letter-spacing:.13em}h1{font-size:25px;margin:4px 0}header p{margin:0;color:#c9e6e2;font-size:12px}main{max-width:1050px;margin:auto;padding:24px 30px}p{color:#5b7778}form{background:white;border:1px solid #d5e8e3;border-radius:11px;overflow:hidden;box-shadow:0 7px 22px #0a42400a}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:800px}th,td{padding:13px 12px;border-bottom:1px solid #e3eeeb;text-align:left;vertical-align:top}thead th{background:#eaf5f1;color:#577c7a;font-size:11px;text-transform:uppercase;letter-spacing:.06em}tbody th{width:20%;font-size:13px}td.current{width:10%;font-weight:850;color:#087e83;font-size:17px}td:nth-child(3){width:15%}td:nth-child(4){width:38%}td.split-status{width:17%;font-size:11px;color:#79918e}tr.changed{background:#f0faf5}tr.split{background:#fff2e3}tr.split th{box-shadow:inset 4px 0 #db8a33}tr.split .split-status{color:#96551e;font-weight:800}tr.split.changed{background:#fdf2df}select,textarea{width:100%;border:1px solid #bfd8d5;border-radius:6px;background:white;color:#173b40;padding:8px;font:inherit}textarea{min-height:56px;resize:vertical}tr.changed textarea{border-color:#0d9999}.footer{padding:18px 20px}.impact{margin:0 0 12px;font-size:12px;font-weight:800;color:#087e83}.impact.warn{color:#a45e24}.confirm{display:flex;align-items:start;gap:7px;color:#4b6e6d;font-size:12px}.confirm input{margin-top:2px}.error{min-height:18px;color:#a23f2a;font-size:12px;font-weight:700}.actions{display:flex;gap:10px}.actions button{border:0;border-radius:7px;padding:10px 16px;font:inherit;font-weight:800;cursor:pointer}.save{background:#0d9999;color:white}.save:disabled{opacity:.55}.cancel{background:#e4f2ef;color:#086e74}@media(max-width:650px){header,main{padding:17px}.footer{padding:15px}}
+    </style></head><body><header><small>EFDP BOARD ROOM · REGRADE & SPLIT REVIEW</small><h1>${esc(member)}</h1><p>${esc(row.name)} · ${row.entries.length} board members</p></header><main><p>Edit final package scores below. Orange rows are graders currently in a split; highlights update as you revise scores. Every changed score needs a reason.</p><form id="bulk-regrade"><div class="table-wrap"><table><thead><tr><th>Board member</th><th>Current</th><th>Revised</th><th>Reason for change</th><th>Split</th></tr></thead><tbody>${voteRows}</tbody></table></div><div class="footer"><p class="impact" id="impact"></p><label class="confirm"><input type="checkbox" id="confirmed" required> The named board members confirmed their revised scores.</label><p class="error" id="error" role="alert"></p><div class="actions"><button class="save" type="submit">Save all changes</button><button class="cancel" type="button" id="cancel">Cancel</button></div></div></form></main></body></html>`);
+    popup.document.close();
+    popup.focus();
+    const form = popup.document.getElementById('bulk-regrade');
+    const votes = [...form.querySelectorAll('[data-vote]')];
+    const errorBox = popup.document.getElementById('error');
+    const snapshot = new Map(row.entries.map(entry => [entry.grader, entry.score]));
+    const impact = () => {
+      const entries = votes.map(tr => ({ grader: tr.dataset.grader, score: Number(tr.querySelector('select').value) }));
+      const changed = votes.filter(tr => Number(tr.querySelector('select').value) !== Number(tr.dataset.current));
+      for (const tr of votes) {
+        const isChanged = changed.includes(tr);
+        tr.classList.toggle('changed', isChanged);
+        tr.querySelector('textarea').required = isChanged;
+      }
+      const pairs = M.splitPairs(entries);
+      const conflicts = new Map();
+      for (const pair of pairs) {
+        for (const [grader, other, gap] of [[pair.a.grader, pair.b.grader, pair.b.score - pair.a.score], [pair.b.grader, pair.a.grader, pair.a.score - pair.b.score]]) {
+          if (!conflicts.has(grader)) conflicts.set(grader, []);
+          conflicts.get(grader).push(`${other} (${Math.abs(gap)} pt)`);
+        }
+      }
+      for (const tr of votes) {
+        const others = conflicts.get(tr.dataset.grader) || [];
+        tr.classList.toggle('split', others.length > 0);
+        tr.querySelector('[data-split-status]').textContent = others.length ? `↔ ${others.join(', ')}` : '—';
+      }
+      const message = popup.document.getElementById('impact');
+      message.textContent = `${changed.length} score${changed.length === 1 ? '' : 's'} changed · ${pairs.length} split pair${pairs.length === 1 ? '' : 's'} after saving`;
+      message.classList.toggle('warn', pairs.length > 0);
+      errorBox.textContent = '';
+    };
+    form.addEventListener('change', impact);
+    impact();
+    popup.document.getElementById('cancel').addEventListener('click', () => popup.close());
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const live = M.rows(state).find(item => item.key === row.key);
+      if (!live || live.entries.length !== snapshot.size || live.entries.some(entry => snapshot.get(entry.grader) !== entry.score)) {
+        errorBox.textContent = 'Board scores changed while this window was open. Close and reopen the regrade table.';
+        return;
+      }
+      const changes = votes.map(tr => ({ grader: tr.dataset.grader, score: Number(tr.querySelector('select').value), reason: tr.querySelector('textarea').value.trim() })).filter(change => change.score !== snapshot.get(change.grader));
+      if (!changes.length) { errorBox.textContent = 'Change at least one score before saving.'; return; }
+      for (const change of changes) {
+        const problem = M.checkRegrade(live, change.grader, change.score);
+        if (problem || !change.reason) { errorBox.textContent = problem || `${change.grader} needs a reason for the changed score.`; return; }
+      }
+      const button = form.querySelector('.save');
+      button.disabled = true;
+      const previousRevisions = state.revisions[row.key] ? { ...state.revisions[row.key] } : null;
+      const previousHistoryLength = state.history.length;
+      const previousLocked = state.locked;
+      try {
+        const batch = now();
+        state.revisions[row.key] ||= {};
+        invalidateLock();
+        for (const change of changes) {
+          const previous = snapshot.get(change.grader);
+          const entry = live.entries.find(item => item.grader === change.grader);
+          state.revisions[row.key][change.grader] = { score: change.score, reason: change.reason, at: batch, originalScore: entry.originalScore };
+          event('Package regraded', { key: row.key, grader: change.grader, score: change.score, reason: change.reason, before: { [row.key]: previous }, batch });
+        }
+        await save();
+        const newRow = M.rows(state).find(item => item.key === row.key);
+        popup.close();
+        if (regradeWindow === popup) regradeWindow = null;
+        toast(`${changes.length} score${changes.length === 1 ? '' : 's'} updated.${newRow.openSplit ? ` ${newRow.splitPairs.length} split pair${newRow.splitPairs.length === 1 ? '' : 's'} still open.` : live.openSplit ? ' Split resolved.' : ''}`);
+      } catch (error) {
+        if (previousRevisions) state.revisions[row.key] = previousRevisions;
+        else delete state.revisions[row.key];
+        state.history.length = previousHistoryLength;
+        state.locked = previousLocked;
+        button.disabled = false;
+        errorBox.textContent = `Could not save regrade: ${error.message}`;
+      }
+    });
   }
 
   function detail(r) {
     if (!r) return '';
-    const splitEntries = r.entries.filter(e => r.splitGraders.includes(e.grader)).sort((a,b) => b.score-a.score);
-    const splitArea = r.openSplit ? `<section class="decision"><h3>Split discussion · ${fmt(r.spread)} point spread</h3><p>The graders below have scores at least two points apart. They discuss the record, then an involved grader may revise their own final package score. A revision cannot introduce a new conflicting pair.</p><div class="split-pairs">${r.splitPairs.map(pair => `<div><strong>${esc(pair.a.grader)} · ${pair.a.score}</strong><span>↔</span><strong>${esc(pair.b.grader)} · ${pair.b.score}</strong></div>`).join('')}</div>${splitEntries.map(e => { const options = scoreOptions(r,e.grader); const available = M.scoreValues.some(n => !M.checkRevision(r,e.grader,n)); return `<div class="split-grader"><h4>${esc(e.grader)} · current final score ${e.score}</h4><p class="split-rationale">${esc(e.package.epbs.current.EM.comment || 'Open the grader review below for their rationale.')}</p>${available ? `<form class="revision-form" data-key="${esc(r.key)}" data-grader="${esc(e.grader)}"><label>My revised final score<select name="score" required>${options}</select></label><label>Why I changed my score<textarea name="reason" required maxlength="2000" placeholder="Record the discussion and evidence behind this change…"></textarea></label><label class="revision-confirm"><input type="checkbox" name="attest" required> I am ${esc(e.grader)} and this is my revised score.</label><button class="primary" type="submit">Record ${esc(e.grader)}'s revision</button></form>` : '<p class="hint">Another involved grader needs to revise first.</p>'}</div>`; }).join('')}</section>` : `<section class="decision"><h3>No open split</h3><p>All grader final scores are within two points. Any meeting revisions remain in the score history.</p></section>`;
-    return `<div class="detail-head"><span class="eyebrow">MEMBER REVIEW</span><h2>${esc(r.name.replace(/\.pdf$/i,'').replace(/^[0-9]+_/, '').replace(/_/g,' '))}</h2><small>${esc(r.name)}</small></div><div class="detail-metrics"><div><span>Average</span><strong>${fmt(r.average)}</strong></div><div><span>Spread</span><strong>${fmt(r.spread)}</strong></div><div><span>Current EPB avg</span><strong>${fmt(r.currentAverage)}</strong></div></div><div class="trend"><span>Earlier EPBs: ${r.priorCoverage}/${r.entries.length * 2} narratives available</span></div>${regradeForm(r)}${splitArea}${r.entries.some(e => e.revision) ? `<section class="revision-history"><h3>Meeting revisions</h3>${r.entries.filter(e => e.revision).map(e => `<div><strong>${esc(e.grader)} · ${e.originalScore} → ${e.score}</strong><p>${esc(e.revision.reason)}</p><button type="button" class="text-button" data-action="undo-revision" data-grader="${esc(e.grader)}">Undo revision</button></div>`).join('')}</section>` : ''}<section class="grader-list"><h3>All graders’ full reviews</h3><p>Open a grader to review current EPB scores, both earlier narratives, decorations, and PDF page notes.</p>${r.entries.map(graderCard).join('')}</section>`;
+    const member = r.name.replace(/\.pdf$/i, '').replace(/^[0-9]+_/, '').replace(/_/g, ' ');
+    const splitSummary = r.openSplit
+      ? `<p class="split-warning">${r.splitPairs.length} split pair${r.splitPairs.length === 1 ? '' : 's'} open · ${fmt(r.spread)} point spread</p><div class="split-pairs">${r.splitPairs.map(pair => `<div><strong>${esc(pair.a.grader)} · ${pair.a.score}</strong><span>↔</span><strong>${esc(pair.b.grader)} · ${pair.b.score}</strong></div>`).join('')}</div>`
+      : '<p class="split-clear">No open split on this package.</p>';
+    const revisions = r.entries.some(e => e.revision) ? `<section class="revision-history"><h3>Meeting revisions</h3>${r.entries.filter(e => e.revision).map(e => `<div><strong>${esc(e.grader)} · ${e.originalScore} → ${e.score}</strong><p>${esc(e.revision.reason)}</p><button type="button" class="text-button" data-action="undo-revision" data-grader="${esc(e.grader)}">Undo revision</button></div>`).join('')}</section>` : '';
+    return `<div class="detail-head"><span class="eyebrow">MEMBER REVIEW</span><h2>${esc(member)}</h2><small>${esc(r.name)}</small></div>
+      <div class="detail-metrics"><div><span>Average</span><strong>${fmt(r.average)}</strong></div><div><span>Spread</span><strong>${fmt(r.spread)}</strong></div><div><span>Current EPB avg</span><strong>${fmt(r.currentAverage)}</strong></div></div>
+      <div class="trend"><span>Earlier EPBs: ${r.priorCoverage}/${r.entries.length * 2} narratives available</span></div>
+      <section class="decision regrade"><h3>Regrade & resolve splits</h3><p>Open one table to review every grader's final score, change votes, and record a reason for each change. Orange rows show splits as you work.</p><button type="button" class="primary" data-action="regrade">Open editable table ↗</button>${splitSummary}</section>
+      ${revisions}<section class="grader-list"><h3>All graders’ full reviews</h3><p>Open a grader to review current EPB scores, both earlier narratives, decorations, and PDF page notes.</p>${r.entries.map(graderCard).join('')}</section>`;
   }
 
   function patterns(rows) {
@@ -267,48 +343,6 @@ window.BOARD_DEMO_REPORTS = [{"format":"efdp-board-desk","version":1,"boardType"
       invalidateLock(); event('Allocations changed', { reason: `${state.config.pn} Promote Now; ${state.config.mp} Must Promote` });
       await save(); tab = 'ranking'; render(); return;
     }
-    if (e.target.matches('.regrade-form')) {
-      e.preventDefault(); const f = new FormData(e.target), key = e.target.dataset.key;
-      const grader = String(f.get('grader') || ''), score = Number(f.get('score'));
-      const reason = String(f.get('reason') || '').trim();
-      if (!f.get('attest') || !reason) return toast('The revising board member must confirm their name and explain the change.');
-      const row = M.rows(state).find(r => r.key === key);
-      if (!row) return toast('Package not found.');
-      const error = M.checkRegrade(row, grader, score);
-      if (error) return toast(error);
-      const entry = row.entries.find(item => item.grader === grader);
-      state.revisions[key] ||= {};
-      state.revisions[key][grader] = { score, reason, at: now(), originalScore: entry.originalScore };
-      invalidateLock(); event('Package regraded', { key, grader, score, reason, before: { [key]: entry.score } });
-      await save();
-      const newRow = M.rows(state).find(r => r.key === key);
-      toast(newRow.openSplit && !row.openSplit ? 'Regrade recorded. This package now has a split to resolve.' : 'Regrade recorded.');
-      return;
-    }
-    if (e.target.matches('.revision-form')) {
-      e.preventDefault(); const f = new FormData(e.target), key = e.target.dataset.key, grader = e.target.dataset.grader;
-      const score = Number(f.get('score')), reason = String(f.get('reason') || '').trim();
-      if (!f.get('attest') || !reason) return toast('The revising grader must confirm their name and explain the change.');
-      const row = M.rows(state).find(r => r.key === key);
-      if (!row) return toast('Package not found.');
-      const error = M.checkRevision(row, grader, score);
-      if (error) return toast(error);
-      const entry = row.entries.find(item => item.grader === grader);
-      state.revisions[key] ||= {};
-      state.revisions[key][grader] = { score, reason, at: now(), originalScore: entry.originalScore };
-      invalidateLock(); event('Grader final score revised', { key, grader, score, reason, before: { [key]: entry.score } });
-      await save(); render(); return;
-    }
-  });
-
-  app.addEventListener('change', e => {
-    if (!e.target.matches('.regrade-form [name="grader"]')) return;
-    const form = e.target.form;
-    const row = M.rows(state).find(r => r.key === form.dataset.key);
-    const entry = row?.entries.find(item => item.grader === e.target.value);
-    if (!entry) return;
-    form.querySelector('[data-current-score]').textContent = entry.score;
-    form.elements.score.innerHTML = regradeOptions(entry.score);
   });
 
   app.addEventListener('click', async e => {
@@ -318,6 +352,11 @@ window.BOARD_DEMO_REPORTS = [{"format":"efdp-board-desk","version":1,"boardType"
     if (row) { selected = row.dataset.member; render(); return; }
     const action = e.target.closest('[data-action]')?.dataset.action;
     if (!action) return;
+    if (action === 'regrade' && selected) {
+      const packageRow = M.rows(state).find(item => item.key === selected);
+      if (packageRow) openRegradeWindow(packageRow);
+      return;
+    }
     if (action === 'import') input.click();
     if (action === 'demo') await importReports(window.BOARD_DEMO_REPORTS || [], 'bundled fictional demo');
     if (action === 'briefing') { tab = 'briefing'; render(); }
