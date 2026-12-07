@@ -9,27 +9,27 @@ window.EFDPPrint = (() => {
 
   function sheet(pkg, entry, type, grader) {
     entry ||= {};
-    const required = type === 'awards' ? AWARD_AREAS.length : PERIODS.length * EPB_AREAS.length;
+    const required = type === 'awards' ? AWARD_AREAS.length : EPB_AREAS.length + 2;
     const scored = type === 'awards'
       ? AWARD_AREAS.filter(([key]) => Number(entry.awards?.[key]?.score) >= 6).length
-      : PERIODS.reduce((total, [period]) => total + EPB_AREAS.filter(([key]) => Number(entry.epbs?.[period]?.[key]?.score) >= 6).length, 0);
+      : EPB_AREAS.filter(([key]) => Number(entry.epbs?.current?.[key]?.score) >= 6).length + ['previous1', 'previous2'].filter(period => entry.epbs?.[period]?.narrative?.trim()).length;
     const decorations = type === 'efdp' ? entry.decorations || [] : [];
     const validDecorations = decorations.filter(item => item.name?.trim() && Number(item.score) >= 6).length;
     const complete = !!entry.finalScore && scored === required && validDecorations === decorations.length;
     const sections = type === 'awards'
       ? `<section><h3>AF 1206 scorecard</h3><table><thead><tr><th>Area</th><th>Score</th><th>Feedback</th></tr></thead><tbody>${AWARD_AREAS.map(([key, label]) => row(label, entry.awards?.[key]?.score, entry.awards?.[key]?.comment)).join('')}</tbody></table></section>`
-      : PERIODS.map(([period, title]) => `<section><h3>${title}</h3><table><thead><tr><th>Area</th><th>Score</th><th>Feedback</th></tr></thead><tbody>${EPB_AREAS.map(([key, label]) => row(`${key} · ${label}`, entry.epbs?.[period]?.[key]?.score, entry.epbs?.[period]?.[key]?.comment)).join('')}</tbody></table></section>`).join('');
+      : `<section><h3>Current EPB</h3><table><thead><tr><th>Area</th><th>Score</th><th>Feedback</th></tr></thead><tbody>${EPB_AREAS.map(([key, label]) => row(`${key} · ${label}`, entry.epbs?.current?.[key]?.score, entry.epbs?.current?.[key]?.comment)).join('')}</tbody></table></section>` + PERIODS.slice(1).map(([period, title]) => `<section><h3>${title} · narrative</h3><p>${esc(entry.epbs?.[period]?.narrative || 'No narrative entered')}</p></section>`).join('');
     const decorationSection = decorations.length ? `<section><h3>Decorations</h3><table><thead><tr><th>Decoration</th><th>Score</th><th>Feedback</th></tr></thead><tbody>${decorations.map(item => row(item.name || 'Unnamed decoration', item.score, item.note)).join('')}</tbody></table></section>` : '';
     const noteSection = (entry.pdfNotes || []).length ? `<section><h3>Page-linked review notes</h3>${entry.pdfNotes.map(note => `<div class="page-note"><strong>Page ${esc(note.page)}</strong>${note.quote ? `<blockquote>${esc(note.quote)}</blockquote>` : ''}<p>${esc(note.comment)}</p></div>`).join('')}</section>` : '';
-    return `<article class="package"><div class="package-top"><div><span class="kicker">${type === 'awards' ? 'AWARD BOARD · AF 1206' : 'EFDP BOARD'} · ${complete ? 'COMPLETE' : 'DRAFT'}</span><h2>${esc(pkg.name)}</h2><p>Grader: ${esc(grader)} · ${scored}/${required} required areas scored</p></div><div class="final">FINAL SCORE<strong>${score(entry.finalScore)}</strong></div></div>${sections}${decorationSection}${noteSection}<div class="source-note">Source PDF: ${esc(pkg.name)}. Scores and notes are stored separately from the document.</div></article>`;
+    return `<article class="package"><div class="package-top"><div><span class="kicker">${type === 'awards' ? 'AWARD BOARD · AF 1206' : 'EFDP BOARD'} · ${complete ? 'COMPLETE' : 'DRAFT'}</span><h2>${esc(pkg.name)}</h2><p>Grader: ${esc(grader)} · ${scored}/${required} required entries complete</p></div><div class="final">FINAL SCORE<strong>${score(entry.finalScore)}</strong></div></div>${sections}${decorationSection}${noteSection}<div class="source-note">Source PDF: ${esc(pkg.name)}. Scores and notes are stored separately from the document.</div></article>`;
   }
 
   function open({ config, packages, grades }) {
     const type = config.type || 'efdp';
     const completed = packages.filter(pkg => {
       const entry = grades[`${type}:${pkg.id}`] || {};
-      const required = type === 'awards' ? AWARD_AREAS.length : PERIODS.length * EPB_AREAS.length;
-      const scored = type === 'awards' ? AWARD_AREAS.filter(([key]) => Number(entry.awards?.[key]?.score) >= 6).length : PERIODS.reduce((n,[period]) => n + EPB_AREAS.filter(([key]) => Number(entry.epbs?.[period]?.[key]?.score) >= 6).length,0);
+      const required = type === 'awards' ? AWARD_AREAS.length : EPB_AREAS.length + 2;
+      const scored = type === 'awards' ? AWARD_AREAS.filter(([key]) => Number(entry.awards?.[key]?.score) >= 6).length : EPB_AREAS.filter(([key]) => Number(entry.epbs?.current?.[key]?.score) >= 6).length + ['previous1', 'previous2'].filter(period => entry.epbs?.[period]?.narrative?.trim()).length;
       return !!entry.finalScore && scored === required && (type === 'awards' || (entry.decorations || []).every(item => item.name?.trim() && Number(item.score) >= 6));
     }).length;
     const windowRef = window.open('', '_blank');
@@ -122,9 +122,11 @@ window.EFDPPrint = (() => {
         section('AF 1206 scorecard');
         for (const [key, label] of AWARD_AREAS) scoreRow(label, entry.awards?.[key]?.score, entry.awards?.[key]?.comment);
       } else {
-        for (const [period, title] of PERIODS) {
-          section(title);
-          for (const [key, label] of EPB_AREAS) scoreRow(`${key} - ${label}`, entry.epbs?.[period]?.[key]?.score, entry.epbs?.[period]?.[key]?.comment);
+        section('Current EPB');
+        for (const [key, label] of EPB_AREAS) scoreRow(`${key} - ${label}`, entry.epbs?.current?.[key]?.score, entry.epbs?.current?.[key]?.comment);
+        for (const [period, title] of PERIODS.slice(1)) {
+          section(`${title} - narrative`);
+          wrapped(entry.epbs?.[period]?.narrative || 'No narrative entered', { size: 9.5, step: 13 });
         }
         if (entry.decorations?.length) {
           section('Decorations');

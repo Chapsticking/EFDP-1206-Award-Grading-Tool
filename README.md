@@ -1,11 +1,11 @@
 # Teal Line — Offline EFDP Board Desk
 
-A local, offline board grading workspace built with plain HTML, CSS, and JavaScript. Two PDF libraries are bundled locally for text scanning and packet assembly. No account, server, CDN connection, or build step is needed.
+A local, offline board grading workspace built with plain HTML, CSS, and JavaScript. PDF rendering, packet assembly, and English OCR assets are bundled locally. No account, server, CDN connection, or build step is needed.
 
 ## Beginner continuity guides
 
-- `guides/Grader-Continuity.docx` walks a grader through setup, scoring, notes, final decisions, export, and printing.
-- `guides/Board-President-Continuity.docx` walks the president through allocations, imports, table review, split resolution, patterns, history, and the Colonel briefing.
+- `guides/Grader-Continuity.docx` walks a grader through setup, five current EPB ratings, earlier narratives, notes, final decisions, export, and printing.
+- `guides/Board-President-Continuity.docx` walks the president through allocations, imports, table review, earlier narratives, split resolution, patterns, history, and the Colonel briefing.
 
 Both use screenshots from fictional practice data and are included in the email ZIP.
 
@@ -19,7 +19,7 @@ Run `node tools/build.mjs` (or `npm run build`) from the project folder. It crea
 | `grader.js` | `admin.js` |
 | `grader.css` | `admin.css` |
 
-Copy the six files together to use either app offline. Open the HTML file directly. The grader JS contains the local PDF libraries, worker, and their license texts, so the compiled edition does not need `vendor/`. PDF packages remain separate and are selected in the grader setup.
+Copy the six files together to use either app offline. Open the HTML file directly. The grader JS contains the local PDF libraries, OCR engine, English model, workers, and license texts, so the compiled edition does not need `vendor/`. PDF packages remain separate and are selected in the grader setup.
 
 Browser storage is tied to the browser profile and app location. Export existing scores before switching from the source pages to the compiled edition, then keep using the compiled files from the same location.
 
@@ -36,11 +36,11 @@ The browser will ask you to confirm access to the selected folder. It copies tho
 
 ## Scorecards
 
-- **EFDP:** Current EPB plus the previous two EPBs; EM, LP, MR, IU, and HLR for each. Add decorations as needed.
+- **EFDP:** Score EM, LP, MR, IU, and HLR on the current EPB. Write one required narrative for each of the two earlier EPBs. Add decorations as needed.
 - **Standard award board:** AF 1206 narrative review for duty performance, leadership, results and impact, and whole person.
 - Every score, including a decoration or final package score, uses 6 to 10 in half point steps. Select **View scoring guide** for the descriptions behind each value.
-- A final score requires every required area to be scored. Comments are optional. Final scores can be revised.
-- The queue and scorecard show progress for every package. Changing a score after finalizing clears that final decision until you review it again.
+- A final score requires all five current EPB ratings and both earlier narratives (or all four award ratings). Comments on scored areas are optional. Final scores can be revised.
+- The queue and scorecard show progress for every package. Changing a rating or earlier EPB narrative after finalizing clears that final decision until you review it again.
 - The PDF sits in its own bounded scroll window, with a separate scorecard scroll window beside it. **Following PDF** is off by default. Turn it on to align the scorecard with the current, previous, or oldest EPB section as you scroll searchable pages. The PDF notes form starts on the visible page.
 
 The award categories are a starting template, not a claim that every board uses an identical rubric. Adjust them to your board's governing guidance before operational use.
@@ -53,7 +53,7 @@ Automatic saving is on by default. Scores, notes, selected PDFs, grader name, an
 
 ## President's board room
 
-Open `board-room/index.html` directly, or use **President's board room** from the grader page. This is a separate offline workspace with separate browser storage. Set the Promote Now and Must Promote allocation counts before importing results. The ranked table shows cut lines, each grader's final score, the raw average, spread, EPB trend, and projected placement. Hover a row for a quick comment preview; select it to review all graders' EPB comments, decorations, and page notes.
+Open `board-room/index.html` directly, or use **President's board room** from the grader page. This is a separate offline workspace with separate browser storage. Set the Promote Now and Must Promote allocation counts before importing results. The ranked table shows cut lines, each grader's final score, the raw average, spread, current EPB average, and projected placement. Hover a row for a quick comment preview; select it to review all graders' current EPB scores and comments, earlier EPB narratives, decorations, and page notes.
 
 For a split, the graders whose scores are at least two points apart see their scores and rationale together. Every grader's final score is visible in the ranking table, hover preview, and member review; the conflicting pair is highlighted for split discussion. An involved grader can record their own revised final score and reason in the member panel. The form offers only changes that reduce conflicting pairs and cannot introduce or widen a split pair. The imported score remains in the record. A later revised grader export supersedes a meeting revision when that grader's exported final score changes. The offline page records the grader's attestation but cannot verify identity; the named grader should make the change at the meeting.
 
@@ -65,7 +65,7 @@ The **Briefing view** provides a printable board order and grader revision summa
 
 The middle pane renders each PDF locally. The app scans searchable text and adds color overlays to phrases that may indicate an award win, coin, decoration, other recognition, measured impact, or nomination. The **Signals** tab lists every match with its page and nearby text. Select **Go to page** to find it or **Add page note** to start a note based on that phrase.
 
-The **PDF notes** tab sits beside the document. Add a page number, excerpt or location, and your observation. These structured notes and the scorecard comments are saved locally. The source PDF remains unchanged. Scans are attention aids; they do not verify who received an award or affect scores. Image-only PDFs need OCR and will not yield text matches in this version. If PDF rendering fails, the browser's native PDF viewer remains available.
+The **PDF notes** tab sits beside the document. Add a page number, excerpt or location, and your observation. These structured notes and the scorecard comments are saved locally. The source PDF remains unchanged. Scans are attention aids; they do not verify who received an award or affect scores. Image-only pages are recognized locally with bundled English Tesseract OCR. Recognized text and word positions are cached per PDF page in this browser’s IndexedDB, so reopening the same PDF reuses the result. A changed PDF has a different fingerprint and is scanned again. OCR is imperfect; verify every flagged phrase against the page. If PDF rendering fails, the browser's native PDF viewer remains available.
 
 The rule buckets are in `scan-rules.js` so they can be adjusted to board guidance. They were informed by [AFPC's AF Form 1206 performance statement guidance](https://www.afpc.af.mil/Career-Management/Awards/), an [official public AF Form 1206 example](https://static.e-publishing.af.mil/production/1/afrc/publication/afrci36-2858/afrci36-2858.pdf), and [Air Force descriptions of commander coin recognition](https://www.hurlburt.af.mil/News/Features/Display/Article/495593/gotta-catch-em-all-commanders-coins/). A nomination is deliberately flagged separately from an actual win.
 
@@ -73,7 +73,7 @@ The rule buckets are in `scan-rules.js` so they can be adjusted to board guidanc
 
 Choose **Print meeting packet**. The app assembles one PDF locally: a cover, each package's review sheets with scores, comments and page-linked notes, then that package's original PDF pages. Open it and print it in one job, or download it. PDFs are not changed by the colored on-screen scan overlays. The packet includes draft packages so reviewers can see what still needs scoring.
 
-The bundled `pdf-lib` and PDF.js files and their licenses are under `vendor/`. No PDF content is sent to a service.
+The bundled `pdf-lib`, PDF.js, Tesseract.js, English model, and license texts are under `vendor/`. OCR has no CDN dependency at runtime and no PDF content is sent to a service. OCR caches and PDF copies remain in the browser profile; score exports exclude both.
 
 ## Practice PDFs
 
@@ -88,5 +88,4 @@ If you selected an earlier version of the sample folder, use **Replace PDF folde
 
 For an interactive fictional board, open `board-room/index.html`, set the allocations, and select **Load five-grader demo**. Five graders scored all four sample EFDP packages; two packages have splits ready for discussion. The static `simulation/board-results.html`, CSV, and JSON remain available as snapshots of the original import.
 
-Each folder in `simulation/graders/` has a readable `review.html` and its matching `scores.json` export. To practice importing instead of using the demo button, select all five JSON files in `simulation/board-import/` from the board room. These are fictional practice scores; no split has been resolved.
-# EFDP-1206-Award-Grading-Tool
+Each folder in `simulation/graders/` has a readable `review.html` and its matching `scores.json` export. To practice importing instead of using the demo button, select all five JSON files in `simulation/board-import/` from the board room. These are fictional practice scores in the older 15-rating export format, retained to exercise backward-compatible importing. New grader exports use five current EPB ratings and two earlier narratives; no split has been resolved.

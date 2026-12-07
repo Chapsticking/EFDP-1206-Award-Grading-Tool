@@ -7,6 +7,11 @@
   const mean = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
   const round = n => Math.round(n * 100) / 100;
   const valid = n => scoreValues.includes(Number(n));
+  const narrative = (pkg, period) => {
+    const prior = pkg.epbs?.[period];
+    if (prior?.narrative?.trim()) return prior.narrative.trim();
+    return areas.flatMap(area => prior?.[area]?.comment?.trim() ? [`${area}: ${prior[area].comment.trim()}`] : []).join('\n');
+  };
   const pairKey = (a, b) => [a, b].sort().join('\u0000');
   function splitPairs(entries) {
     const pairs = [];
@@ -39,7 +44,12 @@
       if (!key || seen.has(key)) throw Error('A package is missing a unique PDF name.');
       seen.add(key);
       if (!valid(p.finalScore)) throw Error(`${p.name}: final score is missing or invalid.`);
-      for (const period of periods) for (const area of areas) if (!valid(p.epbs?.[period]?.[area]?.score)) throw Error(`${p.name}: ${period} ${area} is missing or invalid.`);
+      for (const area of areas) if (!valid(p.epbs?.current?.[area]?.score)) throw Error(`${p.name}: current ${area} is missing or invalid.`);
+      if (Number(report.version || 1) >= 2) {
+        for (const period of periods.slice(1)) if (!p.epbs?.[period]?.narrative?.trim()) throw Error(`${p.name}: ${period} narrative is missing.`);
+      } else {
+        for (const period of periods.slice(1)) for (const area of areas) if (!valid(p.epbs?.[period]?.[area]?.score)) throw Error(`${p.name}: ${period} ${area} is missing or invalid.`);
+      }
       for (const d of p.decorations || []) if (!valid(d.score)) throw Error(`${p.name}: a decoration score is missing or invalid.`);
     }
     return report;
@@ -59,9 +69,9 @@
       const average = round(mean(scores));
       const spread = round(Math.max(...scores) - Math.min(...scores));
       const pairs = splitPairs(row.entries);
-      const trend = {};
-      for (const period of periods) trend[period] = round(mean(row.entries.flatMap(e => areas.map(a => Number(e.package.epbs[period][a].score)))));
-      return { ...row, average, spread, splitPairs: pairs, splitGraders: [...new Set(pairs.flatMap(p => [p.a.grader, p.b.grader]))], rankingScore: average, trend, openSplit: pairs.length > 0, comments: row.entries.reduce((n, e) => n + periods.flatMap(p => areas.map(a => e.package.epbs[p][a].comment)).filter(Boolean).length, 0) };
+      const currentAverage = round(mean(row.entries.flatMap(e => areas.map(a => Number(e.package.epbs.current[a].score)))));
+      const priorCoverage = row.entries.reduce((count, e) => count + periods.slice(1).filter(period => narrative(e.package, period)).length, 0);
+      return { ...row, average, spread, splitPairs: pairs, splitGraders: [...new Set(pairs.flatMap(p => [p.a.grader, p.b.grader]))], rankingScore: average, currentAverage, priorCoverage, openSplit: pairs.length > 0 };
     });
     output.sort((a, b) => b.rankingScore - a.rankingScore || a.name.localeCompare(b.name));
     const pn = Number(state.config?.pn || 0), mp = Number(state.config?.mp || 0);
@@ -85,7 +95,7 @@
     return [...map].map(([grader, comparisons]) => ({ grader, comparisons, tendency: round(mean(comparisons.map(c => c.difference))), largestDifference: Math.max(...comparisons.map(c => Math.abs(c.difference))) })).sort((a, b) => a.grader.localeCompare(b.grader));
   }
 
-  const api = { areas, periods, scoreValues, keyOf, round, mean, valid, validate, rows, graderPatterns, splitPairs, checkRevision };
+  const api = { areas, periods, scoreValues, keyOf, round, mean, valid, narrative, validate, rows, graderPatterns, splitPairs, checkRevision };
   root.BoardModel = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window === 'undefined' ? globalThis : window);

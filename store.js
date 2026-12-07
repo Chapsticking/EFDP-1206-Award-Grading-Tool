@@ -1,7 +1,7 @@
 /* Local-only persistence. PDFs and grades stay in this browser's IndexedDB. */
 window.EFDPStore = (() => {
   const DB_NAME = 'efdp-board-desk';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   let dbPromise;
 
   function db() {
@@ -9,8 +9,9 @@ window.EFDPStore = (() => {
       const request = indexedDB.open(DB_NAME, DB_VERSION);
       request.onupgradeneeded = () => {
         const database = request.result;
-        database.createObjectStore('state');
-        database.createObjectStore('packages', { keyPath: 'id' });
+        if (!database.objectStoreNames.contains('state')) database.createObjectStore('state');
+        if (!database.objectStoreNames.contains('packages')) database.createObjectStore('packages', { keyPath: 'id' });
+        if (!database.objectStoreNames.contains('ocr')) database.createObjectStore('ocr');
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);

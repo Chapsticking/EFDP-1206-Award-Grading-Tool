@@ -9,12 +9,14 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sources = [
   'index.html', 'styles.css', 'store.js', 'vendor/pdf-lib.min.js',
   'vendor/pdf.min.js', 'vendor/pdf.worker.min.js', 'vendor/pdf-lib-LICENSE.md',
-  'vendor/pdfjs-LICENSE.txt', 'scan-rules.js', 'pdf-viewer.js', 'print.js', 'app.js',
+  'vendor/pdfjs-LICENSE.txt', 'vendor/tesseract.min.js', 'vendor/ocr-bundle.js',
+  'vendor/ocr-LICENSE.md', 'ocr.js', 'scan-rules.js', 'pdf-viewer.js', 'print.js', 'app.js',
   'board-room/index.html', 'board-room/styles.css', 'board-room/model.js',
   'board-room/demo.js', 'board-room/app.js'
 ];
 const graderParts = [
   'store.js', 'vendor/pdf-lib.min.js', 'vendor/pdf.min.js',
+  'vendor/tesseract.min.js', 'vendor/ocr-bundle.js', 'ocr.js',
   'scan-rules.js', 'pdf-viewer.js', 'print.js', 'app.js'
 ];
 const adminParts = ['board-room/model.js', 'board-room/demo.js', 'board-room/app.js'];
@@ -58,7 +60,7 @@ function compileHtml(source, css, js, expectedScripts) {
 function compileGrader() {
   const worker = read('vendor/pdf.worker.min.js');
   const workerBootstrap = `\n/* Local PDF.js worker, packaged as a Blob URL for three-file distribution. */\nwindow.EFDP_PDF_WORKER_URL = URL.createObjectURL(new Blob([${JSON.stringify(worker)}], { type: 'text/javascript' }));\nwindow.addEventListener('pagehide', () => URL.revokeObjectURL(window.EFDP_PDF_WORKER_URL), { once: true });\n`;
-  const licenseText = `\n/* Bundled third-party license texts, available without a separate file. */\nwindow.TEAL_LINE_VENDOR_LICENSES = Object.freeze(${JSON.stringify({ 'pdf-lib': read('vendor/pdf-lib-LICENSE.md'), 'PDF.js': read('vendor/pdfjs-LICENSE.txt') })});\n`;
+  const licenseText = `\n/* Bundled third-party license texts, available without a separate file. */\nwindow.TEAL_LINE_VENDOR_LICENSES = Object.freeze(${JSON.stringify({ 'pdf-lib': read('vendor/pdf-lib-LICENSE.md'), 'PDF.js': read('vendor/pdfjs-LICENSE.txt'), 'Offline OCR': read('vendor/ocr-LICENSE.md') })});\n`;
   return graderParts.map(name => {
     let content = read(name);
     if (name === 'pdf-viewer.js') {
@@ -104,7 +106,7 @@ function verify() {
 function build() {
   mkdirSync(output, { recursive: true });
   const files = [
-    ['grader.html', compileHtml('index.html', 'grader.css', 'grader.js', 7)],
+    ['grader.html', compileHtml('index.html', 'grader.css', 'grader.js', 10)],
     ['grader.js', compileGrader()],
     ['grader.css', read('styles.css')],
     ['admin.html', compileHtml('board-room/index.html', 'admin.css', 'admin.js', 3)],

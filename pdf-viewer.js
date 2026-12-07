@@ -34,6 +34,31 @@ window.EFDPViewer = (() => {
     }
   }
 
+  function addOcrHighlights(layer, matches, words, ocrWidth, ocrHeight, displayCanvas) {
+    const normalize = value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const scaleX = parseFloat(displayCanvas.style.width) / ocrWidth;
+    const scaleY = parseFloat(displayCanvas.style.height) / ocrHeight;
+    for (const match of matches) {
+      const phrase = (match.phrase.match(/[a-z0-9]+/gi) || []).map(normalize);
+      if (!phrase.length) continue;
+      for (let index = 0; index <= words.length - phrase.length; index++) {
+        if (!phrase.every((part, offset) => normalize(words[index + offset].text) === part)) continue;
+        for (const word of words.slice(index, index + phrase.length)) {
+          if (!word.bbox) continue;
+          const mark = document.createElement('div');
+          mark.className = `pdf-hit pdf-hit-${match.bucket}`;
+          mark.style.left = `${word.bbox.x0 * scaleX}px`;
+          mark.style.top = `${word.bbox.y0 * scaleY}px`;
+          mark.style.width = `${(word.bbox.x1 - word.bbox.x0) * scaleX}px`;
+          mark.style.height = `${(word.bbox.y1 - word.bbox.y0) * scaleY}px`;
+          mark.style.backgroundColor = `${match.color}77`;
+          mark.title = `${match.label}: ${match.phrase} (OCR)`;
+          layer.append(mark);
+        }
+      }
+    }
+  }
+
   async function show(file, stage, onProgress, isCurrent) {
     const pdfjsLib = window.pdfjsLib;
     if (!pdfjsLib) throw new Error('The local PDF scanner did not load.');
@@ -48,7 +73,9 @@ window.EFDPViewer = (() => {
     documentBox.className = 'scanned-document'; stage.append(documentBox);
     const allMatches = [];
     let extractedCharacters = 0;
-    const emptyTextPages = [];
+    let ocrPages = 0, cachedOcrPages = 0;
+    let ocrError = '';
+    const fingerprint = pdf.fingerprints?.[0] || `${file.name}:${file.size}:${file.lastModified}`;
     try {
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
         if (!isCurrent()) break;
@@ -74,15 +101,45 @@ window.EFDPViewer = (() => {
         await page.render({ canvasContext: canvas.getContext('2d'), viewport, transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] }).promise;
         const content = await page.getTextContent();
         const { text, ranges } = itemRanges(content.items);
-        extractedCharacters += text.trim().length;
-        if (text.trim().length < 15) emptyTextPages.push(pageNumber);
-        const matches = window.EFDPScanner.scanText(text).map(match => ({ ...match, page: pageNumber }));
+        let scanText = text;
+        let ocrWords = [];
+        let ocrResult = null;
+        let source = 'PDF text';
+        if (text.trim().length < 30 && !ocrError && isCurrent()) {
+          const key = `ocr-v1:${fingerprint}:${file.size}:${pageNumber}`;
+          try {
+            let result = await window.EFDPStore.get('ocr', key);
+            if (result) cachedOcrPages++;
+            else {
+              const ocrViewport = page.getViewport({ scale: Math.min(2, 2200 / pageWidth) });
+              const ocrCanvas = document.createElement('canvas');
+              ocrCanvas.width = Math.ceil(ocrViewport.width);
+              ocrCanvas.height = Math.ceil(ocrViewport.height);
+              await page.render({ canvasContext: ocrCanvas.getContext('2d'), viewport: ocrViewport }).promise;
+              result = await window.EFDPOCR.recognize(ocrCanvas, progress => {
+                if (isCurrent() && progress.status === 'recognizing text')
+                  onProgress({ matches: [...allMatches], page: pageNumber, pages: pdf.numPages, extractedCharacters, ocrPages, cachedOcrPages, ocrWorking: true });
+              });
+              result.width = ocrCanvas.width;
+              result.height = ocrCanvas.height;
+              try { await window.EFDPStore.put('ocr', result, key); } catch { /* Cache storage is optional. */ }
+            }
+            scanText = result.text || text;
+            ocrWords = result.words || [];
+            ocrResult = result;
+            source = 'OCR';
+            ocrPages++;
+          } catch (error) { ocrError = error.message || 'OCR unavailable'; }
+        }
+        extractedCharacters += scanText.trim().length;
+        const matches = window.EFDPScanner.scanText(scanText).map(match => ({ ...match, page: pageNumber, source }));
         allMatches.push(...matches);
-        addHighlights(layer, matches, ranges, viewport, pdfjsLib);
-        onProgress({ matches: [...allMatches], page: pageNumber, pages: pdf.numPages, extractedCharacters });
+        if (source === 'OCR' && ocrResult?.width && ocrResult?.height) addOcrHighlights(layer, matches, ocrWords, ocrResult.width, ocrResult.height, canvas);
+        else addHighlights(layer, matches, ranges, viewport, pdfjsLib);
+        onProgress({ matches: [...allMatches], page: pageNumber, pages: pdf.numPages, extractedCharacters, ocrPages, cachedOcrPages, ocrError });
         page.cleanup();
       }
-      return { matches: allMatches, pages: pdf.numPages, extractedCharacters, emptyTextPages };
+      return { matches: allMatches, pages: pdf.numPages, extractedCharacters, ocrPages, cachedOcrPages, ocrError };
     } finally {
       await pdf.destroy();
     }
