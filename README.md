@@ -2,6 +2,13 @@
 
 A local, offline board grading workspace built with plain HTML, CSS, and JavaScript. Two PDF libraries are bundled locally for text scanning and packet assembly. No account, server, CDN connection, or build step is needed.
 
+## Beginner continuity guides
+
+- `guides/Grader-Continuity.docx` walks a grader through setup, scoring, notes, final decisions, export, and printing.
+- `guides/Board-President-Continuity.docx` walks the president through allocations, imports, table review, split resolution, patterns, history, and the Colonel briefing.
+
+Both use screenshots from fictional practice data and are included in the email ZIP.
+
 ## Six-file compiled edition
 
 Run `node tools/build.mjs` (or `npm run build`) from the project folder. It creates exactly six files in `dist/`:
