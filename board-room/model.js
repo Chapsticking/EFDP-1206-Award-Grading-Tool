@@ -12,6 +12,10 @@
     if (prior?.narrative?.trim()) return prior.narrative.trim();
     return areas.flatMap(area => prior?.[area]?.comment?.trim() ? [`${area}: ${prior[area].comment.trim()}`] : []).join('\n');
   };
+  const packageNote = pkg => {
+    const earlier = (pkg.pdfNotes || []).map(note => `Page ${note.page || '?'}${note.quote?.trim() ? ` · “${note.quote.trim()}”` : ''}: ${note.comment?.trim() || ''}`).join('\n\n');
+    return [pkg.packageNote?.trim(), earlier].filter(Boolean).join('\n\n');
+  };
   const pairKey = (a, b) => [a, b].sort().join('\u0000');
   function splitPairs(entries) {
     const pairs = [];
@@ -86,7 +90,7 @@
     return [...map].map(([grader, comparisons]) => ({ grader, comparisons, tendency: round(mean(comparisons.map(c => c.difference))), largestDifference: Math.max(...comparisons.map(c => Math.abs(c.difference))) })).sort((a, b) => a.grader.localeCompare(b.grader));
   }
 
-  const api = { areas, periods, scoreValues, keyOf, round, mean, valid, narrative, validate, rows, graderPatterns, splitPairs, checkRegrade };
+  const api = { areas, periods, scoreValues, keyOf, round, mean, valid, narrative, packageNote, validate, rows, graderPatterns, splitPairs, checkRegrade };
   root.BoardModel = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window === 'undefined' ? globalThis : window);

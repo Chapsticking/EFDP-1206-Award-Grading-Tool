@@ -2,3 +2,4 @@
 .split-pairs{display:grid;gap:5px;margin:12px 0}.split-pairs>div{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#fff1df;border:1px solid #f0d7b9;border-radius:6px;padding:8px;color:#8d582d;font-size:10px}.split-pairs span{font-size:16px}.split-warning{color:#a45e24!important;font-weight:800;margin:13px 0 4px!important}.split-clear{color:#27795e!important;margin:13px 0 0!important}
 .revision-history{border-top:1px solid var(--line);padding:16px 20px;background:#f5faf8}.revision-history h3{font-size:13px;margin:0 0 9px}.revision-history>div{padding:8px 0;border-top:1px solid #dcebe8;font-size:11px}.revision-history p{margin:4px 0;color:#5c7777}
 .regrade{background:#eaf7f3}.regrade button{margin-top:4px}
+.package-note-text{white-space:pre-wrap;overflow-wrap:anywhere}

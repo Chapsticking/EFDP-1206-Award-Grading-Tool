@@ -43,7 +43,8 @@ The browser will ask you to confirm access to the selected folder. It copies tho
 - Every score, including a decoration or final package score, uses 6 to 10 in half point steps. Select **View scoring guide** for the descriptions behind each value.
 - A final score requires all five current EPB ratings and both earlier narratives (or all four award ratings). Comments on scored areas are optional. Final scores can be revised.
 - The queue and scorecard show progress for every package. Changing a rating or earlier EPB narrative after finalizing clears that final decision until you review it again.
-- The PDF sits in its own bounded scroll window, with a separate scorecard scroll window beside it. **Following PDF** is off by default. Turn it on to align the scorecard with the current, previous, or oldest EPB section as you scroll searchable pages. The PDF notes form starts on the visible page.
+- The PDF sits in its own bounded scroll window, with a separate scorecard scroll window beside it. **Following PDF** is off by default. Turn it on to align the scorecard with the current, previous, or oldest EPB section as you scroll searchable pages.
+- **Package note** is one freeform space for overall observations about a member. It is separate from ALQ, HLR, decoration comments, and earlier EPB narratives. It appears in the score export, president review, regrade table, and printed meeting packet.
 
 The award categories are a starting template, not a claim that every board uses an identical rubric. Adjust them to your board's governing guidance before operational use.
 
@@ -55,7 +56,7 @@ Automatic saving is on by default. Scores, notes, selected PDFs, grader name, an
 
 ## President's board room
 
-Open `board-room/index.html` directly, or use **President's board room** from the grader page. This is a separate offline workspace with separate browser storage. Set the Promote Now and Must Promote allocation counts before importing results. The ranked table shows cut lines, each grader's final score, the raw average, spread, current EPB average, and projected placement. Hover a row for a quick comment preview; select it to review all graders' current EPB scores and comments, earlier EPB narratives, decorations, and page notes.
+Open `board-room/index.html` directly, or use **President's board room** from the grader page. This is a separate offline workspace with separate browser storage. Set the Promote Now and Must Promote allocation counts before importing results. The ranked table shows cut lines, each grader's final score, the raw average, spread, current EPB average, and projected placement. Hover a row for a quick comment preview; select it to review all graders' current EPB scores and comments, earlier EPB narratives, decorations, and package notes.
 
 Select a package and choose **Open editable table** to regrade or resolve splits in a separate window. The table shows every board member's current final score, an editable score, and a reason field. Only changed scores need reasons; all changes save together. Orange rows identify graders whose selected scores differ by at least two points, and the split count updates while editing. Regrades may create splits, which keep the board order provisional until resolved. The imported scores remain in the record, and each change appears in score history. A later revised grader export supersedes a meeting revision when that grader's exported final score changes. The page records the operator's confirmation that the named graders agreed to their revised votes, but cannot verify identity.
 
@@ -65,15 +66,15 @@ The **Briefing view** provides a printable board order and grader revision summa
 
 ## PDF reading, signals, and notes
 
-The middle pane renders each PDF locally. The app scans searchable text and adds color overlays to phrases that may indicate an award win, coin, decoration, other recognition, measured impact, or nomination. The **Signals** tab lists every match with its page and nearby text. Select **Go to page** to find it or **Add page note** to start a note based on that phrase.
+The middle pane renders each PDF locally. The app scans searchable text and adds color overlays to phrases that may indicate an award win, coin, decoration, other recognition, measured impact, or nomination. The **Signals** tab lists every match with its page and nearby text. Select **Go to page** to find it.
 
-The **PDF notes** tab sits beside the document. Add a page number, excerpt or location, and your observation. These structured notes and the scorecard comments are saved locally. The source PDF remains unchanged. Scans are attention aids; they do not verify who received an award or affect scores. Image-only pages are recognized locally with bundled English Tesseract OCR. Recognized text and word positions are cached per PDF page in this browser’s IndexedDB, so reopening the same PDF reuses the result. A changed PDF has a different fingerprint and is scanned again. OCR is imperfect; verify every flagged phrase against the page. If PDF rendering fails, the browser's native PDF viewer remains available.
+The **Package note** tab provides one freeform note for the entire member package. Existing page-linked notes from an older saved session are folded into that field when the app opens; new exports contain only the package note. The source PDF remains unchanged. Scans are attention aids; they do not verify who received an award or affect scores. Image-only pages are recognized locally with bundled English Tesseract OCR. Recognized text and word positions are cached per PDF page in this browser’s IndexedDB, so reopening the same PDF reuses the result. A changed PDF has a different fingerprint and is scanned again. OCR is imperfect; verify every flagged phrase against the page. If PDF rendering fails, the browser's native PDF viewer remains available.
 
 The rule buckets are in `scan-rules.js` so they can be adjusted to board guidance. They were informed by [AFPC's AF Form 1206 performance statement guidance](https://www.afpc.af.mil/Career-Management/Awards/), an [official public AF Form 1206 example](https://static.e-publishing.af.mil/production/1/afrc/publication/afrci36-2858/afrci36-2858.pdf), and [Air Force descriptions of commander coin recognition](https://www.hurlburt.af.mil/News/Features/Display/Article/495593/gotta-catch-em-all-commanders-coins/). A nomination is deliberately flagged separately from an actual win.
 
 ## Print the meeting packet
 
-Choose **Print meeting packet**. The app assembles one PDF locally: a cover, each package's review sheets with scores, comments and page-linked notes, then that package's original PDF pages. Open it and print it in one job, or download it. PDFs are not changed by the colored on-screen scan overlays. The packet includes draft packages so reviewers can see what still needs scoring.
+Choose **Print meeting packet**. The app assembles one PDF locally: a cover, each package's review sheets with scores, comments and the package note, then that package's original PDF pages. Open it and print it in one job, or download it. PDFs are not changed by the colored on-screen scan overlays. The packet includes draft packages so reviewers can see what still needs scoring.
 
 The bundled `pdf-lib`, PDF.js, Tesseract.js, English model, and license texts are under `vendor/`. OCR has no CDN dependency at runtime and no PDF content is sent to a service. OCR caches and PDF copies remain in the browser profile; score exports exclude both.
 
