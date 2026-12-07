@@ -1,0 +1,394 @@
+{
+  "format": "efdp-board-desk",
+  "version": 1,
+  "boardType": "efdp",
+  "simulated": true,
+  "exportedAt": "2026-12-07T01:01:30.000Z",
+  "grader": "MSgt Devin Cole",
+  "packages": [
+    {
+      "id": "EFDP/01_MSgt_Avery_Bennett.pdf",
+      "name": "01_MSgt_Avery_Bennett.pdf",
+      "path": "EFDP/01_MSgt_Avery_Bennett.pdf",
+      "epbs": {
+        "current": {
+          "EM": {
+            "score": "10",
+            "comment": "The 43 discrepancy reduction shows mission impact. I rated this 10 for executing the mission."
+          },
+          "LP": {
+            "score": "9",
+            "comment": "The 96% qualification result and commander coin show leader reach. I rated this 9 for leading people."
+          },
+          "MR": {
+            "score": "9.5",
+            "comment": "The budget shift sustained 24-hour response capability. I rated this 9.5 for managing resources."
+          },
+          "IU": {
+            "score": "9",
+            "comment": "The checklist was adopted outside the home unit. I rated this 9 for improving the unit."
+          },
+          "HLR": {
+            "score": "9.5",
+            "comment": "The current EPB supports broader responsibility. I rated this 9.5 for higher level reviewer."
+          }
+        },
+        "previous1": {
+          "EM": {
+            "score": "9.5",
+            "comment": "Turnover redesign reduced missed actions by 31%. I rated this 9.5 for executing the mission."
+          },
+          "LP": {
+            "score": "8.5",
+            "comment": "Six team leads received targeted mentoring. I rated this 8.5 for leading people."
+          },
+          "MR": {
+            "score": "9",
+            "comment": "Readiness assets were tracked without loss. I rated this 9 for managing resources."
+          },
+          "IU": {
+            "score": "8.5",
+            "comment": "The squadron-wide audit tracker created repeatable value. I rated this 8.5 for improving the unit."
+          },
+          "HLR": {
+            "score": "9",
+            "comment": "The earlier record shows emerging leadership. I rated this 9 for higher level reviewer."
+          }
+        },
+        "previous2": {
+          "EM": {
+            "score": "9",
+            "comment": "Daily airfield checks met requirements. I rated this 9 for executing the mission."
+          },
+          "LP": {
+            "score": "8",
+            "comment": "Three junior members received reporting training. I rated this 8 for leading people."
+          },
+          "MR": {
+            "score": "8.5",
+            "comment": "Supply logs remained accurate. I rated this 8.5 for managing resources."
+          },
+          "IU": {
+            "score": "8",
+            "comment": "The handoff template was a useful early improvement. I rated this 8 for improving the unit."
+          },
+          "HLR": {
+            "score": "8.5",
+            "comment": "The oldest record shows a reliable foundation. I rated this 8.5 for higher level reviewer."
+          }
+        }
+      },
+      "awards": {},
+      "decorations": [
+        {
+          "name": "Air and Space Commendation Medal",
+          "score": "10",
+          "note": "Air and Space Commendation Medal is listed in the package. I considered its relevance and timing before assigning 10."
+        },
+        {
+          "name": "Air and Space Achievement Medal",
+          "score": "9.5",
+          "note": "Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 9.5."
+        }
+      ],
+      "pdfNotes": [
+        {
+          "page": 2,
+          "quote": "selected as NCO of the Quarter",
+          "comment": "Recognition is supported by the current EPB narrative. MSgt Devin Cole flagged this for discussion."
+        },
+        {
+          "page": 4,
+          "quote": "Suggested a clearer handoff template",
+          "comment": "The older record helps show growth over time. MSgt Devin Cole flagged this for discussion."
+        }
+      ],
+      "finalScore": "9.5",
+      "updatedAt": "2026-12-07T01:01:00.000Z"
+    },
+    {
+      "id": "EFDP/02_TSgt_Jordan_Rivera.pdf",
+      "name": "02_TSgt_Jordan_Rivera.pdf",
+      "path": "EFDP/02_TSgt_Jordan_Rivera.pdf",
+      "epbs": {
+        "current": {
+          "EM": {
+            "score": "9",
+            "comment": "The 118 priority incidents show sustained technical delivery. I rated this 9 for executing the mission."
+          },
+          "LP": {
+            "score": "8",
+            "comment": "The eight-person response cell shows leadership scope. I rated this 8 for leading people."
+          },
+          "MR": {
+            "score": "8.5",
+            "comment": "License and equipment decisions stayed within budget. I rated this 8.5 for managing resources."
+          },
+          "IU": {
+            "score": "8",
+            "comment": "Incident handoff standards improved documentation. I rated this 8 for improving the unit."
+          },
+          "HLR": {
+            "score": "8.5",
+            "comment": "The current record is strong and consistent. I rated this 8.5 for higher level reviewer."
+          }
+        },
+        "previous1": {
+          "EM": {
+            "score": "9",
+            "comment": "The 104 incident reviews met response targets. I rated this 9 for executing the mission."
+          },
+          "LP": {
+            "score": "8",
+            "comment": "Four analysts had development plans. I rated this 8 for leading people."
+          },
+          "MR": {
+            "score": "8.5",
+            "comment": "Equipment inventory was accurately tracked. I rated this 8.5 for managing resources."
+          },
+          "IU": {
+            "score": "8",
+            "comment": "Exercise lessons were added to playbooks. I rated this 8 for improving the unit."
+          },
+          "HLR": {
+            "score": "8.5",
+            "comment": "Technical expertise remained dependable. I rated this 8.5 for higher level reviewer."
+          }
+        },
+        "previous2": {
+          "EM": {
+            "score": "8.5",
+            "comment": "Ninety-six events had timely escalation. I rated this 8.5 for executing the mission."
+          },
+          "LP": {
+            "score": "7.5",
+            "comment": "Shift lead duties supported newer analysts. I rated this 7.5 for leading people."
+          },
+          "MR": {
+            "score": "8",
+            "comment": "Inventories and audit records were maintained. I rated this 8 for managing resources."
+          },
+          "IU": {
+            "score": "7.5",
+            "comment": "Knowledge base work improved continuity. I rated this 7.5 for improving the unit."
+          },
+          "HLR": {
+            "score": "8",
+            "comment": "The oldest record establishes a steady baseline. I rated this 8 for higher level reviewer."
+          }
+        }
+      },
+      "awards": {},
+      "decorations": [],
+      "pdfNotes": [
+        {
+          "page": 2,
+          "quote": "118 priority incidents",
+          "comment": "The output is strong; compare mission scope with the other packages. MSgt Devin Cole flagged this for discussion."
+        }
+      ],
+      "finalScore": "8.5",
+      "updatedAt": "2026-12-07T01:01:01.000Z"
+    },
+    {
+      "id": "EFDP/03_SrA_Morgan_Lee.pdf",
+      "name": "03_SrA_Morgan_Lee.pdf",
+      "path": "EFDP/03_SrA_Morgan_Lee.pdf",
+      "epbs": {
+        "current": {
+          "EM": {
+            "score": "8",
+            "comment": "Two delayed reconciliations limit the latest mission rating. I rated this 8 for executing the mission."
+          },
+          "LP": {
+            "score": "7",
+            "comment": "Planned mentoring sessions were not completed. I rated this 7 for leading people."
+          },
+          "MR": {
+            "score": "7.5",
+            "comment": "A corrected inventory variance needs context. I rated this 7.5 for managing resources."
+          },
+          "IU": {
+            "score": "7",
+            "comment": "The tracking pilot has not yet demonstrated sustained results. I rated this 7 for improving the unit."
+          },
+          "HLR": {
+            "score": "7.5",
+            "comment": "The current record identifies consistency goals. I rated this 7.5 for higher level reviewer."
+          }
+        },
+        "previous1": {
+          "EM": {
+            "score": "8.5",
+            "comment": "Clinical supply demand was met during a staffing gap. I rated this 8.5 for executing the mission."
+          },
+          "LP": {
+            "score": "7.5",
+            "comment": "Two junior teammates received transition support. I rated this 7.5 for leading people."
+          },
+          "MR": {
+            "score": "8",
+            "comment": "The 420K dollar stock account had timely checks. I rated this 8 for managing resources."
+          },
+          "IU": {
+            "score": "7.5",
+            "comment": "Reorder guidance was simplified. I rated this 7.5 for improving the unit."
+          },
+          "HLR": {
+            "score": "8",
+            "comment": "The middle record shows adaptability. I rated this 8 for higher level reviewer."
+          }
+        },
+        "previous2": {
+          "EM": {
+            "score": "9.5",
+            "comment": "Critical stock moved during the regional exercise. I rated this 9.5 for executing the mission."
+          },
+          "LP": {
+            "score": "8.5",
+            "comment": "Cross-training supported team resilience. I rated this 8.5 for leading people."
+          },
+          "MR": {
+            "score": "9",
+            "comment": "Seventy-five thousand dollars of excess inventory was recovered. I rated this 9 for managing resources."
+          },
+          "IU": {
+            "score": "8.5",
+            "comment": "The shortage dashboard improved review time. I rated this 8.5 for improving the unit."
+          },
+          "HLR": {
+            "score": "9",
+            "comment": "The oldest record supports strong potential. I rated this 9 for higher level reviewer."
+          }
+        }
+      },
+      "awards": {},
+      "decorations": [
+        {
+          "name": "Air and Space Achievement Medal",
+          "score": "7",
+          "note": "Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 7."
+        }
+      ],
+      "pdfNotes": [
+        {
+          "page": 2,
+          "quote": "nominated for Airman of the Year",
+          "comment": "A nomination is not a confirmed award win; verify before weighting it. MSgt Devin Cole flagged this for discussion."
+        },
+        {
+          "page": 4,
+          "quote": "recovered 75K dollars of excess inventory",
+          "comment": "The older EPB appears stronger than the current one. MSgt Devin Cole flagged this for discussion."
+        }
+      ],
+      "finalScore": "6.5",
+      "updatedAt": "2026-12-07T01:01:02.000Z"
+    },
+    {
+      "id": "EFDP/04_SMSgt_Samira_Wells.pdf",
+      "name": "04_SMSgt_Samira_Wells.pdf",
+      "path": "EFDP/04_SMSgt_Samira_Wells.pdf",
+      "epbs": {
+        "current": {
+          "EM": {
+            "score": "10",
+            "comment": "The 430-person exercise shows broad mission scope. I rated this 10 for executing the mission."
+          },
+          "LP": {
+            "score": "9.5",
+            "comment": "Eighteen flight leads received scenario coaching. I rated this 9.5 for leading people."
+          },
+          "MR": {
+            "score": "10",
+            "comment": "The 3.2M dollar risk review shows resource stewardship. I rated this 10 for managing resources."
+          },
+          "IU": {
+            "score": "9.5",
+            "comment": "The action system closed 82% of issues in one quarter. I rated this 9.5 for improving the unit."
+          },
+          "HLR": {
+            "score": "10",
+            "comment": "The senior rater recommended advanced assignments. I rated this 10 for higher level reviewer."
+          }
+        },
+        "previous1": {
+          "EM": {
+            "score": "10",
+            "comment": "Eleven events were planned without missed tasking. I rated this 10 for executing the mission."
+          },
+          "LP": {
+            "score": "9",
+            "comment": "Supervisor development had measurable completion. I rated this 9 for leading people."
+          },
+          "MR": {
+            "score": "9.5",
+            "comment": "Contract monitoring corrected recurring gaps. I rated this 9.5 for managing resources."
+          },
+          "IU": {
+            "score": "9",
+            "comment": "The risk dashboard aided commander decisions. I rated this 9 for improving the unit."
+          },
+          "HLR": {
+            "score": "9.5",
+            "comment": "The previous record shows strong judgment. I rated this 9.5 for higher level reviewer."
+          }
+        },
+        "previous2": {
+          "EM": {
+            "score": "9.5",
+            "comment": "Section operations stayed stable during transition. I rated this 9.5 for executing the mission."
+          },
+          "LP": {
+            "score": "8.5",
+            "comment": "New officers and civilian supervisors were mentored. I rated this 8.5 for leading people."
+          },
+          "MR": {
+            "score": "9",
+            "comment": "Accountable property passed inspection. I rated this 9 for managing resources."
+          },
+          "IU": {
+            "score": "8.5",
+            "comment": "Continuity documents and training paths were refreshed. I rated this 8.5 for improving the unit."
+          },
+          "HLR": {
+            "score": "9",
+            "comment": "The oldest record shows clear leadership potential. I rated this 9 for higher level reviewer."
+          }
+        }
+      },
+      "awards": {},
+      "decorations": [
+        {
+          "name": "Meritorious Service Medal",
+          "score": "10",
+          "note": "Meritorious Service Medal is listed in the package. I considered its relevance and timing before assigning 10."
+        },
+        {
+          "name": "Air and Space Commendation Medal",
+          "score": "9.5",
+          "note": "Air and Space Commendation Medal is listed in the package. I considered its relevance and timing before assigning 9.5."
+        },
+        {
+          "name": "Air and Space Achievement Medal",
+          "score": "9",
+          "note": "Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 9."
+        }
+      ],
+      "pdfNotes": [
+        {
+          "page": 2,
+          "quote": "closed 82% of issues",
+          "comment": "This is a strong result, though members may differ on its weight. MSgt Devin Cole flagged this for discussion."
+        },
+        {
+          "page": 1,
+          "quote": "Meritorious Service Medal",
+          "comment": "Confirm the decoration belongs to the nominee and period under review. MSgt Devin Cole flagged this for discussion."
+        }
+      ],
+      "finalScore": "9.5",
+      "updatedAt": "2026-12-07T01:01:03.000Z"
+    }
+  ]
+}

@@ -1,0 +1,506 @@
+(() => {
+  'use strict';
+  const store = window.EFDPStore;
+  const root = document.getElementById('app');
+  const folderInput = document.getElementById('folder-input');
+  const importInput = document.getElementById('import-input');
+  const CATEGORIES = [
+    ['EM', 'Executing the Mission'], ['LP', 'Leading People'],
+    ['MR', 'Managing Resources'], ['IU', 'Improving the Unit'],
+    ['HLR', 'Higher Level Reviewer']
+  ];
+  const PERIODS = [['current', 'Current EPB'], ['previous1', 'Previous EPB'], ['previous2', 'Two EPBs ago']];
+  const AWARD_CATEGORIES = [
+    ['performance', 'Duty performance'], ['leadership', 'Leadership'],
+    ['impact', 'Results and impact'], ['wholePerson', 'Whole person']
+  ];
+  const SCORE_MEANINGS = [
+    [6, 'Lowest', 'Below average'], [6.5, 'Well below average', 'Below average'],
+    [7, 'Slightly below average', 'Below average'], [7.5, 'Average', 'Average'],
+    [8, 'Slightly above average', 'Above average'], [8.5, 'Strong', 'Above average'],
+    [9, 'Few could be better', 'Outstanding'], [9.5, 'Outstanding', 'Outstanding'],
+    [10, 'Absolutely superior', 'Outstanding']
+  ];
+  const state = { config: null, packages: [], grades: {}, currentId: null, selectedFiles: [], folderName: '', boardImports: [], modal: '', gradeTab: 'scores', followPdf: false, currentPdfPage: 1, pdfPageCount: 1, objectUrl: null, packetUrl: null, scanToken: 0, scanResults: {}, scanStatus: {}, saving: false };
+  let saveTimer;
+
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  const gradeKey = id => `${state.config?.type || 'efdp'}:${id}`;
+  const requiredCount = () => state.config?.type === 'awards' ? AWARD_CATEGORIES.length : PERIODS.length * CATEGORIES.length;
+  const decorationCount = entry => state.config?.type === 'efdp' ? (entry?.decorations || []).length : 0;
+  const validDecorationCount = entry => state.config?.type === 'efdp' ? (entry?.decorations || []).filter(item => item.name?.trim() && Number(item.score) >= 6 && Number(item.score) <= 10).length : 0;
+  const progress = entry => ({ done: requiredScoreCount(entry) + validDecorationCount(entry) + (entry?.finalScore ? 1 : 0), total: requiredCount() + decorationCount(entry) + 1 });
+  const complete = entry => !!entry?.finalScore && requiredScoreCount(entry) === requiredCount() && validDecorationCount(entry) === decorationCount(entry);
+  const count = () => state.packages.filter(item => complete(state.grades[gradeKey(item.id)])).length;
+  const selected = () => state.packages.find(item => item.id === state.currentId);
+  const grade = () => state.grades[gradeKey(state.currentId)] || (state.grades[gradeKey(state.currentId)] = { epbs: {}, awards: {}, decorations: [], pdfNotes: [], finalScore: '', updatedAt: '' });
+  const allScores = entry => {
+    if (state.config?.type === 'awards') return AWARD_CATEGORIES.map(([key]) => Number(entry?.awards?.[key]?.score)).filter(n => n >= 6 && n <= 10);
+    const epbs = entry?.epbs || {};
+    const scores = PERIODS.flatMap(([period]) => CATEGORIES.map(([key]) => Number(epbs[period]?.[key]?.score)).filter(n => n >= 6 && n <= 10));
+    return scores.concat((entry?.decorations || []).map(d => Number(d.score)).filter(n => n >= 6 && n <= 10));
+  };
+  const requiredScoreCount = entry => state.config?.type === 'awards'
+    ? AWARD_CATEGORIES.filter(([key]) => Number(entry?.awards?.[key]?.score) >= 6 && Number(entry?.awards?.[key]?.score) <= 10).length
+    : PERIODS.reduce((total, [period]) => total + CATEGORIES.filter(([key]) => Number(entry?.epbs?.[period]?.[key]?.score) >= 6 && Number(entry?.epbs?.[period]?.[key]?.score) <= 10).length, 0);
+  const average = values => values.length ? (values.reduce((a, b) => a + b, 0) / values.length).toFixed(2) : '—';
+  const periodAverage = (entry, period) => average(CATEGORIES.map(([key]) => Number(entry?.epbs?.[period]?.[key]?.score)).filter(n => n >= 6 && n <= 10));
+  const scoreMeaning = value => SCORE_MEANINGS.find(([number]) => number === Number(value))?.[1] || '';
+  const scoreOptions = value => `<option value="">— Select score —</option>${SCORE_MEANINGS.map(([number, meaning]) => `<option value="${number}" ${value !== '' && Number(value) === number ? 'selected' : ''}>${number} · ${meaning}</option>`).join('')}`;
+  const initials = name => (name || '').split(/\s+/).slice(-2).map(x => x[0] || '').join('').toUpperCase();
+
+  function notify(message) {
+    document.querySelector('.toast')?.remove();
+    const element = document.createElement('div');
+    element.className = 'toast'; element.textContent = message; document.body.append(element);
+    setTimeout(() => element.remove(), 3500);
+  }
+  function errorMessage(error) { return error?.name === 'QuotaExceededError' ? 'Browser storage is full. Use a smaller PDF folder or free browser storage.' : (error?.message || 'Something went wrong.'); }
+
+  async function persist(force = false) {
+    if (!state.config?.autosave && !force) return;
+    state.saving = true;
+    try {
+      await store.put('state', { config: state.config, grades: state.grades, currentId: state.currentId, boardImports: state.boardImports }, 'session');
+      const status = document.getElementById('save-status');
+      if (status) status.textContent = `Saved locally · ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+    } catch (error) { notify(`Could not save: ${errorMessage(error)}`); }
+    state.saving = false;
+  }
+  function queueSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => persist(), 350); }
+  function closeObjectUrl() { if (state.objectUrl) URL.revokeObjectURL(state.objectUrl); state.objectUrl = null; }
+
+  function renderSetup() {
+    closeObjectUrl();
+    root.innerHTML = `<main class="setup-shell">
+      <aside class="setup-aside"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div>
+        <div class="aside-copy"><div class="eyebrow">Local board workspace</div><h1>Focus on the<br>whole record.</h1><p>Read each package, capture your observations, and make a considered final recommendation. Your work stays on this device.</p></div>
+        <div class="aside-footer">OFFLINE READY &nbsp;·&nbsp; NO ACCOUNT REQUIRED</div></aside>
+      <section class="setup-main"><div class="setup-card"><div class="step-label">Session setup</div><h2>Prepare your board</h2><p class="muted">Select your PDF folder and identify the grader. Setup must be complete before packages open.</p>
+        <form id="setup-form" class="form-grid">
+          <div><label class="field-label" for="grader-name">Rank and name</label><input class="text-input" id="grader-name" type="text" required maxlength="100" placeholder="MSgt Alex Example" value="${esc(state.config?.name || '')}"><p class="field-note">This name appears on every exported package score.</p></div>
+          <div><label class="field-label" for="board-type">Board type</label><select class="select-input" id="board-type"><option value="efdp" ${state.config?.type !== 'awards' ? 'selected' : ''}>EFDP · EPB package review</option><option value="awards" ${state.config?.type === 'awards' ? 'selected' : ''}>Standard award board · AF 1206</option></select><p class="field-note">Choose the scorecard that matches the selected PDF folder.</p></div>
+          <div><span class="field-label">Package folder</span><div class="folder-picker"><div><strong id="folder-name">${esc(state.folderName || (state.packages.length ? state.config?.folderName : 'No folder selected'))}</strong><small id="folder-count">${state.selectedFiles.length || state.packages.length ? `${state.selectedFiles.length || state.packages.length} PDF${(state.selectedFiles.length || state.packages.length) === 1 ? '' : 's'} ready` : 'Choose a folder containing PDF packages'}</small></div><button type="button" class="btn btn-secondary" id="choose-folder">Choose folder</button></div><p class="field-note">Browsers do not expose the full file path. Selected PDFs are copied into local browser storage for next time.</p></div>
+          <label class="choice-row"><input id="autosave" type="checkbox" ${state.config?.autosave !== false ? 'checked' : ''}><span><strong>Automatically save grading progress</strong><small>Scores, comments, and your last open package are saved in this browser as you work. You can also save manually.</small></span></label>
+          <div><p class="error hidden" id="setup-error"></p><div class="setup-actions"><span class="fine-print">Your data is stored on this device only.</span><button class="btn btn-primary" type="submit">Enter workspace →</button></div></div>
+        </form><p class="field-note" style="margin-top:18px">Consolidating scores? <a href="board-room/index.html">Open the separate president's board room ↗</a></p></div></section></main>`;
+  }
+
+  function packageStatus(item) {
+    const entry = state.grades[gradeKey(item.id)];
+    if (complete(entry)) return ['done', 'Graded'];
+    if (requiredScoreCount(entry) || entry?.decorations?.length || entry?.pdfNotes?.length) return ['progress', 'In progress'];
+    return ['', 'Awaiting grading'];
+  }
+  function feedbackCount(entry) {
+    if (!entry) return 0;
+    if (state.config.type === 'awards') return AWARD_CATEGORIES.filter(([key]) => entry.awards?.[key]?.comment?.trim()).length + (entry.pdfNotes || []).filter(note => note.comment?.trim()).length;
+    return PERIODS.reduce((total, [period]) => total + CATEGORIES.filter(([key]) => entry.epbs?.[period]?.[key]?.comment?.trim()).length, 0) + (entry.decorations || []).filter(item => item.note?.trim()).length + (entry.pdfNotes || []).filter(note => note.comment?.trim()).length;
+  }
+  function refreshProgress() {
+    const overall = document.getElementById('overall-progress');
+    if (overall) overall.textContent = `${count()} of ${state.packages.length} graded`;
+    const overallFill = document.getElementById('overall-progress-fill');
+    if (overallFill) overallFill.style.width = `${Math.round(count() / state.packages.length * 100)}%`;
+    for (const button of document.querySelectorAll('[data-package]')) {
+      const item = state.packages.find(pkg => pkg.id === button.dataset.package);
+      const entry = state.grades[gradeKey(item.id)];
+      const [statusClass, label] = packageStatus(item);
+      button.querySelector('.status-dot').className = `status-dot ${statusClass}`;
+      button.querySelector('.status-text').textContent = label;
+      const p = progress(entry);
+      button.querySelector('.mini-count').textContent = `${p.done}/${p.total} steps`;
+      button.querySelector('.mini-fill').style.width = `${Math.round(p.done / p.total * 100)}%`;
+    }
+    const entry = grade(), p = progress(entry);
+    const current = document.getElementById('current-progress');
+    if (current) current.textContent = `${p.done} of ${p.total} steps complete`;
+    const currentFill = document.getElementById('current-progress-fill');
+    if (currentFill) currentFill.style.width = `${Math.round(p.done / p.total * 100)}%`;
+    const feedback = document.getElementById('feedback-count');
+    if (feedback) feedback.textContent = `${feedbackCount(entry)} feedback note${feedbackCount(entry) === 1 ? '' : 's'} · optional, encouraged`;
+    const noteBadge = document.querySelector('[data-grade-tab="notes"] span');
+    if (noteBadge) noteBadge.textContent = (entry.pdfNotes || []).length;
+    const award = document.getElementById('award-progress');
+    if (award) award.textContent = `${requiredScoreCount(entry)}/${requiredCount()} scored`;
+    for (const [period] of PERIODS) {
+      const label = document.querySelector(`[data-period-progress="${period}"]`);
+      if (label) label.textContent = `${CATEGORIES.filter(([key]) => Number(entry.epbs?.[period]?.[key]?.score) >= 6).length}/${CATEGORIES.length} scored`;
+    }
+  }
+  function renderWorkspace() {
+    if (!state.config || !state.packages.length) return renderSetup();
+    const item = selected() || state.packages[0];
+    state.currentId = item.id;
+    root.innerHTML = `<div class="workspace"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div><span class="topbar-center" id="save-status">${state.config.autosave ? 'Saved locally' : 'Manual save mode'}</span><div class="top-actions"><a class="btn btn-ghost" href="board-room/index.html" style="text-decoration:none">President's board room ↗</a><button class="btn btn-ghost" id="export-button">Export scores</button><button class="btn btn-primary" id="print-all-button">Print meeting packet</button><button class="btn btn-secondary" id="settings-button">Settings</button><span class="avatar" title="${esc(state.config.name)}">${esc(initials(state.config.name))}</span></div></header>
+      <div class="desk"><aside class="sidebar"><div class="sidebar-head"><div class="section-kicker">Package queue</div><h2 id="overall-progress">${count()} of ${state.packages.length} graded</h2><div class="progress-track"><div class="progress-fill" id="overall-progress-fill" style="width:${Math.round(count() / state.packages.length * 100)}%"></div></div><p class="field-note">Every score and the final decision count toward completion.</p></div><nav class="package-list" aria-label="PDF packages">${state.packages.map(pkg => { const [statusClass, statusLabel] = packageStatus(pkg); return `<button class="package-item ${pkg.id === item.id ? 'active' : ''}" data-package="${esc(pkg.id)}"><span class="package-icon">PDF</span><span><span class="package-name">${esc(pkg.name)}</span><span class="status"><i class="status-dot ${statusClass}"></i><span class="status-text">${statusLabel}</span></span><span class="mini-count">${progress(state.grades[gradeKey(pkg.id)]).done}/${progress(state.grades[gradeKey(pkg.id)]).total} steps</span><span class="mini-track"><span class="mini-fill" style="width:${Math.round(progress(state.grades[gradeKey(pkg.id)]).done / progress(state.grades[gradeKey(pkg.id)]).total * 100)}%"></span></span></span></button>`; }).join('')}</nav><div class="sidebar-foot"><button class="btn btn-secondary" id="add-folder" style="width:100%">Replace PDF folder</button></div></aside>
+      <main class="viewer"><div class="viewer-toolbar"><div style="min-width:0"><div class="viewer-title">${esc(item.name)}</div><div class="viewer-sub">Package ${state.packages.findIndex(p => p.id === item.id) + 1} of ${state.packages.length}</div></div><div class="viewer-actions"><button class="btn btn-secondary" id="open-pdf">Open original ↗</button></div></div><div class="scan-summary" id="scan-summary">Scanning searchable PDF text…</div><div class="pdf-stage" id="pdf-stage"><div class="pdf-fallback">Opening PDF…</div></div></main>
+      <aside class="grade-panel"><div class="grade-head"><div class="section-kicker">${state.config.type === 'awards' ? 'Award evaluation' : 'EFDP evaluation'}</div><h2>Package scoring</h2><div class="muted" style="font-size:12px">${state.config.type === 'awards' ? 'Score each AF 1206 area from 6 to 10 in half point steps.' : 'Score each EPB area from 6 to 10 in half point steps.'}</div><div class="grade-helpers"><button class="text-link" id="score-guide-button">View scoring guide ↗</button><button class="follow-pdf" id="follow-pdf" type="button" aria-pressed="${state.followPdf}" title="Keep the scorecard aligned with the PDF page">${state.followPdf ? 'Following PDF' : 'Follow PDF off'} · page <span id="follow-page">${state.currentPdfPage}</span></button></div><div class="grade-tabs"><button class="grade-tab ${state.gradeTab === 'scores' ? 'active' : ''}" data-grade-tab="scores">Scorecard</button><button class="grade-tab ${state.gradeTab === 'notes' ? 'active' : ''}" data-grade-tab="notes">PDF notes <span>${(grade().pdfNotes || []).length}</span></button><button class="grade-tab ${state.gradeTab === 'signals' ? 'active' : ''}" data-grade-tab="signals">Signals <span id="signal-count">${(state.scanResults[item.id] || []).length}</span></button></div><div class="current-progress"><div><strong id="current-progress">${progress(grade()).done} of ${progress(grade()).total} steps complete</strong><span id="feedback-count">${feedbackCount(grade())} feedback notes · optional, encouraged</span></div><div class="progress-track"><div class="progress-fill" id="current-progress-fill" style="width:${Math.round(progress(grade()).done / progress(grade()).total * 100)}%"></div></div></div></div><div class="grade-scroll" id="grade-scroll"></div><div class="grade-foot"><button class="btn btn-secondary" id="save-button">Save progress</button><button class="btn btn-primary" id="review-button">Review & final score</button></div></aside></div></div><div id="modal-host"></div>`;
+    renderGrade();
+    loadPdf(item);
+  }
+  function renderGrade() {
+    const entry = grade();
+    if (state.gradeTab === 'notes') { renderNotesPanel(); return; }
+    if (state.gradeTab === 'signals') { renderSignalsPanel(); return; }
+    if (state.config.type === 'awards') {
+      document.getElementById('grade-scroll').innerHTML = `<section class="grade-section"><div class="epb-header"><span class="epb-title">AF 1206 review</span><span class="epb-pill" id="award-progress">${requiredScoreCount(entry)}/${requiredCount()} scored</span></div><p class="muted" style="font-size:12px">Assess the submitted narrative in each area. Comments are optional and help members grow.</p>${AWARD_CATEGORIES.map(([key, label]) => { const cell = entry.awards?.[key] || {}; return `<div class="score-row"><div class="score-row-top"><label class="score-label" for="award-${key}">${label}</label><select class="score-select" id="award-${key}" data-award-key="${key}" data-award-field="score" aria-label="${label} score">${scoreOptions(cell.score)}</select></div><div class="score-meaning" data-score-meaning>${esc(scoreMeaning(cell.score))}</div><textarea class="comment-input" rows="2" data-award-key="${key}" data-award-field="comment" placeholder="Add evidence and feedback…" aria-label="${label} comment">${esc(cell.comment || '')}</textarea></div>`; }).join('')}</section><div class="summary-strip"><span style="font-size:12px;color:#64816e">Entered score average</span><strong id="live-average">${average(allScores(entry))}</strong></div>`;
+      return;
+    }
+    document.getElementById('grade-scroll').innerHTML = `${PERIODS.map(([period, title], index) => `<section class="grade-section" data-score-section="${period}"><div class="epb-header"><span class="epb-title">${title}</span><span class="epb-pill" data-period-progress="${period}">${CATEGORIES.filter(([key]) => Number(entry.epbs?.[period]?.[key]?.score) >= 6).length}/5 scored</span></div>${CATEGORIES.map(([key, label]) => { const cell = entry.epbs?.[period]?.[key] || {}; return `<div class="score-row"><div class="score-row-top"><label class="score-label" for="score-${period}-${key}">${key} <span style="font-weight:400;color:#819187">· ${label}</span></label><select class="score-select" id="score-${period}-${key}" data-period="${period}" data-key="${key}" data-field="score" aria-label="${title} ${label} score">${scoreOptions(cell.score)}</select></div><div class="score-meaning" data-score-meaning>${esc(scoreMeaning(cell.score))}</div><textarea class="comment-input" rows="1" data-period="${period}" data-key="${key}" data-field="comment" placeholder="Add feedback for the member…" aria-label="${title} ${label} comment">${esc(cell.comment || '')}</textarea></div>`; }).join('')}</section>`).join('')}
+      <section class="grade-section"><div class="epb-header"><span class="epb-title">Decorations</span><span class="epb-pill">OPTIONAL</span></div><p class="muted" style="font-size:12px">Add only decorations present in this package. Each added decoration needs a name and score.</p><div id="decorations">${entry.decorations.map((decoration, index) => decorationHtml(decoration, index)).join('')}</div><button class="text-link" id="add-decoration">＋ Add decoration</button></section>
+      <div class="summary-strip"><span style="font-size:12px;color:#64816e">Entered score average</span><strong id="live-average">${average(allScores(entry))}</strong></div>`;
+    scrollGradeToPage();
+  }
+  function periodForPage(page, total) {
+    if (total <= 3) return PERIODS[Math.min(2, page - 1)][0];
+    if (page <= 2) return 'current';
+    return PERIODS[Math.min(2, 1 + Math.floor((page - 3) * 2 / Math.max(1, total - 3)))][0];
+  }
+  function scrollGradeToPage() {
+    if (!state.followPdf || state.gradeTab !== 'scores' || state.config.type !== 'efdp') return;
+    const panel = document.getElementById('grade-scroll');
+    const section = panel?.querySelector(`[data-score-section="${periodForPage(state.currentPdfPage, state.pdfPageCount)}"]`);
+    if (!section || document.activeElement?.matches('.grade-panel textarea, .grade-panel input, .grade-panel select')) return;
+    panel.scrollTop += section.getBoundingClientRect().top - panel.getBoundingClientRect().top - 12;
+  }
+  function syncPdfScroll(stage) {
+    const cards = [...stage.querySelectorAll('.scanned-page')];
+    if (!cards.length) return;
+    const top = stage.getBoundingClientRect().top + 45;
+    let page = 1, distance = Infinity;
+    cards.forEach((card, index) => { const d = Math.abs(card.getBoundingClientRect().top - top); if (d < distance) { distance = d; page = index + 1; } });
+    if (page === state.currentPdfPage) return;
+    state.currentPdfPage = page;
+    const indicator = document.getElementById('follow-page');
+    if (indicator) indicator.textContent = page;
+    scrollGradeToPage();
+    const notePage = document.querySelector('#pdf-note-form [name="page"]');
+    if (notePage?.dataset.autoPage === 'true' && document.activeElement !== notePage) notePage.value = page;
+  }
+  function renderNotesPanel() {
+    const notes = grade().pdfNotes || [];
+    document.getElementById('grade-scroll').innerHTML = `<section class="grade-section"><div class="epb-header"><span class="epb-title">PDF evidence notes</span><span class="epb-pill">${notes.length} NOTE${notes.length === 1 ? '' : 'S'}</span></div><p class="muted" style="font-size:12px">Keep the PDF unchanged. Use Open original if you need to copy text, then enter a page, excerpt, and observation here. These notes sit beside the PDF and appear in the meeting packet.</p><form id="pdf-note-form" class="note-form"><label>PDF page<input class="text-input" type="number" name="page" min="1" value="${state.currentPdfPage}" data-auto-page="true" required></label><label>Excerpt or location<input class="text-input" name="quote" maxlength="400" placeholder="Paste selected text or describe location"></label><label class="note-full">Review note<textarea class="textarea" name="comment" rows="3" maxlength="2000" placeholder="What stood out? What could help the member grow?" required></textarea></label><button class="btn btn-primary" type="submit">Add note</button></form><div class="note-list">${notes.length ? notes.map((note,index) => `<div class="note-item"><div><strong>Page ${esc(note.page)}</strong>${note.quote ? `<span class="note-quote">“${esc(note.quote)}”</span>` : ''}<p>${esc(note.comment)}</p></div><button class="text-link" data-remove-note="${index}">Remove</button></div>`).join('') : '<div class="empty">No PDF notes yet. Your scorecard comments are saved separately.</div>'}</div></section>`;
+  }
+  function renderSignalsPanel() {
+    const matches = state.scanResults[state.currentId] || [];
+    const status = state.scanStatus[state.currentId] || 'Scanning this PDF…';
+    document.getElementById('grade-scroll').innerHTML = `<section class="grade-section"><div class="epb-header"><span class="epb-title">Evidence signals</span><span class="epb-pill">${matches.length} FOUND</span></div><p class="muted" style="font-size:12px">Color flags mark language for your review. A mention is not proof of an award or an automatic score. Check the surrounding passage and the member it refers to.</p><p class="scan-status">${esc(status)}</p>${window.EFDPScanner.BUCKETS.map(bucket => { const hits = matches.map((match, index) => ({ ...match, index })).filter(match => match.bucket === bucket.id); return hits.length ? `<section class="signal-group"><h3><i style="background:${bucket.color}"></i>${esc(bucket.label)} <span>${hits.length}</span></h3><p>${esc(bucket.description)}</p>${hits.map(hit => `<article class="signal-card"><div class="signal-card-top"><strong>Page ${hit.page}</strong><button class="text-link" data-jump-page="${hit.page}">Go to page ↗</button></div><div class="signal-phrase">${esc(hit.phrase)}</div><p>${esc(hit.context)}</p><button class="text-link" data-signal-note="${hit.index}">Add page note</button></article>`).join('')}</section>` : ''; }).join('')}${!matches.length && !status.startsWith('Scanning') && !status.startsWith('Scanned') ? '<div class="empty">No rule matches in searchable text. Read the package in full before deciding a score.</div>' : ''}</section>`;
+  }
+  function decorationHtml(decoration, index) {
+    return `<div class="decoration-card" data-decoration="${index}"><div class="decoration-grid"><input class="text-input" style="padding:7px 9px;font-size:12px" data-decoration-field="name" placeholder="Decoration name" aria-label="Decoration name" value="${esc(decoration.name || '')}"><select class="score-select" style="width:100%" data-decoration-field="score" aria-label="Decoration score">${scoreOptions(decoration.score)}</select></div><div class="score-meaning" data-score-meaning>${esc(scoreMeaning(decoration.score))}</div><textarea class="comment-input decoration-note" rows="1" data-decoration-field="note" placeholder="Why it matters / feedback…" aria-label="Decoration note">${esc(decoration.note || '')}</textarea><button class="text-link" data-remove-decoration="${index}" style="color:#ac6353">Remove</button></div>`;
+  }
+  function renderScanSummary(item) {
+    const summary = document.getElementById('scan-summary');
+    if (!summary) return;
+    const matches = state.scanResults[item.id] || [];
+    const status = state.scanStatus[item.id] || 'Scanning…';
+    const chips = window.EFDPScanner.BUCKETS.map(bucket => ({ bucket, count: matches.filter(match => match.bucket === bucket.id).length })).filter(item => item.count);
+    summary.innerHTML = `<span class="scan-summary-status">${esc(status)}</span>${chips.map(({ bucket, count }) => `<span class="scan-chip"><i style="background:${bucket.color}"></i>${esc(bucket.label)} ${count}</span>`).join('')}`;
+    const badge = document.getElementById('signal-count');
+    if (badge) badge.textContent = matches.length;
+    if (state.gradeTab === 'signals') renderSignalsPanel();
+  }
+  async function loadPdf(item) {
+    const token = ++state.scanToken;
+    state.currentPdfPage = 1;
+    state.pdfPageCount = 1;
+    const pageIndicator = document.getElementById('follow-page');
+    if (pageIndicator) pageIndicator.textContent = '1';
+    scrollGradeToPage();
+    closeObjectUrl();
+    const stage = document.getElementById('pdf-stage');
+    stage.addEventListener('scroll', () => syncPdfScroll(stage), { passive: true });
+    if (!item?.file) { stage.innerHTML = '<div class="pdf-fallback">PDF unavailable. Replace the folder in Settings.</div>'; return; }
+    state.objectUrl = URL.createObjectURL(item.file);
+    state.scanResults[item.id] = [];
+    state.scanStatus[item.id] = 'Scanning pages…';
+    renderScanSummary(item);
+    try {
+      const result = await window.EFDPViewer.show(item.file, stage, ({ matches, page, pages }) => {
+        if (token !== state.scanToken) return;
+        state.pdfPageCount = pages;
+        state.scanResults[item.id] = matches;
+        state.scanStatus[item.id] = `Scanned ${page} of ${pages} pages`;
+        renderScanSummary(item);
+      }, () => token === state.scanToken && state.currentId === item.id);
+      if (token !== state.scanToken || !result) return;
+      state.scanResults[item.id] = result.matches;
+      state.scanStatus[item.id] = !result.extractedCharacters
+        ? 'No searchable text; image-only PDFs need OCR'
+        : `${result.matches.length} signals across ${result.pages} pages${result.emptyTextPages.length ? ` · ${result.emptyTextPages.length} page${result.emptyTextPages.length === 1 ? '' : 's'} may need OCR` : ''}`;
+      renderScanSummary(item);
+    } catch (error) {
+      if (token !== state.scanToken) return;
+      stage.classList.remove('scan-mode');
+      const frame = document.createElement('iframe');
+      frame.className = 'pdf-frame'; frame.title = `PDF: ${item.name}`;
+      frame.src = `${state.objectUrl}#toolbar=1&navpanes=0`;
+      stage.replaceChildren(frame);
+      state.scanStatus[item.id] = `Scan unavailable: ${errorMessage(error)}. Original PDF shown.`;
+      renderScanSummary(item);
+    }
+  }
+  function updateGradeField(target) {
+    const entry = grade();
+    const { period, key, field } = target.dataset;
+    entry.epbs[period] ||= {};
+    entry.epbs[period][key] ||= { score: '', comment: '' };
+    if (field === 'score' && entry.epbs[period][key].score !== target.value) entry.finalScore = '';
+    entry.epbs[period][key][field] = target.value;
+    entry.updatedAt = new Date().toISOString();
+    if (field === 'score') target.closest('.score-row')?.querySelector('[data-score-meaning]')?.replaceChildren(document.createTextNode(scoreMeaning(target.value)));
+    document.getElementById('live-average').textContent = average(allScores(entry));
+    refreshProgress();
+    queueSave();
+  }
+  function updateAwardField(target) {
+    const entry = grade();
+    const { awardKey, awardField } = target.dataset;
+    entry.awards ||= {};
+    entry.awards[awardKey] ||= { score: '', comment: '' };
+    if (awardField === 'score' && entry.awards[awardKey].score !== target.value) entry.finalScore = '';
+    entry.awards[awardKey][awardField] = target.value;
+    entry.updatedAt = new Date().toISOString();
+    if (awardField === 'score') target.closest('.score-row')?.querySelector('[data-score-meaning]')?.replaceChildren(document.createTextNode(scoreMeaning(target.value)));
+    document.getElementById('live-average').textContent = average(allScores(entry));
+    refreshProgress();
+    queueSave();
+  }
+  function trend(entry) {
+    const latest = Number(periodAverage(entry, 'current'));
+    const oldest = Number(periodAverage(entry, 'previous2'));
+    if (!Number.isFinite(latest) || !Number.isFinite(oldest)) return { text: 'Enter scores for the current and oldest EPBs to see a trend.', className: 'trend-flat', delta: '—' };
+    const delta = latest - oldest;
+    return { text: delta > .05 ? 'Scores rise from the oldest EPB to the current EPB.' : delta < -.05 ? 'Scores decline from the oldest EPB to the current EPB.' : 'Scores are steady across the oldest and current EPBs.', className: delta > .05 ? 'trend-up' : delta < -.05 ? 'trend-down' : 'trend-flat', delta: `${delta > 0 ? '+' : ''}${delta.toFixed(2)}` };
+  }
+  function reviewPdfNotes(entry) {
+    const notes = entry.pdfNotes || [];
+    return notes.length ? `<div class="review-section"><h3>Page-linked PDF notes</h3>${notes.map(note => `<div class="review-note"><strong>Page ${esc(note.page)}</strong>${note.quote ? ` · “${esc(note.quote)}”` : ''}<br>${esc(note.comment)}</div>`).join('')}</div>` : '';
+  }
+  function openReview() {
+    const entry = grade(); const t = trend(entry);
+    state.modal = 'review';
+    if (state.config.type === 'awards') {
+      document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Review award score"><div class="modal-head"><div><div class="section-kicker">Final decision · award board</div><h2>Review this AF 1206</h2><div class="muted" style="font-size:12px">${esc(selected().name)} · ${esc(state.config.name)}</div></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><div class="review-grid"><div class="metric"><small>Entered average</small><strong>${average(allScores(entry))}</strong><span>${allScores(entry).length} of ${AWARD_CATEGORIES.length} areas scored</span></div><div class="metric"><small>Highest area</small><strong>${allScores(entry).length ? Math.max(...allScores(entry)) : '—'}</strong><span>Evidence to consider</span></div><div class="metric"><small>Lowest area</small><strong>${allScores(entry).length ? Math.min(...allScores(entry)) : '—'}</strong><span>Opportunity for feedback</span></div></div><div class="insight">Review each area and its notes before making a final package judgment. The average is a reference, not an automatic final score.</div><div class="review-section"><h3>AF 1206 scorecard</h3>${AWARD_CATEGORIES.map(([key, label]) => { const cell = entry.awards?.[key] || {}; return `<div class="review-line"><span>${label}</span><b>${esc(cell.score || '—')}</b></div>${cell.comment ? `<div class="review-note">${esc(cell.comment)}</div>` : ''}`; }).join('')}</div>${reviewPdfNotes(entry)}<div class="review-section"><label class="field-label" for="final-score">Final package score · 6–10 in half points</label><select class="select-input final-score" id="final-score">${scoreOptions(entry.finalScore)}</select><div class="score-meaning" id="final-score-meaning">${esc(scoreMeaning(entry.finalScore))}</div><p class="field-note">All four areas need scores before finalizing.</p><p class="error hidden" id="review-error"></p></div><div class="review-actions"><button class="btn btn-secondary" data-close-modal>Back to grading</button><button class="btn btn-primary" id="finalize-button">Save final score</button></div></div></div>`;
+      return;
+    }
+    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Review package score"><div class="modal-head"><div><div class="section-kicker">Final decision</div><h2>Review this package</h2><div class="muted" style="font-size:12px">${esc(selected().name)} · ${esc(state.config.name)}</div></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div>
+      <div class="review-grid"><div class="metric"><small>Current EPB</small><strong>${periodAverage(entry, 'current')}</strong><span>Average entered score</span></div><div class="metric"><small>Previous 2 EPBs</small><strong>${periodAverage(entry, 'previous1')} / ${periodAverage(entry, 'previous2')}</strong><span>Most recent to oldest</span></div><div class="metric"><small>Overall entered</small><strong>${average(allScores(entry))}</strong><span>${allScores(entry).length} scored items</span></div></div>
+      <div class="insight"><strong class="${t.className}">Trend ${t.delta}</strong> · ${t.text} This is a comparison of entered scores, not an automatic final score.</div>
+      ${PERIODS.map(([period, title]) => `<div class="review-section"><h3>${title}</h3>${CATEGORIES.map(([key, label]) => { const cell = entry.epbs?.[period]?.[key] || {}; return `<div class="review-line"><span>${esc(label)}</span><b>${esc(cell.score || '—')}</b></div>${cell.comment ? `<div class="review-note">${esc(cell.comment)}</div>` : ''}`; }).join('')}</div>`).join('')}
+      ${entry.decorations.length ? `<div class="review-section"><h3>Decorations</h3>${entry.decorations.map(d => `<div class="review-line"><span>${esc(d.name || 'Untitled decoration')}</span><b>${esc(d.score || '—')}</b></div>${d.note ? `<div class="review-note">${esc(d.note)}</div>` : ''}`).join('')}</div>` : ''}
+      ${reviewPdfNotes(entry)}<div class="review-section"><label class="field-label" for="final-score">Final package score · 6–10 in half points</label><select class="select-input final-score" id="final-score">${scoreOptions(entry.finalScore)}</select><div class="score-meaning" id="final-score-meaning">${esc(scoreMeaning(entry.finalScore))}</div><p class="field-note">Your final judgment can differ from the entered score average.</p><p class="error hidden" id="review-error"></p></div><div class="review-actions"><button class="btn btn-secondary" data-close-modal>Back to grading</button><button class="btn btn-primary" id="finalize-button">Save final score</button></div></div></div>`;
+  }
+  function openSettings() {
+    state.modal = 'settings';
+    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Settings"><div class="modal-head"><div><div class="section-kicker">Session</div><h2>Settings</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><div class="settings-row"><div><strong>Grader</strong><small>${esc(state.config.name)}</small></div><button class="btn btn-secondary" id="edit-setup">Edit setup</button></div><div class="settings-row"><div><strong>Package folder</strong><small>${esc(state.config.folderName)} · ${state.packages.length} PDFs stored locally</small></div><button class="btn btn-secondary" id="settings-replace-folder">Replace folder</button></div><div class="settings-row"><div><strong>Automatic saving</strong><small>${state.config.autosave ? 'On' : 'Off'} · manual save is always available</small></div><button class="btn btn-secondary" id="toggle-autosave">Turn ${state.config.autosave ? 'off' : 'on'}</button></div><p class="warning" style="margin-top:20px">Browser storage belongs to this browser profile. Clearing site data removes saved PDFs and grades. Export scores for a separate backup or board consolidation.</p></div></div>`;
+  }
+  function openScoreGuide() {
+    state.modal = 'guide';
+    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Scoring guide"><div class="modal-head"><div><div class="section-kicker">Half point scale</div><h2>Scoring guide</h2><div class="muted" style="font-size:12px">Use the same meaning for every EPB area, award area, decoration, and final score.</div></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><div class="score-guide">${['Outstanding','Above average','Average','Below average'].map(tier => `<section class="guide-tier"><h3>${tier}</h3>${SCORE_MEANINGS.filter(([, , group]) => group === tier).reverse().map(([score, meaning]) => `<div class="guide-line"><strong>${score}</strong><span>${meaning}</span></div>`).join('')}</section>`).join('')}</div><p class="field-note">The guide describes the score scale; it does not calculate a package decision for you.</p></div></div>`;
+  }
+  async function openMeetingPacket() {
+    state.modal = 'packet';
+    const host = document.getElementById('modal-host');
+    host.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Meeting packet"><div class="modal-head"><div><div class="section-kicker">Print preparation</div><h2>Building meeting packet</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p class="muted">Combining your review sheets and ${state.packages.length} source PDF${state.packages.length === 1 ? '' : 's'} locally. Large packages may take a moment.</p></div></div>`;
+    try {
+      const blob = await window.EFDPPrint.buildCombined({ config: state.config, packages: state.packages, grades: state.grades });
+      if (state.packetUrl) URL.revokeObjectURL(state.packetUrl);
+      state.packetUrl = URL.createObjectURL(blob);
+      if (state.modal !== 'packet') return;
+      const filename = `${state.config.type.toUpperCase()}-meeting-packet-${new Date().toISOString().slice(0,10)}.pdf`;
+      host.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Meeting packet ready"><div class="modal-head"><div><div class="section-kicker">Ready to print</div><h2>Your meeting packet</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p class="muted">One PDF contains a review sheet followed by the original PDF pages for each package. All scores, comments, and page-linked notes are included. ${state.packages.length - count()} package${state.packages.length - count() === 1 ? '' : 's'} still marked draft.</p><div class="review-actions"><a class="btn btn-secondary" href="${esc(state.packetUrl)}" download="${esc(filename)}">Download PDF</a><a class="btn btn-primary" href="${esc(state.packetUrl)}" target="_blank" rel="noopener">Open PDF & print ↗</a></div></div></div>`;
+    } catch (error) {
+      if (state.modal !== 'packet') return;
+      host.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Meeting packet error"><div class="modal-head"><div><div class="section-kicker">Packet unavailable</div><h2>Could not combine PDFs</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p class="error">${esc(errorMessage(error))}</p><p class="muted">You can still print all review sheets together, then print the source PDFs separately.</p><div class="review-actions"><button class="btn btn-secondary" id="print-review-only">Open review sheets</button></div></div></div>`;
+    }
+  }
+  function exportScores() {
+    const payload = { format: 'efdp-board-desk', version: 1, boardType: state.config.type, exportedAt: new Date().toISOString(), grader: state.config.name, packages: state.packages.map(pkg => ({ id: pkg.id, name: pkg.name, path: pkg.path, ...state.grades[gradeKey(pkg.id)] || { epbs: {}, awards: {}, decorations: [], finalScore: '' } })) };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url;
+    link.download = `${state.config.type.toUpperCase()}-scores-${state.config.name.replace(/[^a-z0-9]+/gi, '-')}-${new Date().toISOString().slice(0,10)}.json`;
+    document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+    notify('Scores exported as JSON. PDFs are not included.');
+  }
+  function boardRows() {
+    const rows = new Map();
+    for (const report of state.boardImports.filter(item => (item.boardType || 'efdp') === state.config.type)) for (const pkg of report.packages) {
+      const key = (pkg.path?.split('/').slice(1).join('/') || pkg.name).toLowerCase();
+      if (!rows.has(key)) rows.set(key, { name: pkg.name, scores: [], graders: [] });
+      if (Number(pkg.finalScore) >= 6 && Number(pkg.finalScore) <= 10) { rows.get(key).scores.push(Number(pkg.finalScore)); rows.get(key).graders.push(report.grader); }
+    }
+    return [...rows.values()].sort((a,b) => a.name.localeCompare(b.name));
+  }
+  function openBoard() {
+    state.modal = 'board'; const rows = boardRows();
+    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Board analysis"><div class="modal-head"><div><div class="section-kicker">President's workspace · ${state.config.type === 'awards' ? 'awards' : 'EFDP'}</div><h2>Board analysis</h2><div class="muted" style="font-size:12px">Import score exports from board members to compare final package scores.</div></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><div style="display:flex;gap:8px;align-items:center;margin-bottom:16px"><button class="btn btn-primary" id="import-button">Import score files</button><span class="muted" style="font-size:12px">${state.boardImports.filter(item => (item.boardType || 'efdp') === state.config.type).length} grader export${state.boardImports.length === 1 ? '' : 's'} loaded</span></div>${rows.length ? `<table class="board-table"><thead><tr><th>Package</th><th>Final scores</th><th>Average</th><th>Spread</th></tr></thead><tbody>${rows.map(row => { const spread = row.scores.length > 1 ? Math.max(...row.scores) - Math.min(...row.scores) : 0; return `<tr><td><strong>${esc(row.name)}</strong><br><span class="muted">${esc(row.graders.map((name,i) => `${name}: ${row.scores[i]}`).join(' · '))}</span></td><td>${esc(row.scores.join(' · '))}</td><td><strong>${average(row.scores)}</strong></td><td style="color:${spread >= 2 ? '#b15b39' : '#537c61'}">${spread.toFixed(1)}${spread >= 2 ? ' · review split' : ''}</td></tr>`; }).join('')}</tbody></table>` : '<div class="empty">Import at least one grader export to see consolidated scores.</div>'}<p class="field-note" style="margin-top:15px">A spread of 2 or more points is flagged for discussion. Import a grader’s revised export to update their scores.</p></div></div>`;
+  }
+
+  folderInput.addEventListener('change', () => {
+    const files = [...folderInput.files].filter(file => file.name.toLowerCase().endsWith('.pdf')).sort((a,b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name, undefined, { numeric: true }));
+    if (!files.length) return notify('No PDF files were found in that folder.');
+    state.selectedFiles = files;
+    state.folderName = files[0].webkitRelativePath?.split('/')[0] || 'Selected folder';
+    if (state.config && !document.getElementById('setup-form')) replaceFolder();
+    else {
+      const name = document.getElementById('folder-name'); const counter = document.getElementById('folder-count');
+      if (name) name.textContent = state.folderName;
+      if (counter) counter.textContent = `${files.length} PDF${files.length === 1 ? '' : 's'} ready`;
+    }
+    folderInput.value = '';
+  });
+
+  async function replaceFolder() {
+    if (!state.selectedFiles.length) return;
+    const packages = state.selectedFiles.map(file => ({ id: file.webkitRelativePath || file.name, name: file.name, path: file.webkitRelativePath || file.name, file }));
+    try {
+      await store.replacePackages(packages);
+      state.packages = packages;
+      state.scanResults = {};
+      state.scanStatus = {};
+      state.config.folderName = state.folderName;
+      state.currentId = packages[0].id;
+      state.selectedFiles = [];
+      await persist(true);
+      renderWorkspace(); notify(`${packages.length} PDFs stored locally.`);
+    } catch (error) { notify(`Could not store PDFs: ${errorMessage(error)}`); }
+  }
+
+  importInput.addEventListener('change', async () => {
+    let imported = 0;
+    for (const file of importInput.files) {
+      try {
+        const data = JSON.parse(await file.text());
+        if (data.format !== 'efdp-board-desk' || !data.grader || !Array.isArray(data.packages)) throw new Error('Not an EFDP score export');
+        const existing = state.boardImports.findIndex(item => item.grader === data.grader && (item.boardType || 'efdp') === (data.boardType || 'efdp'));
+        if (existing >= 0) state.boardImports[existing] = data; else state.boardImports.push(data);
+        imported++;
+      } catch (error) { notify(`${file.name}: ${errorMessage(error)}`); }
+    }
+    importInput.value = '';
+    if (imported) { await persist(true); openBoard(); notify(`${imported} score export${imported === 1 ? '' : 's'} imported.`); }
+  });
+
+  root.addEventListener('submit', async event => {
+    if (event.target.id === 'pdf-note-form') {
+      event.preventDefault();
+      const form = new FormData(event.target);
+      const entry = grade();
+      entry.pdfNotes ||= [];
+      entry.pdfNotes.push({ page: Number(form.get('page')), quote: String(form.get('quote') || '').trim(), comment: String(form.get('comment') || '').trim() });
+      entry.updatedAt = new Date().toISOString();
+      queueSave(); refreshProgress(); renderGrade();
+      return;
+    }
+    if (event.target.id !== 'setup-form') return;
+    event.preventDefault();
+    const name = document.getElementById('grader-name').value.trim().replace(/\s+/g, ' ');
+    const error = document.getElementById('setup-error');
+    if (!name || (!state.selectedFiles.length && !state.packages.length)) { error.textContent = !name ? 'Enter your rank and name.' : 'Choose a folder containing at least one PDF.'; error.classList.remove('hidden'); return; }
+    state.config = { name, type: document.getElementById('board-type').value, autosave: document.getElementById('autosave').checked, folderName: state.folderName || state.config?.folderName || 'Selected folder' };
+    if (state.selectedFiles.length) await replaceFolder();
+    else { await persist(true); renderWorkspace(); }
+  });
+
+  root.addEventListener('input', event => {
+    const target = event.target;
+    if (target.matches('#pdf-note-form [name="page"]')) target.dataset.autoPage = 'false';
+    if (target.dataset.field) updateGradeField(target);
+    if (target.dataset.awardField) updateAwardField(target);
+    const card = target.closest('[data-decoration]');
+    if (card && target.dataset.decorationField) {
+      const entry = grade(); entry.decorations[Number(card.dataset.decoration)][target.dataset.decorationField] = target.value;
+      if (target.dataset.decorationField !== 'note') entry.finalScore = '';
+      entry.updatedAt = new Date().toISOString();
+      if (target.dataset.decorationField === 'score') card.querySelector('[data-score-meaning]').textContent = scoreMeaning(target.value);
+      document.getElementById('live-average').textContent = average(allScores(entry)); refreshProgress(); queueSave();
+    }
+  });
+  root.addEventListener('change', event => {
+    if (event.target.dataset.field) updateGradeField(event.target);
+    if (event.target.dataset.awardField) updateAwardField(event.target);
+    const card = event.target.closest('[data-decoration]');
+    if (card && event.target.dataset.decorationField) { grade().decorations[Number(card.dataset.decoration)][event.target.dataset.decorationField] = event.target.value; if (event.target.dataset.decorationField !== 'note') grade().finalScore = ''; if (event.target.dataset.decorationField === 'score') card.querySelector('[data-score-meaning]').textContent = scoreMeaning(event.target.value); document.getElementById('live-average').textContent = average(allScores(grade())); refreshProgress(); queueSave(); }
+    if (event.target.id === 'final-score') { const label = document.getElementById('final-score-meaning'); if (label) label.textContent = scoreMeaning(event.target.value); }
+  });
+  root.addEventListener('click', async event => {
+    const target = event.target;
+    if (target.closest('#choose-folder,#add-folder,#settings-replace-folder')) { folderInput.click(); return; }
+    const packageButton = target.closest('[data-package]');
+    if (packageButton) { state.currentId = packageButton.dataset.package; queueSave(); renderWorkspace(); return; }
+    if (target.closest('#open-pdf')) { if (state.objectUrl) window.open(state.objectUrl, '_blank', 'noopener'); return; }
+    if (target.closest('#print-all-button')) { openMeetingPacket(); return; }
+    if (target.closest('#print-review-only')) { if (!window.EFDPPrint.open({ config: state.config, packages: state.packages, grades: state.grades })) notify('The print view was blocked. Allow this page to open a tab, then try again.'); return; }
+    if (target.closest('#add-decoration')) { grade().decorations.push({ name: '', score: '', note: '' }); grade().finalScore = ''; renderGrade(); refreshProgress(); queueSave(); return; }
+    const remove = target.closest('[data-remove-decoration]');
+    if (remove) { grade().decorations.splice(Number(remove.dataset.removeDecoration), 1); grade().finalScore = ''; renderGrade(); refreshProgress(); queueSave(); return; }
+    const removeNote = target.closest('[data-remove-note]');
+    if (removeNote) { grade().pdfNotes.splice(Number(removeNote.dataset.removeNote), 1); queueSave(); refreshProgress(); renderGrade(); return; }
+    if (target.closest('#save-button')) { await persist(true); notify('Progress saved locally.'); return; }
+    if (target.closest('#review-button')) { openReview(); return; }
+    if (target.closest('#score-guide-button')) { openScoreGuide(); return; }
+    const jump = target.closest('[data-jump-page]');
+    if (jump) { document.getElementById(`pdf-page-${jump.dataset.jumpPage}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    const signalNote = target.closest('[data-signal-note]');
+    if (signalNote) {
+      const match = state.scanResults[state.currentId]?.[Number(signalNote.dataset.signalNote)];
+      if (!match) return;
+      state.gradeTab = 'notes';
+      document.querySelectorAll('[data-grade-tab]').forEach(button => button.classList.toggle('active', button.dataset.gradeTab === 'notes'));
+      renderGrade();
+      const form = document.getElementById('pdf-note-form');
+      form.elements.page.value = match.page;
+      form.elements.page.dataset.autoPage = 'false';
+      form.elements.quote.value = match.phrase;
+      form.elements.comment.focus();
+      return;
+    }
+    if (target.closest('#follow-pdf')) {
+      state.followPdf = !state.followPdf;
+      const button = document.getElementById('follow-pdf');
+      button.setAttribute('aria-pressed', String(state.followPdf));
+      button.innerHTML = `${state.followPdf ? 'Following PDF' : 'Follow PDF off'} · page <span id="follow-page">${state.currentPdfPage}</span>`;
+      if (state.followPdf) scrollGradeToPage();
+      return;
+    }
+    const gradeTab = target.closest('[data-grade-tab]');
+    if (gradeTab) { state.gradeTab = gradeTab.dataset.gradeTab; document.querySelectorAll('[data-grade-tab]').forEach(button => button.classList.toggle('active', button.dataset.gradeTab === state.gradeTab)); renderGrade(); return; }
+    if (target.closest('#finalize-button')) {
+      const score = document.getElementById('final-score').value;
+      const required = state.config.type === 'awards' ? AWARD_CATEGORIES.length : PERIODS.length * CATEGORIES.length;
+      const missingDecoration = state.config.type === 'efdp' && grade().decorations.some(item => !item.name.trim() || !item.score);
+      if (!score || requiredScoreCount(grade()) < required || missingDecoration) { const error = document.getElementById('review-error'); error.textContent = !score ? 'Select a final score from 6 to 10.' : requiredScoreCount(grade()) < required ? `Score all ${required} required areas before finalizing.` : 'Name and score every added decoration, or remove empty entries.'; error.classList.remove('hidden'); return; }
+      grade().finalScore = score; grade().updatedAt = new Date().toISOString();
+      await persist(true); state.modal = ''; renderWorkspace(); notify('Final score saved.'); return;
+    }
+    if (target.closest('[data-close-modal]') || target.classList.contains('modal-backdrop')) { state.modal = ''; document.getElementById('modal-host').innerHTML = ''; return; }
+    if (target.closest('#settings-button')) { openSettings(); return; }
+    if (target.closest('#edit-setup')) { state.modal = ''; renderSetup(); return; }
+    if (target.closest('#toggle-autosave')) { state.config.autosave = !state.config.autosave; await persist(true); openSettings(); return; }
+    if (target.closest('#export-button')) { exportScores(); return; }
+    if (target.closest('#board-button')) { openBoard(); return; }
+    if (target.closest('#import-button')) { importInput.click(); return; }
+  });
+
+  async function start() {
+    try {
+      const [session, packages] = await Promise.all([store.get('state', 'session'), store.all('packages')]);
+      if (session) Object.assign(state, { config: session.config || null, grades: session.grades || {}, currentId: session.currentId || null, boardImports: session.boardImports || [] });
+      state.packages = packages || [];
+      let migrated = false;
+      for (const item of state.packages) {
+        if (state.grades[item.id] && !state.grades[`efdp:${item.id}`]) {
+          state.grades[`efdp:${item.id}`] = state.grades[item.id];
+          delete state.grades[item.id];
+          migrated = true;
+        }
+      }
+      if (!state.packages.some(item => item.id === state.currentId)) state.currentId = state.packages[0]?.id || null;
+      if (migrated) await persist(true);
+      if (state.config && state.packages.length) renderWorkspace(); else renderSetup();
+    } catch (error) { root.innerHTML = `<main class="setup-main"><div class="setup-card"><h2>Local storage is unavailable</h2><p class="muted">This app needs browser storage to save PDFs and grading progress. Open it in a current browser with site data enabled.</p><p class="error">${esc(errorMessage(error))}</p></div></main>`; }
+  }
+  start();
+})();

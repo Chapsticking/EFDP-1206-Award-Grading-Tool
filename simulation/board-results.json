@@ -1,0 +1,91 @@
+{
+  "format": "efdp-board-desk-simulation-results",
+  "simulated": true,
+  "generatedAt": "2026-12-07T01:15:00.000Z",
+  "graders": [
+    "SMSgt Elena Hart",
+    "MSgt Devin Cole",
+    "MSgt Priya Morgan",
+    "TSgt Riley Brooks",
+    "SMSgt Taylor Reed"
+  ],
+  "packages": [
+    {
+      "package": "04_SMSgt_Samira_Wells.pdf",
+      "member": "SMSgt Samira Wells",
+      "scores": [
+        9.5,
+        9.5,
+        8.0,
+        10.0,
+        9.0
+      ],
+      "average": 9.2,
+      "spread": 2.0,
+      "split": true,
+      "periodAverages": {
+        "current": 9.62,
+        "previous1": 9.16,
+        "previous2": 8.66
+      }
+    },
+    {
+      "package": "01_MSgt_Avery_Bennett.pdf",
+      "member": "MSgt Avery Bennett",
+      "scores": [
+        9.0,
+        9.5,
+        8.5,
+        9.0,
+        9.0
+      ],
+      "average": 9.0,
+      "spread": 1.0,
+      "split": false,
+      "periodAverages": {
+        "current": 9.16,
+        "previous1": 8.66,
+        "previous2": 8.16
+      }
+    },
+    {
+      "package": "02_TSgt_Jordan_Rivera.pdf",
+      "member": "TSgt Jordan Rivera",
+      "scores": [
+        8.0,
+        8.5,
+        8.0,
+        8.0,
+        8.5
+      ],
+      "average": 8.2,
+      "spread": 0.5,
+      "split": false,
+      "periodAverages": {
+        "current": 8.16,
+        "previous1": 8.16,
+        "previous2": 7.66
+      }
+    },
+    {
+      "package": "03_SrA_Morgan_Lee.pdf",
+      "member": "SrA Morgan Lee",
+      "scores": [
+        7.0,
+        6.5,
+        8.5,
+        7.0,
+        7.5
+      ],
+      "average": 7.3,
+      "spread": 2.0,
+      "split": true,
+      "periodAverages": {
+        "current": 7.16,
+        "previous1": 7.66,
+        "previous2": 8.66
+      }
+    }
+  ],
+  "splitThreshold": 2
+}

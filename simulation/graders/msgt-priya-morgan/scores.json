@@ -1,0 +1,394 @@
+{
+  "format": "efdp-board-desk",
+  "version": 1,
+  "boardType": "efdp",
+  "simulated": true,
+  "exportedAt": "2026-12-07T01:02:30.000Z",
+  "grader": "MSgt Priya Morgan",
+  "packages": [
+    {
+      "id": "EFDP/01_MSgt_Avery_Bennett.pdf",
+      "name": "01_MSgt_Avery_Bennett.pdf",
+      "path": "EFDP/01_MSgt_Avery_Bennett.pdf",
+      "epbs": {
+        "current": {
+          "EM": {
+            "score": "9",
+            "comment": "The 43 discrepancy reduction shows mission impact. The evidence supports 9 for executing the mission."
+          },
+          "LP": {
+            "score": "9",
+            "comment": "The 96% qualification result and commander coin show leader reach. The evidence supports 9 for leading people."
+          },
+          "MR": {
+            "score": "8.5",
+            "comment": "The budget shift sustained 24-hour response capability. The evidence supports 8.5 for managing resources."
+          },
+          "IU": {
+            "score": "8.5",
+            "comment": "The checklist was adopted outside the home unit. The evidence supports 8.5 for improving the unit."
+          },
+          "HLR": {
+            "score": "9",
+            "comment": "The current EPB supports broader responsibility. The evidence supports 9 for higher level reviewer."
+          }
+        },
+        "previous1": {
+          "EM": {
+            "score": "8.5",
+            "comment": "Turnover redesign reduced missed actions by 31%. The evidence supports 8.5 for executing the mission."
+          },
+          "LP": {
+            "score": "8.5",
+            "comment": "Six team leads received targeted mentoring. The evidence supports 8.5 for leading people."
+          },
+          "MR": {
+            "score": "8",
+            "comment": "Readiness assets were tracked without loss. The evidence supports 8 for managing resources."
+          },
+          "IU": {
+            "score": "8",
+            "comment": "The squadron-wide audit tracker created repeatable value. The evidence supports 8 for improving the unit."
+          },
+          "HLR": {
+            "score": "8.5",
+            "comment": "The earlier record shows emerging leadership. The evidence supports 8.5 for higher level reviewer."
+          }
+        },
+        "previous2": {
+          "EM": {
+            "score": "8",
+            "comment": "Daily airfield checks met requirements. The evidence supports 8 for executing the mission."
+          },
+          "LP": {
+            "score": "8",
+            "comment": "Three junior members received reporting training. The evidence supports 8 for leading people."
+          },
+          "MR": {
+            "score": "7.5",
+            "comment": "Supply logs remained accurate. The evidence supports 7.5 for managing resources."
+          },
+          "IU": {
+            "score": "7.5",
+            "comment": "The handoff template was a useful early improvement. The evidence supports 7.5 for improving the unit."
+          },
+          "HLR": {
+            "score": "8",
+            "comment": "The oldest record shows a reliable foundation. The evidence supports 8 for higher level reviewer."
+          }
+        }
+      },
+      "awards": {},
+      "decorations": [
+        {
+          "name": "Air and Space Commendation Medal",
+          "score": "9",
+          "note": "Air and Space Commendation Medal is listed in the package. I considered its relevance and timing before assigning 9."
+        },
+        {
+          "name": "Air and Space Achievement Medal",
+          "score": "8.5",
+          "note": "Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 8.5."
+        }
+      ],
+      "pdfNotes": [
+        {
+          "page": 2,
+          "quote": "selected as NCO of the Quarter",
+          "comment": "Recognition is supported by the current EPB narrative. MSgt Priya Morgan flagged this for discussion."
+        },
+        {
+          "page": 4,
+          "quote": "Suggested a clearer handoff template",
+          "comment": "The older record helps show growth over time. MSgt Priya Morgan flagged this for discussion."
+        }
+      ],
+      "finalScore": "8.5",
+      "updatedAt": "2026-12-07T01:02:00.000Z"
+    },
+    {
+      "id": "EFDP/02_TSgt_Jordan_Rivera.pdf",
+      "name": "02_TSgt_Jordan_Rivera.pdf",
+      "path": "EFDP/02_TSgt_Jordan_Rivera.pdf",
+      "epbs": {
+        "current": {
+          "EM": {
+            "score": "8",
+            "comment": "The 118 priority incidents show sustained technical delivery. The evidence supports 8 for executing the mission."
+          },
+          "LP": {
+            "score": "8",
+            "comment": "The eight-person response cell shows leadership scope. The evidence supports 8 for leading people."
+          },
+          "MR": {
+            "score": "7.5",
+            "comment": "License and equipment decisions stayed within budget. The evidence supports 7.5 for managing resources."
+          },
+          "IU": {
+            "score": "7.5",
+            "comment": "Incident handoff standards improved documentation. The evidence supports 7.5 for improving the unit."
+          },
+          "HLR": {
+            "score": "8",
+            "comment": "The current record is strong and consistent. The evidence supports 8 for higher level reviewer."
+          }
+        },
+        "previous1": {
+          "EM": {
+            "score": "8",
+            "comment": "The 104 incident reviews met response targets. The evidence supports 8 for executing the mission."
+          },
+          "LP": {
+            "score": "8",
+            "comment": "Four analysts had development plans. The evidence supports 8 for leading people."
+          },
+          "MR": {
+            "score": "7.5",
+            "comment": "Equipment inventory was accurately tracked. The evidence supports 7.5 for managing resources."
+          },
+          "IU": {
+            "score": "7.5",
+            "comment": "Exercise lessons were added to playbooks. The evidence supports 7.5 for improving the unit."
+          },
+          "HLR": {
+            "score": "8",
+            "comment": "Technical expertise remained dependable. The evidence supports 8 for higher level reviewer."
+          }
+        },
+        "previous2": {
+          "EM": {
+            "score": "7.5",
+            "comment": "Ninety-six events had timely escalation. The evidence supports 7.5 for executing the mission."
+          },
+          "LP": {
+            "score": "7.5",
+            "comment": "Shift lead duties supported newer analysts. The evidence supports 7.5 for leading people."
+          },
+          "MR": {
+            "score": "7",
+            "comment": "Inventories and audit records were maintained. The evidence supports 7 for managing resources."
+          },
+          "IU": {
+            "score": "7",
+            "comment": "Knowledge base work improved continuity. The evidence supports 7 for improving the unit."
+          },
+          "HLR": {
+            "score": "7.5",
+            "comment": "The oldest record establishes a steady baseline. The evidence supports 7.5 for higher level reviewer."
+          }
+        }
+      },
+      "awards": {},
+      "decorations": [],
+      "pdfNotes": [
+        {
+          "page": 2,
+          "quote": "118 priority incidents",
+          "comment": "The output is strong; compare mission scope with the other packages. MSgt Priya Morgan flagged this for discussion."
+        }
+      ],
+      "finalScore": "8",
+      "updatedAt": "2026-12-07T01:02:01.000Z"
+    },
+    {
+      "id": "EFDP/03_SrA_Morgan_Lee.pdf",
+      "name": "03_SrA_Morgan_Lee.pdf",
+      "path": "EFDP/03_SrA_Morgan_Lee.pdf",
+      "epbs": {
+        "current": {
+          "EM": {
+            "score": "7",
+            "comment": "Two delayed reconciliations limit the latest mission rating. The evidence supports 7 for executing the mission."
+          },
+          "LP": {
+            "score": "7",
+            "comment": "Planned mentoring sessions were not completed. The evidence supports 7 for leading people."
+          },
+          "MR": {
+            "score": "6.5",
+            "comment": "A corrected inventory variance needs context. The evidence supports 6.5 for managing resources."
+          },
+          "IU": {
+            "score": "6.5",
+            "comment": "The tracking pilot has not yet demonstrated sustained results. The evidence supports 6.5 for improving the unit."
+          },
+          "HLR": {
+            "score": "7",
+            "comment": "The current record identifies consistency goals. The evidence supports 7 for higher level reviewer."
+          }
+        },
+        "previous1": {
+          "EM": {
+            "score": "7.5",
+            "comment": "Clinical supply demand was met during a staffing gap. The evidence supports 7.5 for executing the mission."
+          },
+          "LP": {
+            "score": "7.5",
+            "comment": "Two junior teammates received transition support. The evidence supports 7.5 for leading people."
+          },
+          "MR": {
+            "score": "7",
+            "comment": "The 420K dollar stock account had timely checks. The evidence supports 7 for managing resources."
+          },
+          "IU": {
+            "score": "7",
+            "comment": "Reorder guidance was simplified. The evidence supports 7 for improving the unit."
+          },
+          "HLR": {
+            "score": "7.5",
+            "comment": "The middle record shows adaptability. The evidence supports 7.5 for higher level reviewer."
+          }
+        },
+        "previous2": {
+          "EM": {
+            "score": "8.5",
+            "comment": "Critical stock moved during the regional exercise. The evidence supports 8.5 for executing the mission."
+          },
+          "LP": {
+            "score": "8.5",
+            "comment": "Cross-training supported team resilience. The evidence supports 8.5 for leading people."
+          },
+          "MR": {
+            "score": "8",
+            "comment": "Seventy-five thousand dollars of excess inventory was recovered. The evidence supports 8 for managing resources."
+          },
+          "IU": {
+            "score": "8",
+            "comment": "The shortage dashboard improved review time. The evidence supports 8 for improving the unit."
+          },
+          "HLR": {
+            "score": "8.5",
+            "comment": "The oldest record supports strong potential. The evidence supports 8.5 for higher level reviewer."
+          }
+        }
+      },
+      "awards": {},
+      "decorations": [
+        {
+          "name": "Air and Space Achievement Medal",
+          "score": "9",
+          "note": "Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 9."
+        }
+      ],
+      "pdfNotes": [
+        {
+          "page": 2,
+          "quote": "nominated for Airman of the Year",
+          "comment": "A nomination is not a confirmed award win; verify before weighting it. MSgt Priya Morgan flagged this for discussion."
+        },
+        {
+          "page": 4,
+          "quote": "recovered 75K dollars of excess inventory",
+          "comment": "The older EPB appears stronger than the current one. MSgt Priya Morgan flagged this for discussion."
+        }
+      ],
+      "finalScore": "8.5",
+      "updatedAt": "2026-12-07T01:02:02.000Z"
+    },
+    {
+      "id": "EFDP/04_SMSgt_Samira_Wells.pdf",
+      "name": "04_SMSgt_Samira_Wells.pdf",
+      "path": "EFDP/04_SMSgt_Samira_Wells.pdf",
+      "epbs": {
+        "current": {
+          "EM": {
+            "score": "9.5",
+            "comment": "The 430-person exercise shows broad mission scope. The evidence supports 9.5 for executing the mission."
+          },
+          "LP": {
+            "score": "9.5",
+            "comment": "Eighteen flight leads received scenario coaching. The evidence supports 9.5 for leading people."
+          },
+          "MR": {
+            "score": "9",
+            "comment": "The 3.2M dollar risk review shows resource stewardship. The evidence supports 9 for managing resources."
+          },
+          "IU": {
+            "score": "9",
+            "comment": "The action system closed 82% of issues in one quarter. The evidence supports 9 for improving the unit."
+          },
+          "HLR": {
+            "score": "9.5",
+            "comment": "The senior rater recommended advanced assignments. The evidence supports 9.5 for higher level reviewer."
+          }
+        },
+        "previous1": {
+          "EM": {
+            "score": "9",
+            "comment": "Eleven events were planned without missed tasking. The evidence supports 9 for executing the mission."
+          },
+          "LP": {
+            "score": "9",
+            "comment": "Supervisor development had measurable completion. The evidence supports 9 for leading people."
+          },
+          "MR": {
+            "score": "8.5",
+            "comment": "Contract monitoring corrected recurring gaps. The evidence supports 8.5 for managing resources."
+          },
+          "IU": {
+            "score": "8.5",
+            "comment": "The risk dashboard aided commander decisions. The evidence supports 8.5 for improving the unit."
+          },
+          "HLR": {
+            "score": "9",
+            "comment": "The previous record shows strong judgment. The evidence supports 9 for higher level reviewer."
+          }
+        },
+        "previous2": {
+          "EM": {
+            "score": "8.5",
+            "comment": "Section operations stayed stable during transition. The evidence supports 8.5 for executing the mission."
+          },
+          "LP": {
+            "score": "8.5",
+            "comment": "New officers and civilian supervisors were mentored. The evidence supports 8.5 for leading people."
+          },
+          "MR": {
+            "score": "8",
+            "comment": "Accountable property passed inspection. The evidence supports 8 for managing resources."
+          },
+          "IU": {
+            "score": "8",
+            "comment": "Continuity documents and training paths were refreshed. The evidence supports 8 for improving the unit."
+          },
+          "HLR": {
+            "score": "8.5",
+            "comment": "The oldest record shows clear leadership potential. The evidence supports 8.5 for higher level reviewer."
+          }
+        }
+      },
+      "awards": {},
+      "decorations": [
+        {
+          "name": "Meritorious Service Medal",
+          "score": "8.5",
+          "note": "Meritorious Service Medal is listed in the package. I considered its relevance and timing before assigning 8.5."
+        },
+        {
+          "name": "Air and Space Commendation Medal",
+          "score": "8",
+          "note": "Air and Space Commendation Medal is listed in the package. I considered its relevance and timing before assigning 8."
+        },
+        {
+          "name": "Air and Space Achievement Medal",
+          "score": "7.5",
+          "note": "Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 7.5."
+        }
+      ],
+      "pdfNotes": [
+        {
+          "page": 2,
+          "quote": "closed 82% of issues",
+          "comment": "This is a strong result, though members may differ on its weight. MSgt Priya Morgan flagged this for discussion."
+        },
+        {
+          "page": 1,
+          "quote": "Meritorious Service Medal",
+          "comment": "Confirm the decoration belongs to the nominee and period under review. MSgt Priya Morgan flagged this for discussion."
+        }
+      ],
+      "finalScore": "8",
+      "updatedAt": "2026-12-07T01:02:03.000Z"
+    }
+  ]
+}
