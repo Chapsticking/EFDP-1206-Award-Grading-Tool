@@ -21,3 +21,14 @@
   .grade-width input{width:105px;accent-color:#087b80}
   .grade-panel{min-width:0}
 }
+@media(prefers-color-scheme:dark){
+  :root{color-scheme:dark;color:#e0efed;background:#112426}
+  .topbar,.viewer-toolbar,.grade-panel,.grade-foot,.modal,.sidebar,.scan-summary{background:#172e31;color:#e0efed;border-color:#3b5658}
+  .viewer,.pdf-stage{background:#102124}
+  .topbar .brand,.package-item,.score-label,.field-label,.review-line{color:#e0efed}
+  .muted,.field-note,.section-kicker,.viewer-sub,.status,.review-note,.text-link,.topbar-center{color:#a7ceca}
+  .score-row,.decoration-card,.package-note-section{border-color:#3b5658}
+  .text-input,.select-input,.score-select,.comment-input,.package-note-section .textarea,.folder-picker,.choice-row,.summary-strip,.current-progress,.metric,.insight,.package-item.active,.package-item:hover{background:#213d40;color:#e0efed;border-color:#4a686a}
+  .current-progress span,.current-progress strong,.summary-strip strong,.metric strong{color:#9de2db}
+  .pdf-frame,.scanned-page canvas{color-scheme:light}
+}

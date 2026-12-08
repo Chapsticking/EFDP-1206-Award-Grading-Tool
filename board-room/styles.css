@@ -3,3 +3,13 @@
 .revision-history{border-top:1px solid var(--line);padding:16px 20px;background:#f5faf8}.revision-history h3{font-size:13px;margin:0 0 9px}.revision-history>div{padding:8px 0;border-top:1px solid #dcebe8;font-size:11px}.revision-history p{margin:4px 0;color:#5c7777}
 .regrade{background:#eaf7f3}.regrade button{margin-top:4px}
 .package-note-text{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(prefers-color-scheme:dark){
+  :root{color-scheme:dark;--ink:#e1efed;--muted:#a7c8c7;--deep:#b9e5e0;--line:#405b5d;--bg:#112426;--teal:#9de2db;--white:#172e31}
+  body,.table-card,.detail,.pattern-card,.setup-card,.metric,.empty{background:var(--white);color:var(--ink)}
+  .main{background:var(--bg)}
+  .topbar{background:#0b3036}
+  .subbar,th,.decision,.revision-history,.annotation,.detail-metrics div{background:#213d40;color:var(--ink)}
+  td,.area,.period{border-color:var(--line)}
+  .member-row:hover,.member-row:focus,.member-row.selected,.setup input{background:#29474a;color:var(--ink)}
+  @media print{:root{color-scheme:light}.main,.table-card,th{background:white;color:black}}
+}
