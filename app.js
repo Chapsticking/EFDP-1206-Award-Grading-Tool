@@ -189,7 +189,7 @@
   function renderSignalsPanel() {
     const matches = state.scanResults[state.currentId] || [];
     const status = state.scanStatus[state.currentId] || 'Scanning this PDF…';
-    document.getElementById('grade-scroll').innerHTML = `<section class="grade-section"><div class="epb-header"><span class="epb-title">Evidence signals</span><span class="epb-pill">${matches.length} FOUND</span></div><p class="muted" style="font-size:12px">Color flags mark language for your review. A mention is not proof of an award or an automatic score. Check the surrounding passage and the member it refers to.</p><p class="scan-status">${esc(status)}</p>${window.EFDPScanner.BUCKETS.map(bucket => { const hits = matches.map((match, index) => ({ ...match, index })).filter(match => match.bucket === bucket.id); return hits.length ? `<section class="signal-group"><h3><i style="background:${bucket.color}"></i>${esc(bucket.label)} <span>${hits.length}</span></h3><p>${esc(bucket.description)}</p>${hits.map(hit => `<article class="signal-card"><div class="signal-card-top"><strong>Page ${hit.page}${hit.source === 'OCR' ? ' · OCR' : ''}</strong><button class="text-link" data-jump-page="${hit.page}">Go to page ↗</button></div><div class="signal-phrase">${esc(hit.phrase)}</div><p>${esc(hit.context)}</p></article>`).join('')}</section>` : ''; }).join('')}${!matches.length && !status.startsWith('Scanning') && !status.startsWith('Scanned') ? '<div class="empty">No rule matches in searchable text. Read the package in full before deciding a score.</div>' : ''}</section>`;
+    document.getElementById('grade-scroll').innerHTML = `<section class="grade-section"><div class="epb-header"><span class="epb-title">Evidence signals</span><span class="epb-pill">${matches.length} FOUND</span></div><p class="muted" style="font-size:12px">Color flags mark language for your review. A mention is not proof of an award or an automatic score. Check the surrounding passage and the member it refers to.</p><p class="scan-status">${esc(status)}</p><button type="button" class="text-link" id="force-ocr">Scan all pages as images</button>${window.EFDPScanner.BUCKETS.map(bucket => { const hits = matches.map((match, index) => ({ ...match, index })).filter(match => match.bucket === bucket.id); return hits.length ? `<section class="signal-group"><h3><i style="background:${bucket.color}"></i>${esc(bucket.label)} <span>${hits.length}</span></h3><p>${esc(bucket.description)}</p>${hits.map(hit => `<article class="signal-card"><div class="signal-card-top"><strong>Page ${hit.page}${hit.source === 'OCR' ? ' · OCR' : ''}</strong><button class="text-link" data-jump-page="${hit.page}">Go to page ↗</button></div><div class="signal-phrase">${esc(hit.phrase)}</div><p>${esc(hit.context)}</p></article>`).join('')}</section>` : ''; }).join('')}${!matches.length && !status.startsWith('Scanning') && !status.startsWith('Scanned') ? '<div class="empty">No rule matches in searchable text. Read the package in full before deciding a score.</div>' : ''}</section>`;
   }
   function decorationHtml(decoration, index) {
     return `<div class="decoration-card" data-decoration="${index}"><div class="decoration-grid"><input class="text-input" style="padding:7px 9px;font-size:12px" data-decoration-field="name" placeholder="Decoration name" aria-label="Decoration name" value="${esc(decoration.name || '')}"><select class="score-select" style="width:100%" data-decoration-field="score" aria-label="Decoration score">${scoreOptions(decoration.score)}</select></div><div class="score-meaning" data-score-meaning>${esc(scoreMeaning(decoration.score))}</div><textarea class="comment-input decoration-note" rows="1" data-decoration-field="note" placeholder="Why it matters / feedback…" aria-label="Decoration note">${esc(decoration.note || '')}</textarea><button class="text-link" data-remove-decoration="${index}" style="color:#ac6353">Remove</button></div>`;
@@ -205,7 +205,7 @@
     if (badge) badge.textContent = matches.length;
     if (state.gradeTab === 'signals') renderSignalsPanel();
   }
-  async function loadPdf(item, returnPage = 1) {
+  async function loadPdf(item, returnPage = 1, forceOcr = false) {
     const token = ++state.scanToken;
     state.currentPdfPage = 1;
     state.pdfPageCount = 1;
@@ -235,7 +235,7 @@
         bar.value = rendering ? page : processed;
         bar.setAttribute('aria-label', rendering ? 'PDF rendering progress' : 'Evidence scan progress');
         document.getElementById('scan-summary').append(bar);
-      }, () => token === state.scanToken && state.currentId === item.id, state.config.rotations?.[item.id]);
+      }, () => token === state.scanToken && state.currentId === item.id, state.config.rotations?.[item.id], forceOcr);
       if (token !== state.scanToken || !result) return;
       state.scanResults[item.id] = result.matches;
       state.scanStatus[item.id] = `${result.matches.length} signals across ${result.pages} page${result.pages === 1 ? '' : 's'}${result.ocrPages ? ` · OCR ${result.ocrPages} (${result.cachedOcrPages} cached)` : ''}${result.ocrError ? ` · OCR unavailable: ${result.ocrError}` : ''}`;
@@ -446,6 +446,7 @@
     if (target.closest('#choose-folder,#add-folder,#settings-replace-folder')) { folderInput.click(); return; }
     const packageButton = target.closest('[data-package]');
     if (packageButton) { state.currentId = packageButton.dataset.package; renderWorkspace(); clearTimeout(saveTimer); await persist(); return; }
+    if (target.closest('#force-ocr')) { loadPdf(selected(), state.currentPdfPage, true); return; }
     const rotate = target.closest('[data-rotate]');
     if (rotate && document.querySelector('.scanned-page canvas')) {
       const item = selected(), page = state.currentPdfPage;

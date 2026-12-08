@@ -7,15 +7,15 @@ window.EFDPScanner = (() => {
       id: 'award', label: 'Award won', color: '#efb54b',
       description: 'Language indicating a completed award or competitive win.',
       patterns: [
-        /\b(?:won|earned|received|secured|captured|selected as|named|recognized as)\b.{0,55}\b(?:award|(?:airman|nco|snco|officer|civilian|team|professional) of the (?:month|quarter|year)|winner|honoree)\b/gi,
-        /\b(?:award|(?:airman|nco|snco|officer|civilian|team|professional) of the (?:month|quarter|year))\b.{0,35}\b(?:winner|recipient|honoree)\b/gi
+        /\b(?:won|earned|received|secured|captured|selected as|named|recognized as)\b.{0,55}\b(?:award|(?:airman|nco|snco|officer|civilian|team|professional) of the (?:month|quarter|qtr|year|yr)|winner|honoree)\b/gi,
+        /\b(?:award|(?:airman|nco|snco|officer|civilian|team|professional) of the (?:month|quarter|qtr|year|yr))\b.{0,35}\b(?:winner|recipient|honoree)\b/gi
       ]
     },
     {
       id: 'coin', label: 'Coin', color: '#a990e5',
       description: 'Command or challenge coin recognition mentioned in the record.',
       patterns: [
-        /\b(?:coined by|received (?:a |the )?(?:commander'?s |challenge )?coin|presented (?:a |the )?(?:commander'?s |challenge )?coin|awarded (?:a |the )?(?:commander'?s |challenge )?coin)\b/gi,
+        /\b(?:coined(?: by)?|received (?:a |the )?(?:commander'?s |challenge )?coin|presented (?:a |the )?(?:commander'?s |challenge )?coin|awarded (?:a |the )?(?:commander'?s |challenge )?coin)\b/gi,
         /\b(?:commander'?s|commanders'|challenge) coin\b/gi
       ]
     },
@@ -54,6 +54,8 @@ window.EFDPScanner = (() => {
   ];
 
   function scanText(text) {
+    // Replace whitespace one character at a time to retain highlight offsets.
+    text = text.replace(/\s/g, ' ');
     const found = [];
     for (const bucket of BUCKETS) for (const pattern of bucket.patterns) {
       pattern.lastIndex = 0;

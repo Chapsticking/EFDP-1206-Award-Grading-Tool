@@ -57,11 +57,18 @@ window.EFDPOCR = (() => {
     return workerPromise;
   }
 
-  async function recognize(canvas, onProgress) {
+  let pending = Promise.resolve();
+  function recognize(canvas, onProgress) {
+    const job = pending.then(() => recognizePage(canvas, onProgress));
+    pending = job.catch(() => {});
+    return job;
+  }
+
+  async function recognizePage(canvas, onProgress) {
     progressListener = onProgress;
     try {
       const worker = await getWorker();
-      const result = await worker.recognize(canvas, {}, { text: true, blocks: true });
+      const result = await worker.recognize(canvas, { tessedit_pageseg_mode: "3" }, { text: true, blocks: true });
       const words = (result.data.blocks || []).flatMap(block =>
         (block.paragraphs || []).flatMap(paragraph =>
           (paragraph.lines || []).flatMap(line => (line.words || []).map(word => ({

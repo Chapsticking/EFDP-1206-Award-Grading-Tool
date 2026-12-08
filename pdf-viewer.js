@@ -59,7 +59,7 @@ window.EFDPViewer = (() => {
     }
   }
 
-  async function show(file, stage, onProgress, isCurrent, rotations = {}) {
+  async function show(file, stage, onProgress, isCurrent, rotations = {}, forceOcr = false) {
     const pdfjsLib = window.pdfjsLib;
     if (!pdfjsLib) throw new Error('The local PDF scanner did not load.');
     pdfjsLib.GlobalWorkerOptions.workerSrc = window.EFDP_PDF_WORKER_URL || new URL('vendor/pdf.worker.min.js', document.baseURI).href;
@@ -118,13 +118,13 @@ window.EFDPViewer = (() => {
         let ocrWords = [];
         let ocrResult = null;
         let source = 'PDF text';
-        if (text.trim().length < 30 && !ocrError && isCurrent()) {
-          const key = `ocr-v1:${fingerprint}:${file.size}:${pageNumber}${rotations[pageNumber] ? `:${rotation}` : ''}`;
+        if ((forceOcr || (text.match(/[a-z]{2,}/gi) || []).length < 12) && isCurrent()) {
+          const key = `ocr-v2:${fingerprint}:${file.size}:${pageNumber}${rotations[pageNumber] ? `:${rotation}` : ''}`;
           try {
             let result = await window.EFDPStore.get('ocr', key);
             if (result) cachedOcrPages++;
             else {
-              const ocrViewport = page.getViewport({ scale: Math.min(2, 2200 / pageWidth), rotation });
+              const ocrViewport = page.getViewport({ scale: Math.min(300 / 72, 2550 / pageWidth), rotation });
               const ocrCanvas = document.createElement('canvas');
               ocrCanvas.width = Math.ceil(ocrViewport.width);
               ocrCanvas.height = Math.ceil(ocrViewport.height);
@@ -137,10 +137,10 @@ window.EFDPViewer = (() => {
               result.height = ocrCanvas.height;
               try { await window.EFDPStore.put('ocr', result, key); } catch { /* Cache storage is optional. */ }
             }
-            scanText = result.text || text;
+            scanText = result.text?.trim() ? result.text : text;
             ocrWords = result.words || [];
             ocrResult = result;
-            source = 'OCR';
+            if (result.text?.trim()) source = 'OCR';
             ocrPages++;
           } catch (error) { ocrError = error.message || 'OCR unavailable'; }
         }
