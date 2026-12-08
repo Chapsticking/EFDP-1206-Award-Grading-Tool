@@ -38,9 +38,9 @@ The browser will ask you to confirm access to the selected folder. It copies tho
 
 ## Scorecards
 
-- **EFDP:** Score EM, LP, MR, IU, and HLR on the current EPB. Write one required narrative for each of the two earlier EPBs. Add decorations as needed.
+- **EFDP:** Score EM, LP, MR, IU, and HLR on the current EPB. Write one required narrative for each of the two earlier EPBs. Add decoration names and comments as optional context.
 - **Standard award board:** AF 1206 narrative review for duty performance, leadership, results and impact, and whole person.
-- Every score, including a decoration or final package score, uses 6 to 10 in half point steps. Select **View scoring guide** for the descriptions behind each value.
+- Every score, including the final package score, uses 6 to 10 in half point steps. Select **View scoring guide** for the descriptions behind each value.
 - A final score requires all five current EPB ratings and both earlier narratives (or all four award ratings). Comments on scored areas are optional. Final scores can be revised.
 - The queue and scorecard show progress for every package. Changing a rating or earlier EPB narrative after finalizing clears that final decision until you review it again.
 - The PDF sits in its own bounded scroll window, with a separate scorecard scroll window beside it. **Following PDF** is off by default. Turn it on to align the scorecard with the current, previous, or oldest EPB section as you scroll searchable pages.

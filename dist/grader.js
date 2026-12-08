@@ -476,13 +476,12 @@ window.EFDPPrint = (() => {
     const scored = type === 'awards'
       ? AWARD_AREAS.filter(([key]) => Number(entry.awards?.[key]?.score) >= 6).length
       : EPB_AREAS.filter(([key]) => Number(entry.epbs?.current?.[key]?.score) >= 6).length + ['previous1', 'previous2'].filter(period => entry.epbs?.[period]?.narrative?.trim()).length;
-    const decorations = type === 'efdp' ? entry.decorations || [] : [];
-    const validDecorations = decorations.filter(item => item.name?.trim() && Number(item.score) >= 6).length;
-    const complete = !!entry.finalScore && scored === required && validDecorations === decorations.length;
+    const decorations = type === 'efdp' ? (entry.decorations || []).filter(item => item.name?.trim() || item.note?.trim()) : [];
+    const complete = !!entry.finalScore && scored === required;
     const sections = type === 'awards'
       ? `<section><h3>AF 1206 scorecard</h3><table><thead><tr><th>Area</th><th>Score</th><th>Feedback</th></tr></thead><tbody>${AWARD_AREAS.map(([key, label]) => row(label, entry.awards?.[key]?.score, entry.awards?.[key]?.comment)).join('')}</tbody></table></section>`
       : `<section><h3>Current EPB</h3><table><thead><tr><th>Area</th><th>Score</th><th>Feedback</th></tr></thead><tbody>${EPB_AREAS.map(([key, label]) => row(`${key} · ${label}`, entry.epbs?.current?.[key]?.score, entry.epbs?.current?.[key]?.comment)).join('')}</tbody></table></section>` + PERIODS.slice(1).map(([period, title]) => `<section><h3>${title} · narrative</h3><p>${esc(entry.epbs?.[period]?.narrative || 'No narrative entered')}</p></section>`).join('');
-    const decorationSection = decorations.length ? `<section><h3>Decorations</h3><table><thead><tr><th>Decoration</th><th>Score</th><th>Feedback</th></tr></thead><tbody>${decorations.map(item => row(item.name || 'Unnamed decoration', item.score, item.note)).join('')}</tbody></table></section>` : '';
+    const decorationSection = decorations.length ? `<section><h3>Decorations</h3>${decorations.map(item => `<p><strong>${esc(item.name || 'Unnamed decoration')}</strong>${item.note ? `<br>${esc(item.note)}` : ''}</p>`).join('')}</section>` : '';
     const packageNoteSection = entry.packageNote?.trim() ? `<section><h3>Package note</h3><p class="package-note">${esc(entry.packageNote.trim())}</p></section>` : '';
     return `<article class="package"><div class="package-top"><div><span class="kicker">${type === 'awards' ? 'AWARD BOARD · AF 1206' : 'EFDP BOARD'} · ${complete ? 'COMPLETE' : 'DRAFT'}</span><h2>${esc(pkg.name)}</h2><p>Grader: ${esc(grader)} · ${scored}/${required} required entries complete</p></div><div class="final">FINAL SCORE<strong>${score(entry.finalScore)}</strong></div></div>${sections}${decorationSection}${packageNoteSection}<div class="source-note">Source PDF: ${esc(pkg.name)}. Scores and notes are stored separately from the document.</div></article>`;
   }
@@ -493,7 +492,7 @@ window.EFDPPrint = (() => {
       const entry = grades[`${type}:${pkg.id}`] || {};
       const required = type === 'awards' ? AWARD_AREAS.length : EPB_AREAS.length + 2;
       const scored = type === 'awards' ? AWARD_AREAS.filter(([key]) => Number(entry.awards?.[key]?.score) >= 6).length : EPB_AREAS.filter(([key]) => Number(entry.epbs?.current?.[key]?.score) >= 6).length + ['previous1', 'previous2'].filter(period => entry.epbs?.[period]?.narrative?.trim()).length;
-      return !!entry.finalScore && scored === required && (type === 'awards' || (entry.decorations || []).every(item => item.name?.trim() && Number(item.score) >= 6));
+      return !!entry.finalScore && scored === required;
     }).length;
     const windowRef = window.open('', '_blank');
     if (!windowRef) return false;
@@ -591,9 +590,10 @@ window.EFDPPrint = (() => {
           section(`${title} - narrative`);
           wrapped(entry.epbs?.[period]?.narrative || 'No narrative entered', { size: 9.5, step: 13 });
         }
-        if (entry.decorations?.length) {
+        const decorations = (entry.decorations || []).filter(item => item.name?.trim() || item.note?.trim());
+        if (decorations.length) {
           section('Decorations');
-          for (const item of entry.decorations) scoreRow(item.name || 'Unnamed decoration', item.score, item.note);
+          for (const item of decorations) scoreRow(item.name || 'Unnamed decoration', null, item.note);
         }
       }
       if (entry.packageNote?.trim()) {
@@ -657,18 +657,18 @@ window.EFDPPrint = (() => {
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const gradeKey = id => `${state.config?.type || 'efdp'}:${id}`;
   const requiredCount = () => state.config?.type === 'awards' ? AWARD_CATEGORIES.length : CATEGORIES.length + 2;
-  const decorationCount = entry => state.config?.type === 'efdp' ? (entry?.decorations || []).length : 0;
-  const validDecorationCount = entry => state.config?.type === 'efdp' ? (entry?.decorations || []).filter(item => item.name?.trim() && Number(item.score) >= 6 && Number(item.score) <= 10).length : 0;
-  const progress = entry => ({ done: requiredScoreCount(entry) + validDecorationCount(entry) + (entry?.finalScore ? 1 : 0), total: requiredCount() + decorationCount(entry) + 1 });
-  const complete = entry => !!entry?.finalScore && requiredScoreCount(entry) === requiredCount() && validDecorationCount(entry) === decorationCount(entry);
+  const progress = entry => ({ done: requiredScoreCount(entry) + (entry?.finalScore ? 1 : 0), total: requiredCount() + 1 });
+  const complete = entry => !!entry?.finalScore && requiredScoreCount(entry) === requiredCount();
+  const decorationNotes = entry => (entry?.decorations || [])
+    .map(({ name, note }) => ({ name: (name || '').trim(), note: (note || '').trim() }))
+    .filter(item => item.name || item.note);
   const count = () => state.packages.filter(item => complete(state.grades[gradeKey(item.id)])).length;
   const selected = () => state.packages.find(item => item.id === state.currentId);
   const grade = () => state.grades[gradeKey(state.currentId)] || (state.grades[gradeKey(state.currentId)] = { epbs: {}, awards: {}, decorations: [], packageNote: '', finalScore: '', updatedAt: '' });
   const allScores = entry => {
     if (state.config?.type === 'awards') return AWARD_CATEGORIES.map(([key]) => Number(entry?.awards?.[key]?.score)).filter(n => n >= 6 && n <= 10);
     const epbs = entry?.epbs || {};
-    const scores = CATEGORIES.map(([key]) => Number(epbs.current?.[key]?.score)).filter(n => n >= 6 && n <= 10);
-    return scores.concat((entry?.decorations || []).map(d => Number(d.score)).filter(n => n >= 6 && n <= 10));
+    return CATEGORIES.map(([key]) => Number(epbs.current?.[key]?.score)).filter(n => n >= 6 && n <= 10);
   };
   const requiredScoreCount = entry => state.config?.type === 'awards'
     ? AWARD_CATEGORIES.filter(([key]) => Number(entry?.awards?.[key]?.score) >= 6 && Number(entry?.awards?.[key]?.score) <= 10).length
@@ -840,7 +840,7 @@ window.EFDPPrint = (() => {
     }
     document.getElementById('grade-scroll').innerHTML = `<section class="grade-section" data-score-section="current"><div class="epb-header"><span class="epb-title">Current EPB</span><span class="epb-pill" data-period-progress="current">${CATEGORIES.filter(([key]) => Number(entry.epbs?.current?.[key]?.score) >= 6).length}/5 scored</span></div>${CATEGORIES.map(([key, label]) => { const cell = entry.epbs?.current?.[key] || {}; return `<div class="score-row"><div class="score-row-top"><label class="score-label" for="score-current-${key}">${key} <span style="font-weight:400;color:#819187">· ${label}</span></label><select class="score-select" id="score-current-${key}" data-period="current" data-key="${key}" data-field="score" aria-label="Current EPB ${label} score">${scoreOptions(cell.score)}</select></div><div class="score-meaning" data-score-meaning>${esc(scoreMeaning(cell.score))}</div><textarea class="comment-input" rows="1" data-period="current" data-key="${key}" data-field="comment" placeholder="Add feedback for the member…" aria-label="Current EPB ${label} comment">${esc(cell.comment || '')}</textarea></div>`; }).join('')}</section>
       ${PERIODS.slice(1).map(([period, title]) => `<section class="grade-section" data-score-section="${period}"><div class="epb-header"><span class="epb-title">${title}</span><span class="epb-pill" data-period-progress="${period}">${entry.epbs?.[period]?.narrative?.trim() ? 'Narrative added' : 'Narrative needed'}</span></div><p class="muted" style="font-size:12px">Describe this EPB's performance, impact, and growth. No numeric rating is needed.</p><label class="field-label" for="narrative-${period}">Review narrative</label><textarea class="comment-input" id="narrative-${period}" rows="5" data-period="${period}" data-field="narrative" placeholder="What did this EPB show? Include evidence and context for the final decision…" aria-label="${title} review narrative">${esc(entry.epbs?.[period]?.narrative || '')}</textarea></section>`).join('')}
-      <section class="grade-section"><div class="epb-header"><span class="epb-title">Decorations</span><span class="epb-pill">OPTIONAL</span></div><p class="muted" style="font-size:12px">Add only decorations present in this package. Each added decoration needs a name and score.</p><div id="decorations">${entry.decorations.map((decoration, index) => decorationHtml(decoration, index)).join('')}</div><button class="text-link" id="add-decoration">＋ Add decoration</button></section>
+      <section class="grade-section"><div class="epb-header"><span class="epb-title">Decorations</span><span class="epb-pill">OPTIONAL</span></div><p class="muted" style="font-size:12px">Record any decorations you want to discuss and your thoughts about them.</p><div id="decorations">${entry.decorations.map((decoration, index) => decorationHtml(decoration, index)).join('')}</div><button class="text-link" id="add-decoration">＋ Add decoration</button></section>
       <div class="summary-strip"><span style="font-size:12px;color:#64816e">Entered score average</span><strong id="live-average">${average(allScores(entry))}</strong></div>`;
     scrollGradeToPage();
   }
@@ -878,7 +878,7 @@ window.EFDPPrint = (() => {
     document.getElementById('grade-scroll').innerHTML = `<section class="grade-section"><div class="epb-header"><span class="epb-title">Evidence signals</span><span class="epb-pill">${matches.length} FOUND</span></div><p class="muted" style="font-size:12px">Color flags mark language for your review. A mention is not proof of an award or an automatic score. Check the surrounding passage and the member it refers to.</p><p class="scan-status">${esc(status)}</p><button type="button" class="text-link" id="force-ocr">Scan all pages as images</button>${window.EFDPScanner.BUCKETS.map(bucket => { const hits = matches.map((match, index) => ({ ...match, index })).filter(match => match.bucket === bucket.id); return hits.length ? `<section class="signal-group"><h3><i style="background:${bucket.color}"></i>${esc(bucket.label)} <span>${hits.length}</span></h3><p>${esc(bucket.description)}</p>${hits.map(hit => `<article class="signal-card"><div class="signal-card-top"><strong>Page ${hit.page}${hit.source === 'OCR' ? ' · OCR' : ''}</strong><button class="text-link" data-jump-page="${hit.page}">Go to page ↗</button></div><div class="signal-phrase">${esc(hit.phrase)}</div><p>${esc(hit.context)}</p></article>`).join('')}</section>` : ''; }).join('')}${!matches.length && !status.startsWith('Scanning') && !status.startsWith('Scanned') ? '<div class="empty">No rule matches in searchable text. Read the package in full before deciding a score.</div>' : ''}</section>`;
   }
   function decorationHtml(decoration, index) {
-    return `<div class="decoration-card" data-decoration="${index}"><div class="decoration-grid"><input class="text-input" style="padding:7px 9px;font-size:12px" data-decoration-field="name" placeholder="Decoration name" aria-label="Decoration name" value="${esc(decoration.name || '')}"><select class="score-select" style="width:100%" data-decoration-field="score" aria-label="Decoration score">${scoreOptions(decoration.score)}</select></div><div class="score-meaning" data-score-meaning>${esc(scoreMeaning(decoration.score))}</div><textarea class="comment-input decoration-note" rows="1" data-decoration-field="note" placeholder="Why it matters / feedback…" aria-label="Decoration note">${esc(decoration.note || '')}</textarea><button class="text-link" data-remove-decoration="${index}" style="color:#ac6353">Remove</button></div>`;
+    return `<div class="decoration-card" data-decoration="${index}"><input class="text-input" data-decoration-field="name" placeholder="Decoration name" aria-label="Decoration name" value="${esc(decoration.name || '')}"><textarea class="comment-input decoration-note" rows="1" data-decoration-field="note" placeholder="Your thoughts on this decoration…" aria-label="Decoration note">${esc(decoration.note || '')}</textarea><button class="text-link" data-remove-decoration="${index}" style="color:#ac6353">Remove</button></div>`;
   }
   function renderScanSummary(item) {
     const summary = document.getElementById('scan-summary');
@@ -987,7 +987,7 @@ window.EFDPPrint = (() => {
       <div class="insight"><strong class="${t.className}">Prior EPBs ${t.delta}</strong> · ${t.text} The prior EPBs are narrative context, not numeric ratings.</div>
       <div class="review-section"><h3>Current EPB</h3>${CATEGORIES.map(([key, label]) => { const cell = entry.epbs?.current?.[key] || {}; return `<div class="review-line"><span>${esc(label)}</span><b>${esc(cell.score || '—')}</b></div>${cell.comment ? `<div class="review-note">${esc(cell.comment)}</div>` : ''}`; }).join('')}</div>
       ${PERIODS.slice(1).map(([period, title]) => `<div class="review-section"><h3>${title} · narrative</h3><div class="review-note">${esc(entry.epbs?.[period]?.narrative || 'No narrative entered')}</div></div>`).join('')}
-      ${entry.decorations.length ? `<div class="review-section"><h3>Decorations</h3>${entry.decorations.map(d => `<div class="review-line"><span>${esc(d.name || 'Untitled decoration')}</span><b>${esc(d.score || '—')}</b></div>${d.note ? `<div class="review-note">${esc(d.note)}</div>` : ''}`).join('')}</div>` : ''}
+      ${decorationNotes(entry).length ? `<div class="review-section"><h3>Decorations</h3>${decorationNotes(entry).map(d => `<div class="review-line"><span>${esc(d.name || 'Untitled decoration')}</span></div>${d.note ? `<div class="review-note">${esc(d.note)}</div>` : ''}`).join('')}</div>` : ''}
       ${reviewPackageNote(entry)}<div class="review-section"><label class="field-label" for="final-score">Final package score · 6–10 in half points</label><select class="select-input final-score" id="final-score">${scoreOptions(entry.finalScore)}</select><div class="score-meaning" id="final-score-meaning">${esc(scoreMeaning(entry.finalScore))}</div><p class="field-note">Your final judgment can differ from the entered score average.</p><p class="error hidden" id="review-error"></p></div><div class="review-actions"><button class="btn btn-secondary" data-close-modal>Back to grading</button><button class="btn btn-primary" id="finalize-button">Save final score</button></div></div></div>`;
   }
   function openCredits() {
@@ -1000,7 +1000,7 @@ window.EFDPPrint = (() => {
   }
   function openScoreGuide() {
     state.modal = 'guide';
-    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Scoring guide"><div class="modal-head"><div><div class="section-kicker">Half point scale</div><h2>Scoring guide</h2><div class="muted" style="font-size:12px">Use the same meaning for every EPB area, award area, decoration, and final score.</div></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><div class="score-guide">${['Outstanding','Above average','Average','Below average'].map(tier => `<section class="guide-tier"><h3>${tier}</h3>${SCORE_MEANINGS.filter(([, , group]) => group === tier).reverse().map(([score, meaning]) => `<div class="guide-line"><strong>${score}</strong><span>${meaning}</span></div>`).join('')}</section>`).join('')}</div><p class="field-note">The guide describes the score scale; it does not calculate a package decision for you.</p></div></div>`;
+    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Scoring guide"><div class="modal-head"><div><div class="section-kicker">Half point scale</div><h2>Scoring guide</h2><div class="muted" style="font-size:12px">Use the same meaning for every EPB area, award area, and final score.</div></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><div class="score-guide">${['Outstanding','Above average','Average','Below average'].map(tier => `<section class="guide-tier"><h3>${tier}</h3>${SCORE_MEANINGS.filter(([, , group]) => group === tier).reverse().map(([score, meaning]) => `<div class="guide-line"><strong>${score}</strong><span>${meaning}</span></div>`).join('')}</section>`).join('')}</div><p class="field-note">The guide describes the score scale; it does not calculate a package decision for you.</p></div></div>`;
   }
   async function openMeetingPacket() {
     state.modal = 'packet';
@@ -1026,7 +1026,6 @@ window.EFDPPrint = (() => {
       const entry = state.grades[gradeKey(pkg.id)];
       const remaining = [];
       if (requiredScoreCount(entry) < requiredCount()) remaining.push('Required scorecard entries');
-      if (validDecorationCount(entry) < decorationCount(entry)) remaining.push('Decoration details');
       if (!entry?.finalScore) remaining.push('Final score');
       return `<li><button type="button" class="text-link" data-export-package="${esc(pkg.id)}">${esc(pkg.name)}</button><small>${remaining.join(' · ')}</small></li>`;
     }).join('');
@@ -1037,7 +1036,7 @@ window.EFDPPrint = (() => {
     const payload = { format: 'efdp-board-desk', version: 2, boardType: state.config.type, exportedAt: new Date().toISOString(), grader: state.config.name, packages: state.packages.map(pkg => {
       const entry = state.grades[gradeKey(pkg.id)] || { epbs: {}, awards: {}, decorations: [], packageNote: '', finalScore: '' };
       const { pdfNotes: legacyPdfNotes, ...exportEntry } = entry;
-      return { id: pkg.id, name: pkg.name, path: pkg.path, ...exportEntry, epbs: state.config.type === 'efdp' ? {
+      return { id: pkg.id, name: pkg.name, path: pkg.path, ...exportEntry, decorations: decorationNotes(entry), epbs: state.config.type === 'efdp' ? {
         current: entry.epbs?.current || {},
         previous1: { narrative: entry.epbs?.previous1?.narrative || '' },
         previous2: { narrative: entry.epbs?.previous2?.narrative || '' },
@@ -1179,10 +1178,9 @@ window.EFDPPrint = (() => {
     const card = target.closest('[data-decoration]');
     if (card && target.dataset.decorationField) {
       const entry = grade(); entry.decorations[Number(card.dataset.decoration)][target.dataset.decorationField] = target.value;
-      if (target.dataset.decorationField !== 'note') entry.finalScore = '';
       entry.updatedAt = new Date().toISOString();
-      if (target.dataset.decorationField === 'score') card.querySelector('[data-score-meaning]').textContent = scoreMeaning(target.value);
-      document.getElementById('live-average').textContent = average(allScores(entry)); refreshProgress(); queueSave();
+      refreshProgress();
+      queueSave();
     }
   });
   root.addEventListener('change', event => {
@@ -1194,8 +1192,6 @@ window.EFDPPrint = (() => {
     }
     if (event.target.dataset.field) updateGradeField(event.target);
     if (event.target.dataset.awardField) updateAwardField(event.target);
-    const card = event.target.closest('[data-decoration]');
-    if (card && event.target.dataset.decorationField) { grade().decorations[Number(card.dataset.decoration)][event.target.dataset.decorationField] = event.target.value; if (event.target.dataset.decorationField !== 'note') grade().finalScore = ''; if (event.target.dataset.decorationField === 'score') card.querySelector('[data-score-meaning]').textContent = scoreMeaning(event.target.value); document.getElementById('live-average').textContent = average(allScores(grade())); refreshProgress(); queueSave(); }
     if (event.target.id === 'final-score') { const label = document.getElementById('final-score-meaning'); if (label) label.textContent = scoreMeaning(event.target.value); }
   });
   root.addEventListener('click', async event => {
@@ -1224,9 +1220,9 @@ window.EFDPPrint = (() => {
     if (target.closest('#open-pdf')) { if (state.objectUrl) window.open(state.objectUrl, '_blank', 'noopener'); return; }
     if (target.closest('#print-all-button')) { openMeetingPacket(); return; }
     if (target.closest('#print-review-only')) { if (!window.EFDPPrint.open({ config: state.config, packages: state.packages, grades: state.grades })) notify('The print view was blocked. Allow this page to open a tab, then try again.'); return; }
-    if (target.closest('#add-decoration')) { grade().decorations.push({ name: '', score: '', note: '' }); grade().finalScore = ''; renderGrade(); refreshProgress(); queueSave(); return; }
+    if (target.closest('#add-decoration')) { grade().decorations.push({ name: '', note: '' }); renderGrade(); refreshProgress(); queueSave(); return; }
     const remove = target.closest('[data-remove-decoration]');
-    if (remove) { grade().decorations.splice(Number(remove.dataset.removeDecoration), 1); grade().finalScore = ''; renderGrade(); refreshProgress(); queueSave(); return; }
+    if (remove) { grade().decorations.splice(Number(remove.dataset.removeDecoration), 1); renderGrade(); refreshProgress(); queueSave(); return; }
     if (target.closest('#save-button')) { await persist(true); notify('Progress saved locally.'); return; }
     if (target.closest('#review-button')) { openReview(); return; }
     if (target.closest('#credits-button')) { openCredits(); return; }
@@ -1246,8 +1242,12 @@ window.EFDPPrint = (() => {
     if (target.closest('#finalize-button')) {
       const score = document.getElementById('final-score').value;
       const required = requiredCount();
-      const missingDecoration = state.config.type === 'efdp' && grade().decorations.some(item => !item.name.trim() || !item.score);
-      if (!score || requiredScoreCount(grade()) < required || missingDecoration) { const error = document.getElementById('review-error'); error.textContent = !score ? 'Select a final score from 6 to 10.' : requiredScoreCount(grade()) < required ? `Complete all ${required} required ratings and narratives before finalizing.` : 'Name and score every added decoration, or remove empty entries.'; error.classList.remove('hidden'); return; }
+      if (!score || requiredScoreCount(grade()) < required) {
+        const error = document.getElementById('review-error');
+        error.textContent = !score ? 'Select a final score from 6 to 10.' : `Complete all ${required} required ratings and narratives before finalizing.`;
+        error.classList.remove('hidden');
+        return;
+      }
       grade().finalScore = score; grade().updatedAt = new Date().toISOString();
       await persist(true); state.modal = ''; renderWorkspace(); notify('Final score saved.'); return;
     }

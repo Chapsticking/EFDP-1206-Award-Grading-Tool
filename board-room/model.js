@@ -45,7 +45,6 @@
       } else {
         for (const period of periods.slice(1)) for (const area of areas) if (!valid(p.epbs?.[period]?.[area]?.score)) throw Error(`${p.name}: ${period} ${area} is missing or invalid.`);
       }
-      for (const d of p.decorations || []) if (!valid(d.score)) throw Error(`${p.name}: a decoration score is missing or invalid.`);
     }
     return report;
   }
