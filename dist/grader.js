@@ -364,6 +364,7 @@ window.EFDPViewer = (() => {
     let ocrPages = 0, cachedOcrPages = 0;
     let ocrError = '';
     const fingerprint = pdf.fingerprints?.[0] || `${file.name}:${file.size}:${file.lastModified}`;
+    const rendered = [];
     try {
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
         if (!isCurrent()) break;
@@ -387,6 +388,11 @@ window.EFDPViewer = (() => {
         layer.className = 'pdf-hit-layer'; layer.style.width = `${viewport.width}px`; layer.style.height = `${viewport.height}px`;
         canvasWrap.append(canvas, layer); card.append(label, canvasWrap); documentBox.append(card);
         await page.render({ canvasContext: canvas.getContext('2d'), viewport, transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] }).promise;
+        rendered.push({ page, pageNumber, pageWidth, viewport, canvas, layer });
+        onProgress({ matches: [], page: pageNumber, pages: pdf.numPages, rendering: true });
+      }
+      for (const { page, pageNumber, pageWidth, viewport, canvas, layer } of rendered) {
+        if (!isCurrent()) break;
         const content = await page.getTextContent();
         const { text, ranges } = itemRanges(content.items);
         let scanText = text;
@@ -818,11 +824,11 @@ window.EFDPPrint = (() => {
     state.scanStatus[item.id] = 'Scanning pages…';
     renderScanSummary(item);
     try {
-      const result = await window.EFDPViewer.show(item.file, stage, ({ matches, page, pages, ocrPages = 0, cachedOcrPages = 0, ocrWorking = false }) => {
+      const result = await window.EFDPViewer.show(item.file, stage, ({ matches, page, pages, ocrPages = 0, cachedOcrPages = 0, ocrWorking = false, rendering = false }) => {
         if (token !== state.scanToken) return;
         state.pdfPageCount = pages;
         state.scanResults[item.id] = matches;
-        state.scanStatus[item.id] = ocrWorking ? `Reading image text on page ${page}…` : `Scanned ${page} of ${pages} pages${ocrPages ? ` · OCR ${ocrPages}${cachedOcrPages ? ` (${cachedOcrPages} cached)` : ''}` : ''}`;
+        state.scanStatus[item.id]  = rendering ? `Opening PDF · ${page}/${pages} pages ready` : ocrWorking ? `Reading image text on page ${page}…` : `Scanned ${page} of ${pages} pages${ocrPages ? ` · OCR ${ocrPages}${cachedOcrPages ? ` (${cachedOcrPages} cached)` : ''}` : ''}`;
         renderScanSummary(item);
       }, () => token === state.scanToken && state.currentId === item.id);
       if (token !== state.scanToken || !result) return;
