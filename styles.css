@@ -80,3 +80,6 @@
 [data-theme="dark"] .scanned-page-label{background:#213d40;color:#e0efed}
 [data-theme="dark"] :is(.guide-tier,.guide-line){background:#213d40;color:#e0efed;border-color:#56777a}
 [data-theme="dark"] :is(.guide-tier h3,.guide-line strong,.guide-line span,.insight){color:#a8e9e1}
+.package-note-section{margin-top:20px;padding-top:14px;border-top:1px solid #dceae8}
+.package-note-section .muted{font-size:12px;margin-bottom:5px}
+[data-theme="dark"] .package-note-section{border-color:#56777a}
