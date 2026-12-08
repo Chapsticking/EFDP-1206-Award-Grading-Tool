@@ -98,3 +98,6 @@
 @keyframes export-shine{to{transform:translateX(110%)}}
 @media(prefers-reduced-motion:reduce){.export-ready::after{animation:none}}
 .export-filename{overflow-wrap:anywhere;padding:10px 12px;border:1px solid #86b9b3;border-radius:7px}
+.unsaved-final p{margin:4px 0 8px}
+.unsaved-final-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+[data-theme="dark"] .unsaved-final{background:#47341e;color:#ffe3bc;border-color:#ad7e48}

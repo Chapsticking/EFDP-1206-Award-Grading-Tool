@@ -1218,11 +1218,35 @@ window.EFDPPrint = (() => {
     activeDialog = dialog;
   }).observe(root, { childList: true, subtree: true });
 
+  function hasUnsavedFinalScore() {
+    const field = document.getElementById('final-score');
+    return Boolean(state.modal === 'review' && field?.value && field.value !== String(grade().finalScore || ''));
+  }
+
+  function closeModal() {
+    state.modal = '';
+    document.getElementById('modal-host').replaceChildren();
+  }
+
+  function requestModalClose() {
+    if (!hasUnsavedFinalScore()) { closeModal(); return; }
+    const save = document.getElementById('finalize-button');
+    if (!document.getElementById('unsaved-final-score')) {
+      save.closest('.review-actions').insertAdjacentHTML('beforebegin', `<section id="unsaved-final-score" class="warning unsaved-final" aria-labelledby="unsaved-final-title"><strong id="unsaved-final-title">Leave without saving your final score?</strong><p>To keep the score you chose, use <strong>Save final score</strong> in the bottom right.</p><div class="unsaved-final-actions"><button type="button" class="btn btn-secondary" id="discard-final-score">Leave without saving</button><button type="button" class="btn btn-primary" id="keep-final-score">Keep reviewing</button></div></section>`);
+    }
+    document.getElementById('keep-final-score').focus();
+  }
+
+  window.addEventListener('beforeunload', event => {
+    if (!hasUnsavedFinalScore()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
+
   root.addEventListener('keydown', event => {
     if (event.key === 'Escape' && activeDialog) {
       event.preventDefault();
-      state.modal = '';
-      document.getElementById('modal-host').replaceChildren();
+      requestModalClose();
       return;
     }
     if (event.key === 'Tab' && activeDialog) {
@@ -1346,7 +1370,13 @@ window.EFDPPrint = (() => {
       grade().finalScore = score; grade().updatedAt = new Date().toISOString();
       await persist(true); state.modal = ''; renderWorkspace(); notify('Final score saved.'); return;
     }
-    if (target.closest('[data-close-modal]') || target.classList.contains('modal-backdrop')) { state.modal = ''; document.getElementById('modal-host').innerHTML = ''; return; }
+    if (target.closest('#discard-final-score')) { closeModal(); return; }
+    if (target.closest('#keep-final-score')) {
+      document.getElementById('unsaved-final-score').remove();
+      document.getElementById('finalize-button').focus();
+      return;
+    }
+    if (target.closest('[data-close-modal]') || target.classList.contains('modal-backdrop')) { requestModalClose(); return; }
     if (target.closest('[data-restore-backup]')) { backupInput.click(); return; }
     if (target.closest('#download-backup')) { downloadBackup(target.closest('#download-backup')); return; }
     if (target.closest('#settings-button,#save-status')) { openSettings(); return; }
