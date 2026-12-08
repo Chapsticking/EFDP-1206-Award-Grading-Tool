@@ -137,7 +137,7 @@
     state.currentId = item.id;
     root.innerHTML = `<div class="workspace"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div><span class="topbar-center" id="save-status">${state.config.autosave ? 'Saved locally' : 'Manual save mode'}</span><div class="top-actions"><a class="btn btn-ghost" href="board-room/index.html" style="text-decoration:none">President's board room ↗</a><button class="btn btn-ghost" id="export-button">Export scores</button><button class="btn btn-primary" id="print-all-button">Print meeting packet</button><button class="btn btn-secondary" id="settings-button">Settings</button><span class="avatar" title="${esc(state.config.name)}">${esc(initials(state.config.name))}</span></div></header>
       <div class="desk"><aside class="sidebar"><div class="sidebar-head"><div class="section-kicker">Package queue</div><h2 id="overall-progress">${count()} of ${state.packages.length} graded</h2><div class="progress-track"><div class="progress-fill" id="overall-progress-fill" style="width:${Math.round(count() / state.packages.length * 100)}%"></div></div><p class="field-note">Every score and the final decision count toward completion.</p></div><nav class="package-list" aria-label="PDF packages">${state.packages.map(pkg => { const [statusClass, statusLabel] = packageStatus(pkg); return `<button class="package-item ${pkg.id === item.id ? 'active' : ''}" data-package="${esc(pkg.id)}"><span class="package-icon">PDF</span><span><span class="package-name">${esc(pkg.name)}</span><span class="status"><i class="status-dot ${statusClass}"></i><span class="status-text">${statusLabel}</span></span><span class="mini-count">${progress(state.grades[gradeKey(pkg.id)]).done}/${progress(state.grades[gradeKey(pkg.id)]).total} steps</span><span class="mini-track"><span class="mini-fill" style="width:${Math.round(progress(state.grades[gradeKey(pkg.id)]).done / progress(state.grades[gradeKey(pkg.id)]).total * 100)}%"></span></span></span></button>`; }).join('')}</nav><div class="sidebar-foot"><button class="btn btn-secondary" id="add-folder" style="width:100%">Replace PDF folder</button></div></aside>
-      <main class="viewer"><div class="viewer-toolbar"><div style="min-width:0"><div class="viewer-title">${esc(item.name)}</div><div class="viewer-sub">Package ${state.packages.findIndex(p => p.id === item.id) + 1} of ${state.packages.length}</div></div><div class="viewer-actions"><button class="btn btn-secondary" id="open-pdf">Open original ↗</button></div></div><div class="scan-summary" id="scan-summary">Scanning searchable PDF text…</div><div class="pdf-stage" id="pdf-stage"><div class="pdf-fallback">Opening PDF…</div></div></main>
+      <main class="viewer"><div class="viewer-toolbar"><div style="min-width:0"><div class="viewer-title">${esc(item.name)}</div><div class="viewer-sub">Package ${state.packages.findIndex(p => p.id === item.id) + 1} of ${state.packages.length}</div></div><div class="viewer-actions"><button class="btn btn-secondary" data-rotate="-90" aria-label="Rotate current page counterclockwise">↶</button><button class="btn btn-secondary" data-rotate="90" aria-label="Rotate current page clockwise">↷</button><button class="btn btn-secondary" id="open-pdf">Open original ↗</button></div></div><div class="scan-summary" id="scan-summary">Scanning searchable PDF text…</div><div class="pdf-stage" id="pdf-stage"><div class="pdf-fallback">Opening PDF…</div></div></main>
       <aside class="grade-panel"><div class="grade-head"><div class="section-kicker">${state.config.type === 'awards' ? 'Award evaluation' : 'EFDP evaluation'}</div><h2>Package scoring</h2><div class="muted" style="font-size:12px">${state.config.type === 'awards' ? 'Score each AF 1206 area from 6 to 10 in half point steps.' : 'Score the current EPB; write one narrative for each earlier EPB.'}</div><div class="grade-helpers"><button class="text-link" id="score-guide-button">View scoring guide ↗</button><button class="follow-pdf" id="follow-pdf" type="button" aria-pressed="${state.followPdf}" title="Keep the scorecard aligned with the PDF page">${state.followPdf ? 'Following PDF' : 'Follow PDF off'} · page <span id="follow-page">${state.currentPdfPage}</span></button></div><div class="grade-tabs"><button class="grade-tab ${state.gradeTab === 'scores' ? 'active' : ''}" data-grade-tab="scores">Scorecard</button><button class="grade-tab ${state.gradeTab === 'notes' ? 'active' : ''}" data-grade-tab="notes">Package note <span>${grade().packageNote?.trim() ? 1 : 0}</span></button><button class="grade-tab ${state.gradeTab === 'signals' ? 'active' : ''}" data-grade-tab="signals">Signals <span id="signal-count">${(state.scanResults[item.id] || []).length}</span></button></div><div class="current-progress"><div><strong id="current-progress">${progress(grade()).done} of ${progress(grade()).total} steps complete</strong><span id="feedback-count">${feedbackCount(grade())} feedback notes · optional, encouraged</span></div><div class="progress-track"><div class="progress-fill" id="current-progress-fill" style="width:${Math.round(progress(grade()).done / progress(grade()).total * 100)}%"></div></div></div></div><div class="grade-scroll" id="grade-scroll"></div><div class="grade-foot"><button class="btn btn-secondary" id="save-button">Save progress</button><button class="btn btn-primary" id="review-button">Review & final score</button></div></aside></div></div><div id="modal-host"></div>`;
     renderGrade();
     loadPdf(item);
@@ -203,7 +203,7 @@
     if (badge) badge.textContent = matches.length;
     if (state.gradeTab === 'signals') renderSignalsPanel();
   }
-  async function loadPdf(item) {
+  async function loadPdf(item, returnPage = 1) {
     const token = ++state.scanToken;
     state.currentPdfPage = 1;
     state.pdfPageCount = 1;
@@ -222,10 +222,11 @@
       const result = await window.EFDPViewer.show(item.file, stage, ({ matches, page, pages, ocrPages = 0, cachedOcrPages = 0, ocrWorking = false, rendering = false }) => {
         if (token !== state.scanToken) return;
         state.pdfPageCount = pages;
+        if (rendering && page === returnPage && returnPage > 1) document.getElementById(`pdf-page-${page}`)?.scrollIntoView({ block: 'start' });
         state.scanResults[item.id] = matches;
         state.scanStatus[item.id]  = rendering ? `Opening PDF · ${page}/${pages} pages ready` : ocrWorking ? `Reading image text on page ${page}…` : `Scanned ${page} of ${pages} pages${ocrPages ? ` · OCR ${ocrPages}${cachedOcrPages ? ` (${cachedOcrPages} cached)` : ''}` : ''}`;
         renderScanSummary(item);
-      }, () => token === state.scanToken && state.currentId === item.id);
+      }, () => token === state.scanToken && state.currentId === item.id, state.config.rotations?.[item.id]);
       if (token !== state.scanToken || !result) return;
       state.scanResults[item.id] = result.matches;
       state.scanStatus[item.id] = `${result.matches.length} signals across ${result.pages} page${result.pages === 1 ? '' : 's'}${result.ocrPages ? ` · OCR ${result.ocrPages} (${result.cachedOcrPages} cached)` : ''}${result.ocrError ? ` · OCR unavailable: ${result.ocrError}` : ''}`;
@@ -436,6 +437,16 @@
     if (target.closest('#choose-folder,#add-folder,#settings-replace-folder')) { folderInput.click(); return; }
     const packageButton = target.closest('[data-package]');
     if (packageButton) { state.currentId = packageButton.dataset.package; renderWorkspace(); clearTimeout(saveTimer); await persist(); return; }
+    const rotate = target.closest('[data-rotate]');
+    if (rotate && document.querySelector('.scanned-page canvas')) {
+      const item = selected(), page = state.currentPdfPage;
+      state.config.rotations ||= {};
+      const rotations = state.config.rotations[item.id] ||= {};
+      rotations[page] = ((rotations[page] || 0) + Number(rotate.dataset.rotate) + 360) % 360;
+      loadPdf(item, page);
+      await persist(true);
+      return;
+    }
     if (target.closest('#open-pdf')) { if (state.objectUrl) window.open(state.objectUrl, '_blank', 'noopener'); return; }
     if (target.closest('#print-all-button')) { openMeetingPacket(); return; }
     if (target.closest('#print-review-only')) { if (!window.EFDPPrint.open({ config: state.config, packages: state.packages, grades: state.grades })) notify('The print view was blocked. Allow this page to open a tab, then try again.'); return; }

@@ -59,7 +59,7 @@ window.EFDPViewer = (() => {
     }
   }
 
-  async function show(file, stage, onProgress, isCurrent) {
+  async function show(file, stage, onProgress, isCurrent, rotations = {}) {
     const pdfjsLib = window.pdfjsLib;
     if (!pdfjsLib) throw new Error('The local PDF scanner did not load.');
     pdfjsLib.GlobalWorkerOptions.workerSrc = window.EFDP_PDF_WORKER_URL || new URL('vendor/pdf.worker.min.js', document.baseURI).href;
@@ -81,9 +81,10 @@ window.EFDPViewer = (() => {
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
         if (!isCurrent()) break;
         const page = await pdf.getPage(pageNumber);
-        const pageWidth = page.getViewport({ scale: 1 }).width;
+        const rotation = (page.rotate + (rotations[pageNumber] || 0) + 360) % 360;
+        const pageWidth = page.getViewport({ scale: 1, rotation }).width;
         const scale = Math.min(1.5, Math.max(0.55, (stage.clientWidth - 44) / pageWidth));
-        const viewport = page.getViewport({ scale });
+        const viewport = page.getViewport({ scale, rotation });
         const card = document.createElement('section');
         card.className = 'scanned-page'; card.id = `pdf-page-${pageNumber}`;
         card.style.width = `${viewport.width}px`;
@@ -100,10 +101,10 @@ window.EFDPViewer = (() => {
         layer.className = 'pdf-hit-layer'; layer.style.width = `${viewport.width}px`; layer.style.height = `${viewport.height}px`;
         canvasWrap.append(canvas, layer); card.append(label, canvasWrap); documentBox.append(card);
         await page.render({ canvasContext: canvas.getContext('2d'), viewport, transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] }).promise;
-        rendered.push({ page, pageNumber, pageWidth, viewport, canvas, layer });
+        rendered.push({ page, pageNumber, pageWidth, rotation, viewport, canvas, layer });
         onProgress({ matches: [], page: pageNumber, pages: pdf.numPages, rendering: true });
       }
-      for (const { page, pageNumber, pageWidth, viewport, canvas, layer } of rendered) {
+      for (const { page, pageNumber, pageWidth, rotation, viewport, canvas, layer } of rendered) {
         if (!isCurrent()) break;
         const content = await page.getTextContent();
         const { text, ranges } = itemRanges(content.items);
@@ -112,12 +113,12 @@ window.EFDPViewer = (() => {
         let ocrResult = null;
         let source = 'PDF text';
         if (text.trim().length < 30 && !ocrError && isCurrent()) {
-          const key = `ocr-v1:${fingerprint}:${file.size}:${pageNumber}`;
+          const key = `ocr-v1:${fingerprint}:${file.size}:${pageNumber}${rotations[pageNumber] ? `:${rotation}` : ''}`;
           try {
             let result = await window.EFDPStore.get('ocr', key);
             if (result) cachedOcrPages++;
             else {
-              const ocrViewport = page.getViewport({ scale: Math.min(2, 2200 / pageWidth) });
+              const ocrViewport = page.getViewport({ scale: Math.min(2, 2200 / pageWidth), rotation });
               const ocrCanvas = document.createElement('canvas');
               ocrCanvas.width = Math.ceil(ocrViewport.width);
               ocrCanvas.height = Math.ceil(ocrViewport.height);
