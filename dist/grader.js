@@ -984,7 +984,7 @@ window.EFDPPrint = (() => {
   }
   function openCredits() {
     state.modal = 'credits';
-    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="credits-title"><div class="modal-head"><h2 id="credits-title">About Teal Line</h2><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p>Created by Chapsticking.</p><details><summary>Open the official teal assessment</summary><p>This app was graded 10 out of 10 for teal. The board is still investigating the other colors.</p></details></div></div>`;
+    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="credits-title"><div class="modal-head"><h2 id="credits-title">About Teal Line</h2><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p>Created by Nathaniel Pahlow (Chapsticking).</p><p><a href="https://github.com/Chapsticking" target="_blank" rel="noopener noreferrer">GitHub profile</a> · <a href="https://www.linkedin.com/in/nathaniel-pahlow/" target="_blank" rel="noopener noreferrer">LinkedIn profile</a> · <a href="https://github.com/Chapsticking/EFDP-1206-Award-Grading-Tool" target="_blank" rel="noopener noreferrer">Project repository</a></p><details><summary>Open the official teal assessment</summary><p>This app was graded 10 out of 10 for teal. The board is still investigating the other colors.</p></details></div></div>`;
   }
   function openSettings() {
     state.modal = 'settings';
