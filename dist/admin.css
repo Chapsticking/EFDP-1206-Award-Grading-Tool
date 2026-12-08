@@ -83,3 +83,9 @@
 .feedback-leadership{margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:8px}
 .feedback-leadership h3,.feedback-leadership p{margin:0}
 @media print{.section-guide{display:none}.feedback-leadership{break-inside:avoid}}
+@page member-feedback{size:landscape;margin:0.55in}
+@media print{
+  .feedback-report{page:member-feedback}
+  .feedback-columns{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+  .feedback-curve{max-height:128pt}
+}

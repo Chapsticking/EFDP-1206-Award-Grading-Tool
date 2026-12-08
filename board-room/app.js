@@ -256,9 +256,7 @@
 
   function distribution(scores, memberScore, metric = 'Board average') {
     if (memberScore == null) return '<p class="feedback-summary">No ratings were recorded for this area.</p>';
-    const higher = scores.filter(score => score > memberScore).length;
-    const lower = scores.filter(score => score < memberScore).length;
-    const comparison = `<p class="feedback-summary">Your average <strong>${fmt(memberScore)}</strong> · Cohort mean <strong>${fmt(M.mean(scores))}</strong><br>Among ${scores.length - 1} other candidates with ratings: ${lower} lower, ${scores.length - higher - lower - 1} tied, ${higher} higher.</p>`;
+    const comparison = `<p class="feedback-summary">Your average <strong>${fmt(memberScore)}</strong> · Cohort mean <strong>${fmt(M.mean(scores))}</strong></p>`;
     const mean = M.mean(scores);
     const deviation = Math.sqrt(M.mean(scores.map(score => (score - mean) ** 2)));
     if (scores.length < 3 || deviation === 0) {
@@ -303,12 +301,8 @@
       add('Regrade feedback', entry.revision?.reason);
     }
     const leadership = state.commander?.comments?.[row.key];
-    const finalIndex = state.commander?.order.indexOf(row.key) ?? -1;
     const ownScore = state.locked.order.find(item => item.key === row.key).score;
-    const recordedRank = state.locked.order.findIndex(item => item.key === row.key) + 1;
     const ownDecision = state.commander?.scores?.[row.key];
-    const allocation = state.commander?.allocations || state.locked.allocations || state.config;
-    const finalPlacement = finalIndex < allocation.pn ? 'Promote Now' : finalIndex < allocation.pn + allocation.mp ? 'Must Promote' : 'Promote';
     const identities = [...new Set([...voters(), state.commander?.name].filter(Boolean))]
       .sort((a, b) => b.length - a.length)
       .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -320,7 +314,7 @@
       <header><p class="eyebrow">${esc(state.config.title)} · Member feedback</p><h2>${esc(memberName(row.name))}</h2><p>Board recommendation recorded ${esc(date(state.locked.at))}</p></header>
       <div class="feedback-columns">
         <section><h3>Where your score landed</h3>
-          <dl class="feedback-stats"><div><dt>Board average</dt><dd>${fmt(ownScore)}</dd></div><div><dt>Board order</dt><dd>${recordedRank} of ${scores.length}</dd></div>${finalIndex < 0 ? '' : `<div><dt>Final FD order</dt><dd>${finalIndex + 1} of ${scores.length} · ${finalPlacement}</dd></div>`}${ownDecision?.Chief ? `<div><dt>Chief score</dt><dd>${esc(ownDecision.Chief)}</dd></div>` : ''}${ownDecision?.Commander ? `<div><dt>Commander score</dt><dd>${esc(ownDecision.Commander)}</dd></div>` : ''}</dl>
+          <dl class="feedback-stats"><div><dt>Board average</dt><dd>${fmt(ownScore)}</dd></div>${ownDecision?.Chief ? `<div><dt>Chief score</dt><dd>${esc(ownDecision.Chief)}</dd></div>` : ''}${ownDecision?.Commander ? `<div><dt>Commander score</dt><dd>${esc(ownDecision.Commander)}</dd></div>` : ''}</dl>
           ${distribution(scores, ownScore)}
         </section>
         <section><h3>Overall package feedback</h3>
@@ -332,7 +326,7 @@
         <div class="feedback-columns">${['Chief', 'Commander'].map(role => `<div class="feedback-topic"><h4>${role}</h4>${leadership?.[role]?.trim() ? commentList([leadership[role]]) : '<p>No feedback recorded.</p>'}</div>`).join('')}</div>
       </section>
       <h3 class="feedback-area-title">Current EPB · ALQs and HLR</h3>
-      <p class="feedback-summary">Each curve is fitted to candidate averages for that area. The counts show the actual comparison among candidates with a recorded rating.</p>
+      <p class="feedback-summary">Each curve is fitted to the group’s average scores for that area.</p>
       ${M.areas.map(area => {
         const averages = areaAverages[area];
         const cohort = [...averages.values()].filter(score => score != null);
@@ -346,13 +340,16 @@
       }).join('')}</article>`;
   }
 
+  const feedbackOrder = rows => [...rows].sort((a, b) => memberName(a.name).localeCompare(memberName(b.name)));
+
   function feedbackView(rows, status) {
     if (!state.locked || !status.complete) return nextBoardStep(rows, status);
-    const row = rows.find(item => item.key === feedbackMember) || rows[0];
+    const members = feedbackOrder(rows);
+    const row = members.find(item => item.key === feedbackMember) || members[0];
     const scores = state.locked.order.map(item => item.score);
     return `<section class="feedback-view">
       <div class="feedback-tools"><div><h2>Member feedback</h2><p>Board comments are grouped by topic without grader names. Read comments before sharing. Free text can still identify its author or mention another member.</p></div>
-      <label>Candidate<select id="feedback-member">${rows.map(item => `<option value="${esc(item.key)}" ${item.key === row.key ? 'selected' : ''}>${esc(memberName(item.name))}</option>`).join('')}</select></label>
+      <label>Candidate<select id="feedback-member">${members.map(item => `<option value="${esc(item.key)}" ${item.key === row.key ? 'selected' : ''}>${esc(memberName(item.name))}</option>`).join('')}</select></label>
       <button type="button" class="primary" data-action="print">Print this member</button><button type="button" class="secondary" data-action="print-all-feedback">Print all members</button></div>
       <div id="feedback-preview">${memberReport(row, scores, feedbackAreaAverages(rows))}</div><div id="feedback-print"></div></section>`;
   }
@@ -526,7 +523,7 @@
       const host = document.getElementById('feedback-print');
       const scores = state.locked.order.map(item => item.score);
       const areaAverages = feedbackAreaAverages(rows);
-      host.innerHTML = rows.map(row => memberReport(row, scores, areaAverages)).join('');
+      host.innerHTML = feedbackOrder(rows).map(row => memberReport(row, scores, areaAverages)).join('');
       window.print();
     }
     if (action === 'export') {
