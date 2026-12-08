@@ -34,7 +34,27 @@
     return '';
   }
   function validate(report) {
-    if (report?.format !== 'efdp-board-desk' || report?.boardType !== 'efdp' || (typeof report.grader !== 'string' || !report.grader.trim() || Object.hasOwn(Object.prototype, report.grader)) || !Array.isArray(report.packages) || !report.packages.length) throw Error('Choose an EFDP grader export with a grader name and package list.');
+    if (report?.format === 'teal-line-grader-backup') {
+      throw Error('This is a session backup. Use Restore session backup in the grader, then choose Export completed results.');
+    }
+    if (report?.format === 'efdp-board-room') {
+      throw Error('This is an admin board record. Import the JSON downloaded from Export completed results in the grader.');
+    }
+    if (report?.format !== 'efdp-board-desk') {
+      throw Error('This is not a Teal Line score export. Choose the JSON downloaded from Export completed results in the grader.');
+    }
+    if (report.boardType === 'awards') {
+      throw Error('This file contains AF 1206 award scores. This board room handles EFDP scores only. Keep the award export. For an EFDP board, grade and export in EFDP mode.');
+    }
+    const legacyEfdp = report.boardType == null && Array.isArray(report.packages) &&
+      report.packages.length > 0 && report.packages.every(pkg => pkg?.epbs?.current && !Object.keys(pkg.awards || {}).length);
+    if (report.boardType !== 'efdp' && !legacyEfdp) throw Error('The file does not specify an EFDP board type.');
+    if (typeof report.grader !== 'string' || !report.grader.trim() || Object.hasOwn(Object.prototype, report.grader)) {
+      throw Error('The grader name is missing or invalid. Check the rank and name in grader setup, then export again.');
+    }
+    if (!Array.isArray(report.packages) || !report.packages.length) {
+      throw Error('No packages were included. Open the graded session in the grader, then export again.');
+    }
     const seen = new Set();
     for (const p of report.packages) {
       const key = keyOf(p);
@@ -42,7 +62,7 @@
       seen.add(key);
 
     }
-    return report;
+    return legacyEfdp ? { ...report, boardType: 'efdp' } : report;
   }
 
   function rows(state) {
@@ -990,7 +1010,7 @@ window.BOARD_DEMO_FEEDBACK = {
   const practice = new URLSearchParams(location.search).get('demo') === 'feedback';
   const DB = practice ? 'efdp-board-room-practice' : 'efdp-board-room';
   const initial = () => ({ config: null, imports: {}, revisions: {}, history: [], locked: null });
-  let state = initial(), tab = 'ranking', selected = null, hovered = null, notice = '', regradeWindow = null;
+  let state = initial(), tab = 'ranking', selected = null, hovered = null, notice = '', regradeWindow = null, importErrors = [];
 
   function db() {
     return new Promise((resolve, reject) => {
@@ -1065,7 +1085,7 @@ window.BOARD_DEMO_FEEDBACK = {
     if (!state.config) return setup();
     const rows = M.rows(state), s = stats(rows);
     if (selected && !rows.some(r => r.key === selected)) selected = null;
-    app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>${practice ? 'Fictional practice board' : 'President’s workspace'}</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions"><span class="saved">Saved on this device</span><button data-action="export" class="ghost">Export board record</button><button data-action="briefing" class="primary">Colonel briefing</button></div></header><div class="subbar"><a href="grader.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports · ${rows.length} packages</span><button data-action="settings">Board setup · ${state.config.pn} PN / ${state.config.mp} MP</button></div><main class="main"><section class="headline"><div><span class="eyebrow">BOARD DECISION WORKSPACE</span><h1>See the whole board.</h1><p>Compare final scores, read each grader’s rationale, and record package regrades or split resolutions.</p></div><div class="headline-actions"><button data-action="import" class="primary">Import score files</button>${practice ? '' : practiceLink}</div></section><div class="metrics"><div class="metric"><span>Packages</span><strong>${rows.length}</strong></div><div class="metric"><span>Open splits</span><strong>${s.splits}</strong></div><div class="metric"><span>Cut-line ties</span><strong>${s.ties}</strong></div><div class="metric"><span>Board order</span><strong class="metric-status">${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</strong></div></div><nav class="tabs" aria-label="Board room views">${[['ranking','Ranking table'],['patterns','Grader patterns'],['history','Score history'],['briefing','Briefing view'],['command','Commander review'],['feedback','Member feedback']].map(([id,name]) => `<button data-tab="${id}" class="${tab === id ? 'active' : ''}" aria-current="${tab === id ? 'page' : 'false'}">${name}</button>`).join('')}</nav>${boardGuide(tab)}${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : tab === 'command' ? commanderReview(rows) : tab === 'feedback' ? feedbackView(rows, s) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><div id="hover-preview" class="hover-preview" hidden></div></div>`;
+    app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>${practice ? 'Fictional practice board' : 'President’s workspace'}</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions"><span class="saved">Saved on this device</span><button data-action="export" class="ghost">Export board record</button><button data-action="briefing" class="primary">Colonel briefing</button></div></header><div class="subbar"><a href="grader.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports · ${rows.length} packages</span><button data-action="settings">Board setup · ${state.config.pn} PN / ${state.config.mp} MP</button></div><main class="main"><section class="headline"><div><span class="eyebrow">BOARD DECISION WORKSPACE</span><h1>See the whole board.</h1><p>Compare final scores, read each grader’s rationale, and record package regrades or split resolutions.</p></div><div class="headline-actions"><button data-action="import" class="primary">Import score files</button>${practice ? '' : practiceLink}</div></section>${importErrors.length ? `<section class="board-next import-errors" role="alert"><div><h2>Some files could not be imported</h2><ul>${importErrors.map(error => `<li>${esc(error)}</li>`).join('')}</ul></div><button class="secondary" data-action="dismiss-import-errors">Dismiss</button></section>` : ''}<div class="metrics"><div class="metric"><span>Packages</span><strong>${rows.length}</strong></div><div class="metric"><span>Open splits</span><strong>${s.splits}</strong></div><div class="metric"><span>Cut-line ties</span><strong>${s.ties}</strong></div><div class="metric"><span>Board order</span><strong class="metric-status">${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</strong></div></div><nav class="tabs" aria-label="Board room views">${[['ranking','Ranking table'],['patterns','Grader patterns'],['history','Score history'],['briefing','Briefing view'],['command','Commander review'],['feedback','Member feedback']].map(([id,name]) => `<button data-tab="${id}" class="${tab === id ? 'active' : ''}" aria-current="${tab === id ? 'page' : 'false'}">${name}</button>`).join('')}</nav>${boardGuide(tab)}${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : tab === 'command' ? commanderReview(rows) : tab === 'feedback' ? feedbackView(rows, s) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><div id="hover-preview" class="hover-preview" hidden></div></div>`;
   }
 
   function ranking(rows, s) {
@@ -1406,13 +1426,13 @@ window.BOARD_DEMO_FEEDBACK = {
     await save();
   });
 
-  async function importReports(reports, source = 'file') {
-    let changed = 0, errors = [];
-    for (const raw of reports) {
+  async function importReports(reports, errors) {
+    let changed = 0, duplicates = 0;
+    for (const { raw, source } of reports) {
       try {
         const report = M.validate(raw);
         const current = state.imports[report.grader];
-        if (current && JSON.stringify(current) === JSON.stringify(report)) continue;
+        if (current && JSON.stringify(current) === JSON.stringify(report)) { duplicates++; continue; }
         if (state.config.voters?.length && !state.config.voters.includes(report.grader)) throw Error(`${report.grader} is not on the voter roster.`);
         const candidateKeys = new Set((state.config.candidates || []).map(name => M.keyOf({ name })));
         if (candidateKeys.size && report.packages.some(p => !candidateKeys.has(M.keyOf(p)))) throw Error(`${report.grader}: export includes a PDF outside the MEL roster.`);
@@ -1427,10 +1447,12 @@ window.BOARD_DEMO_FEEDBACK = {
         invalidateLock();
         event(current ? 'Revised grader import' : 'Grader import', { grader: report.grader, source, before, scores });
         changed++;
-      } catch (e) { errors.push(e.message); }
+      } catch (e) { errors.push(`${source}: ${e.message}`); }
     }
     if (changed) await save();
-    toast(`${changed} grader export${changed === 1 ? '' : 's'} loaded.${errors.length ? ` ${errors.join(' ')}` : ''}`);
+    importErrors = errors;
+    if (changed) tab = 'ranking';
+    toast(`${changed} grader export${changed === 1 ? '' : 's'} loaded.${duplicates ? ` ${duplicates} already loaded.` : ''}`);
   }
 
   app.addEventListener('submit', async e => {
@@ -1471,6 +1493,7 @@ window.BOARD_DEMO_FEEDBACK = {
       return;
     }
     if (action === 'import') input.click();
+    if (action === 'dismiss-import-errors') { importErrors = []; render(); }
     if (action === 'briefing') { tab = 'briefing'; render(); }
     if (action === 'settings' || action === 'confirm-rosters') {
       const reviewing = action === 'confirm-rosters';
@@ -1546,10 +1569,13 @@ window.BOARD_DEMO_FEEDBACK = {
   });
   app.addEventListener('mouseout', e => { if (e.target.closest('[data-member]') && !e.relatedTarget?.closest?.('[data-member]')) { hovered = null; const p = document.getElementById('hover-preview'); if (p) p.hidden = true; } });
   input.addEventListener('change', async () => {
-    const reports = [];
-    for (const file of input.files) { try { reports.push(JSON.parse(await file.text())); } catch { toast(`${file.name} is not valid JSON.`); } }
+    const reports = [], errors = [];
+    for (const file of input.files) {
+      try { reports.push({ raw: JSON.parse(await file.text()), source: file.name }); }
+      catch { errors.push(`${file.name}: Could not read the file as JSON. Choose the original score export.`); }
+    }
     input.value = '';
-    await importReports(reports);
+    await importReports(reports, errors);
   });
   (async () => {
     try {

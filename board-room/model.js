@@ -32,7 +32,27 @@
     return '';
   }
   function validate(report) {
-    if (report?.format !== 'efdp-board-desk' || report?.boardType !== 'efdp' || (typeof report.grader !== 'string' || !report.grader.trim() || Object.hasOwn(Object.prototype, report.grader)) || !Array.isArray(report.packages) || !report.packages.length) throw Error('Choose an EFDP grader export with a grader name and package list.');
+    if (report?.format === 'teal-line-grader-backup') {
+      throw Error('This is a session backup. Use Restore session backup in the grader, then choose Export completed results.');
+    }
+    if (report?.format === 'efdp-board-room') {
+      throw Error('This is an admin board record. Import the JSON downloaded from Export completed results in the grader.');
+    }
+    if (report?.format !== 'efdp-board-desk') {
+      throw Error('This is not a Teal Line score export. Choose the JSON downloaded from Export completed results in the grader.');
+    }
+    if (report.boardType === 'awards') {
+      throw Error('This file contains AF 1206 award scores. This board room handles EFDP scores only. Keep the award export. For an EFDP board, grade and export in EFDP mode.');
+    }
+    const legacyEfdp = report.boardType == null && Array.isArray(report.packages) &&
+      report.packages.length > 0 && report.packages.every(pkg => pkg?.epbs?.current && !Object.keys(pkg.awards || {}).length);
+    if (report.boardType !== 'efdp' && !legacyEfdp) throw Error('The file does not specify an EFDP board type.');
+    if (typeof report.grader !== 'string' || !report.grader.trim() || Object.hasOwn(Object.prototype, report.grader)) {
+      throw Error('The grader name is missing or invalid. Check the rank and name in grader setup, then export again.');
+    }
+    if (!Array.isArray(report.packages) || !report.packages.length) {
+      throw Error('No packages were included. Open the graded session in the grader, then export again.');
+    }
     const seen = new Set();
     for (const p of report.packages) {
       const key = keyOf(p);
@@ -40,7 +60,7 @@
       seen.add(key);
 
     }
-    return report;
+    return legacyEfdp ? { ...report, boardType: 'efdp' } : report;
   }
 
   function rows(state) {

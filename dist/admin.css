@@ -100,3 +100,6 @@
   .decision .split-clear{color:#a8e9e1!important}
   .history-event p,.history-event time,.grader-body h4,.area b,.area strong,.area p,td small{color:#b5d3cf}
 }
+.import-errors{border-left-color:#a12d24}
+.import-errors ul{margin:4px 0;padding-left:20px;overflow-wrap:anywhere}
+@media print{.import-errors{display:none}}
