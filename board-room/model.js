@@ -63,14 +63,23 @@
     return legacyEfdp ? { ...report, boardType: 'efdp' } : report;
   }
 
+  function roster(state) {
+    const reports = Object.values(state.imports || {});
+    const voters = [...new Set([...(state.config?.voters || []), ...reports.map(report => report.grader)])];
+    const candidates = new Map();
+    for (const name of state.config?.candidates || []) candidates.set(keyOf({ name }), name);
+    for (const report of reports) for (const pkg of report.packages) {
+      const key = keyOf(pkg);
+      if (!candidates.has(key)) candidates.set(key, pkg.name || pkg.path.split('/').pop());
+    }
+    return { voters, candidates };
+  }
+
   function rows(state) {
-    const reports = Object.values(state.imports || {}).filter(report => !state.config?.voters?.length || state.config.voters.includes(report.grader));
-    const roster = state.config?.candidates || [];
-    const map = new Map(roster.map(name => [keyOf({ name }), { key: keyOf({ name }), name, entries: [] }]));
+    const reports = Object.values(state.imports || {});
+    const map = new Map([...roster(state).candidates].map(([key, name]) => [key, { key, name, entries: [] }]));
     for (const report of reports) for (const p of report.packages) {
       const key = keyOf(p);
-      if (roster.length && !map.has(key)) continue;
-      if (!map.has(key)) map.set(key, { key, name: p.name, entries: [] });
       if (!valid(p.finalScore)) continue;
       const revision = state.revisions?.[key]?.[report.grader];
       map.get(key).entries.push({ grader: report.grader, package: p, originalScore: Number(p.finalScore), score: revision ? Number(revision.score) : Number(p.finalScore), revision, exportedAt: report.exportedAt });
@@ -107,7 +116,7 @@
     return [...map].map(([grader, comparisons]) => ({ grader, comparisons, tendency: round(mean(comparisons.map(c => c.difference))), largestDifference: Math.max(...comparisons.map(c => Math.abs(c.difference))) })).sort((a, b) => a.grader.localeCompare(b.grader));
   }
 
-  const api = { areas, periods, scoreValues, keyOf, round, mean, valid, narrative, packageNote, validate, rows, graderPatterns, splitPairs, checkRegrade };
+  const api = { areas, periods, scoreValues, keyOf, round, mean, valid, narrative, packageNote, validate, roster, rows, graderPatterns, splitPairs, checkRegrade };
   root.BoardModel = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window === 'undefined' ? globalThis : window);

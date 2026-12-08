@@ -103,3 +103,4 @@
 .import-errors{border-left-color:#a12d24}
 .import-errors ul{margin:4px 0;padding-left:20px;overflow-wrap:anywhere}
 @media print{.import-errors{display:none}}
+@media screen and (prefers-color-scheme:dark){.setup label{color:#b5d3cf}}

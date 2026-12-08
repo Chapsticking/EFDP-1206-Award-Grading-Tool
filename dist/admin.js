@@ -65,14 +65,23 @@
     return legacyEfdp ? { ...report, boardType: 'efdp' } : report;
   }
 
+  function roster(state) {
+    const reports = Object.values(state.imports || {});
+    const voters = [...new Set([...(state.config?.voters || []), ...reports.map(report => report.grader)])];
+    const candidates = new Map();
+    for (const name of state.config?.candidates || []) candidates.set(keyOf({ name }), name);
+    for (const report of reports) for (const pkg of report.packages) {
+      const key = keyOf(pkg);
+      if (!candidates.has(key)) candidates.set(key, pkg.name || pkg.path.split('/').pop());
+    }
+    return { voters, candidates };
+  }
+
   function rows(state) {
-    const reports = Object.values(state.imports || {}).filter(report => !state.config?.voters?.length || state.config.voters.includes(report.grader));
-    const roster = state.config?.candidates || [];
-    const map = new Map(roster.map(name => [keyOf({ name }), { key: keyOf({ name }), name, entries: [] }]));
+    const reports = Object.values(state.imports || {});
+    const map = new Map([...roster(state).candidates].map(([key, name]) => [key, { key, name, entries: [] }]));
     for (const report of reports) for (const p of report.packages) {
       const key = keyOf(p);
-      if (roster.length && !map.has(key)) continue;
-      if (!map.has(key)) map.set(key, { key, name: p.name, entries: [] });
       if (!valid(p.finalScore)) continue;
       const revision = state.revisions?.[key]?.[report.grader];
       map.get(key).entries.push({ grader: report.grader, package: p, originalScore: Number(p.finalScore), score: revision ? Number(revision.score) : Number(p.finalScore), revision, exportedAt: report.exportedAt });
@@ -109,7 +118,7 @@
     return [...map].map(([grader, comparisons]) => ({ grader, comparisons, tendency: round(mean(comparisons.map(c => c.difference))), largestDifference: Math.max(...comparisons.map(c => Math.abs(c.difference))) })).sort((a, b) => a.grader.localeCompare(b.grader));
   }
 
-  const api = { areas, periods, scoreValues, keyOf, round, mean, valid, narrative, packageNote, validate, rows, graderPatterns, splitPairs, checkRegrade };
+  const api = { areas, periods, scoreValues, keyOf, round, mean, valid, narrative, packageNote, validate, roster, rows, graderPatterns, splitPairs, checkRegrade };
   root.BoardModel = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window === 'undefined' ? globalThis : window);
@@ -1051,12 +1060,20 @@ window.BOARD_DEMO_FEEDBACK = {
     state.commander = null;
     state.commandDraft = null;
   }
-  const voters = () => state.config.voters?.length ? state.config.voters : Object.keys(state.imports);
-  const rosterFields = (voterList = state.config?.voters || [], candidateList = state.config?.candidates || []) => `<label>Expected voters, one rank and name per line<textarea name="voters" rows="4">${esc(voterList.join('\n'))}</textarea></label><label>MEL-verified candidate PDFs, one filename per line<textarea name="candidates" rows="4">${esc(candidateList.join('\n'))}</textarea></label><p class="hint">Match voter names to grader exports and PDF filenames to the MEL. Both lists are required to record the recommendation.</p>`;
+  const voters = () => M.roster(state).voters;
+  function rosterFields() {
+    if (!Object.keys(state.imports).length && !state.config?.voters?.length && !state.config?.candidates?.length) {
+      return '<p class="hint">Voter names and PDF filenames will appear here after you import score files.</p>';
+    }
+    const { voters, candidates } = M.roster(state);
+    return `<label>Board voters<textarea name="voters" rows="4">${esc(voters.join('\n'))}</textarea></label>
+      <label>Candidate PDFs<textarea name="candidates" rows="4">${esc([...candidates.values()].join('\n'))}</textarea></label>
+      <p class="hint">Names and filenames are filled from the exports. Compare them with the expected voters and MEL. Add anyone whose export or PDF is missing before confirming.</p>`;
+  }
   const lines = (form, key) => [...new Set(String(form.get(key) || '').split(/\r?\n/).map(value => value.trim()).filter(Boolean))];
 
   const boardGuides = {
-    setup: 'Set the Promote Now and Must Promote allocations. Enter each expected voter and the filenames you verified against the MEL. Use the same voter names as the grader exports.',
+    setup: 'Set the Promote Now and Must Promote allocations. Import the grader exports to fill the voter and candidate lists. Review those lists against the expected voters and the MEL before recording the recommendation.',
     ranking: 'Import one JSON export per voter. Each row is a candidate and each voter has a column. Collect any missing scores, then open a candidate to read the feedback or regrade.',
     patterns: 'Compare each grader with peers on the same packages. Consistent differences can prompt a discussion. Review the supporting comments before drawing conclusions.',
     history: 'Open a candidate timeline to see imported scores, meeting changes, and their reasons. Export the board record if you need a local copy.',
@@ -1077,7 +1094,10 @@ window.BOARD_DEMO_FEEDBACK = {
     const ties = boundaries.filter((c, i) => c > 0 && c < rows.length && boundaries.indexOf(c) === i && rows[c - 1].rankingScore === rows[c].rankingScore).length;
     const overAllocated = Number(state.config.pn) + Number(state.config.mp) > rows.length;
     const missing = rows.reduce((sum, row) => sum + voters().filter(name => !row.entries.some(entry => entry.grader === name)).length, 0);
-    const rosterReady = Boolean(state.config.voters?.length && state.config.candidates?.length);
+    const confirmedVoters = new Set(state.config.voters || []);
+    const confirmedCandidates = new Set((state.config.candidates || []).map(name => M.keyOf({ name })));
+    const rosterReady = confirmedVoters.size > 0 && confirmedCandidates.size > 0 &&
+      voters().every(name => confirmedVoters.has(name)) && rows.every(row => confirmedCandidates.has(row.key));
     const complete = rosterReady && rows.length > 0 && !splits && !ties && !overAllocated && !missing;
     return { splits, ties, overAllocated, missing, rosterReady, complete };
   }
@@ -1232,6 +1252,7 @@ window.BOARD_DEMO_FEEDBACK = {
   }
 
   function nextBoardStep(rows, s) {
+    if (!Object.keys(state.imports).length) return '<section class="board-next"><div><h2>Import grader scores</h2><p>The voter and candidate lists fill automatically from the exports.</p></div><button class="primary" data-action="import">Import score files</button></section>';
     if (!s.rosterReady) {
       return `<section class="board-next"><div><h2>Confirm the voter and MEL rosters</h2><p>Compare the imported names and filenames with your expected voters and the MEL. Add anyone missing, then save both lists.</p></div><button class="primary" data-action="confirm-rosters">Review rosters</button></section>`;
     }
@@ -1433,9 +1454,6 @@ window.BOARD_DEMO_FEEDBACK = {
         const report = M.validate(raw);
         const current = state.imports[report.grader];
         if (current && JSON.stringify(current) === JSON.stringify(report)) { duplicates++; continue; }
-        if (state.config.voters?.length && !state.config.voters.includes(report.grader)) throw Error(`${report.grader} is not on the voter roster.`);
-        const candidateKeys = new Set((state.config.candidates || []).map(name => M.keyOf({ name })));
-        if (candidateKeys.size && report.packages.some(p => !candidateKeys.has(M.keyOf(p)))) throw Error(`${report.grader}: export includes a PDF outside the MEL roster.`);
         const before = current ? scoreMap(current) : {};
         state.imports[report.grader] = report;
         const scores = scoreMap(report);
@@ -1468,7 +1486,7 @@ window.BOARD_DEMO_FEEDBACK = {
     }
     if (e.target.id === 'setup-form') {
       e.preventDefault(); const f = new FormData(e.target);
-      state.config = { title: String(f.get('title')).trim(), pn: Number(f.get('pn')), mp: Number(f.get('mp')), voters: lines(f, 'voters'), candidates: lines(f, 'candidates') };
+      state.config = { title: String(f.get('title')).trim(), pn: Number(f.get('pn')), mp: Number(f.get('mp')), voters: [], candidates: [] };
       event('Board configured', { reason: `${state.config.pn} Promote Now; ${state.config.mp} Must Promote` });
       await save(); render(); return;
     }
@@ -1497,11 +1515,7 @@ window.BOARD_DEMO_FEEDBACK = {
     if (action === 'briefing') { tab = 'briefing'; render(); }
     if (action === 'settings' || action === 'confirm-rosters') {
       const reviewing = action === 'confirm-rosters';
-      const importedCandidates = [...new Map(Object.values(state.imports).flatMap(report => report.packages.map(pkg => [M.keyOf(pkg), pkg.name]))).values()];
-      const voterList = state.config.voters?.length || !reviewing ? state.config.voters : Object.keys(state.imports);
-      const candidateList = state.config.candidates?.length || !reviewing ? state.config.candidates : importedCandidates;
-
-      app.innerHTML = `<main class="setup"><div class="setup-mark">✦ EFDP BOARD ROOM</div><h1>${reviewing ? 'Review the voter and MEL rosters' : 'Board setup'}</h1><form id="settings-form" class="setup-card"><label>Board title<input name="title" required maxlength="100" value="${esc(state.config.title)}"></label><div class="setup-grid"><label>Promote Now allocations<input name="pn" type="number" min="0" max="999" required value="${state.config.pn}"></label><label>Must Promote allocations<input name="mp" type="number" min="0" max="999" required value="${state.config.mp}"></label></div>${rosterFields(voterList, candidateList)}<button class="primary" type="submit">${reviewing ? 'Confirm rosters' : 'Save board setup'}</button></form><button class="text-button" data-action="cancel-settings">← Return to board</button></main>`;
+      app.innerHTML = `<main class="setup"><div class="setup-mark">✦ EFDP BOARD ROOM</div><h1>${reviewing ? 'Review the voter and MEL rosters' : 'Board setup'}</h1><form id="settings-form" class="setup-card"><label>Board title<input name="title" required maxlength="100" value="${esc(state.config.title)}"></label><div class="setup-grid"><label>Promote Now allocations<input name="pn" type="number" min="0" max="999" required value="${state.config.pn}"></label><label>Must Promote allocations<input name="mp" type="number" min="0" max="999" required value="${state.config.mp}"></label></div>${rosterFields()}<button class="primary" type="submit">${reviewing ? 'Confirm rosters' : 'Save board setup'}</button></form><button class="text-button" data-action="cancel-settings">← Return to board</button></main>`;
     }
     if (action === 'cancel-settings') render();
     if (action === 'undo-revision' && selected) {
