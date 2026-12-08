@@ -644,6 +644,14 @@ window.EFDPPrint = (() => {
     [10, 'Absolutely superior', 'Outstanding']
   ];
   const state = { config: null, packages: [], grades: {}, currentId: null, selectedFiles: [], folderName: '', boardImports: [], modal: '', gradeTab: 'scores', followPdf: false, currentPdfPage: 1, pdfPageCount: 1, objectUrl: null, packetUrl: null, scanToken: 0, scanResults: {}, scanStatus: {}, saving: false };
+  const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+  function applyTheme() {
+    const theme = state.config?.theme;
+    document.documentElement.dataset.theme = theme === 'light' || theme === 'dark'
+      ? theme : systemTheme.matches ? 'dark' : 'light';
+  }
+  systemTheme.addEventListener('change', applyTheme);
+  applyTheme();
   let saveTimer, gradeResizeObserver;
 
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -761,7 +769,7 @@ window.EFDPPrint = (() => {
     const item = selected() || state.packages[0];
     state.currentId = item.id;
     const queueOffset = root.querySelector(".package-list")?.scrollTop || 0;
-    root.innerHTML = `<div class="workspace"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div><span class="topbar-center" id="save-status">${state.config.autosave ? 'Saved locally' : 'Manual save mode'}</span><div class="top-actions"><a class="btn btn-ghost" href="admin.html" style="text-decoration:none">President's board room ↗</a><button class="btn btn-ghost" id="export-button">Export scores</button><button class="btn btn-primary" id="print-all-button">Print meeting packet</button><button class="btn btn-secondary" id="settings-button">Settings</button><span class="avatar" title="${esc(state.config.name)}">${esc(initials(state.config.name))}</span></div></header>
+    root.innerHTML = `<div class="workspace"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div><span class="topbar-center" id="save-status">${state.config.autosave ? 'Saved locally' : 'Manual save mode'}</span><div class="top-actions"><button class="btn btn-primary" id="export-button">Export results</button><button class="btn btn-secondary" id="settings-button">Settings</button><span class="avatar" title="${esc(state.config.name)}">${esc(initials(state.config.name))}</span></div></header>
       <div class="desk" style="--grade-width:${Number(state.config.gradeWidth) || 360}px"><aside class="sidebar"><div class="sidebar-head"><div class="section-kicker">Package queue</div><h2 id="overall-progress">${count()} of ${state.packages.length} graded</h2><div class="progress-track"><div class="progress-fill" id="overall-progress-fill" style="width:${Math.round(count() / state.packages.length * 100)}%"></div></div><p class="field-note">Choose a PDF, complete the scorecard, then save a final score.</p></div><nav class="package-list" aria-label="PDF packages">${state.packages.map(pkg => { const [statusClass, statusLabel] = packageStatus(pkg); return `<button class="package-item ${pkg.id === item.id ? 'active' : ''}" data-package="${esc(pkg.id)}"><span class="package-icon">PDF</span><span><span class="package-name">${esc(pkg.name)}</span><span class="status"><i class="status-dot ${statusClass}"></i><span class="status-text">${statusLabel}</span></span><span class="mini-count">${progress(state.grades[gradeKey(pkg.id)]).done}/${progress(state.grades[gradeKey(pkg.id)]).total} steps</span><span class="mini-track"><span class="mini-fill" style="width:${Math.round(progress(state.grades[gradeKey(pkg.id)]).done / progress(state.grades[gradeKey(pkg.id)]).total * 100)}%"></span></span></span></button>`; }).join('')}</nav><div class="sidebar-foot"><button type="button" class="btn btn-secondary" id="next-package" style="width:100%;margin-bottom:8px" ${count() === state.packages.length ? "disabled" : ""}>Next ungraded package</button><button class="btn btn-secondary" id="add-folder" style="width:100%">Replace PDF folder</button></div></aside>
       <main class="viewer"><div class="viewer-toolbar"><div style="min-width:0"><div class="viewer-title">${esc(item.name)}</div><div class="viewer-sub">Package ${state.packages.findIndex(p => p.id === item.id) + 1} of ${state.packages.length}</div></div><div class="viewer-actions"><button class="btn btn-secondary" data-rotate="-90" aria-label="Rotate current page counterclockwise">↶</button><button class="btn btn-secondary" data-rotate="90" aria-label="Rotate current page clockwise">↷</button><button class="btn btn-secondary" id="open-pdf">Open original ↗</button></div></div><div class="scan-summary" id="scan-summary">Scanning searchable PDF text…</div><div class="pdf-stage" id="pdf-stage"><div class="pdf-fallback">Opening PDF…</div></div></main>
       <div class="grade-divider" tabindex="0" role="separator" aria-label="Resize grading panel" aria-orientation="vertical" aria-controls="grading-panel" title="Drag to resize grading panel"><span aria-hidden="true">↔</span></div><aside class="grade-panel" id="grading-panel"><div class="grade-head"><div class="section-kicker">${state.config.type === 'awards' ? 'Award evaluation' : 'EFDP evaluation'}</div><h2>Package scoring</h2><div class="muted" style="font-size:12px">${state.config.type === 'awards' ? 'Score each AF 1206 area from 6 to 10 in half point steps.' : 'Score the current EPB; write one narrative for each earlier EPB.'}</div><div class="grade-helpers"><button class="text-link" id="score-guide-button">View scoring guide ↗</button><button class="follow-pdf" id="follow-pdf" type="button" aria-pressed="${state.followPdf}" title="Keep the scorecard aligned with the PDF page">${state.followPdf ? 'Following PDF' : 'Follow PDF off'} · page <span id="follow-page">${state.currentPdfPage}</span></button></div><div class="grade-tabs"><button class="grade-tab ${state.gradeTab === 'scores' ? 'active' : ''}" data-grade-tab="scores">Scorecard</button><button class="grade-tab ${state.gradeTab === 'notes' ? 'active' : ''}" data-grade-tab="notes">Package note <span>${grade().packageNote?.trim() ? 1 : 0}</span></button><button class="grade-tab ${state.gradeTab === 'signals' ? 'active' : ''}" data-grade-tab="signals">Signals <span id="signal-count">${(state.scanResults[item.id] || []).length}</span></button></div><div class="current-progress"><div><strong id="current-progress">${progress(grade()).done} of ${progress(grade()).total} steps complete</strong><span id="feedback-count">${feedbackCount(grade())} feedback notes · optional, encouraged</span></div><div class="progress-track"><div class="progress-fill" id="current-progress-fill" style="width:${Math.round(progress(grade()).done / progress(grade()).total * 100)}%"></div></div></div></div><div class="grade-scroll" id="grade-scroll"></div><div class="grade-foot"><button class="btn btn-secondary" id="save-button">Save progress</button><button class="btn btn-primary" id="review-button">Review & final score</button></div></aside></div></div><div id="modal-host"></div>`;
@@ -988,7 +996,7 @@ window.EFDPPrint = (() => {
   }
   function openSettings() {
     state.modal = 'settings';
-    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Settings"><div class="modal-head"><div><div class="section-kicker">Session</div><h2>Settings</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><div class="settings-row"><div><strong>Grader</strong><small>${esc(state.config.name)}</small></div><button class="btn btn-secondary" id="edit-setup">Edit setup</button></div><div class="settings-row"><div><strong>Package folder</strong><small>${esc(state.config.folderName)} · ${state.packages.length} PDFs stored locally</small></div><button class="btn btn-secondary" id="settings-replace-folder">Replace folder</button></div><div class="settings-row"><div><strong>Automatic saving</strong><small>${state.config.autosave ? 'On' : 'Off'} · manual save is always available</small></div><button class="btn btn-secondary" id="toggle-autosave">Turn ${state.config.autosave ? 'off' : 'on'}</button></div><p class="warning" style="margin-top:20px">Browser storage belongs to this browser profile. Clearing site data removes saved PDFs and grades. Export scores for a separate backup or board consolidation.</p><button type="button" class="text-link" id="credits-button">About Teal Line</button></div></div>`;
+    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Settings"><div class="modal-head"><div><div class="section-kicker">Session</div><h2>Settings</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><div class="settings-row"><div><strong>Grader</strong><small>${esc(state.config.name)}</small></div><button class="btn btn-secondary" id="edit-setup">Edit setup</button></div><div class="settings-row"><div><strong>Package folder</strong><small>${esc(state.config.folderName)} · ${state.packages.length} PDFs stored locally</small></div><button class="btn btn-secondary" id="settings-replace-folder">Replace folder</button></div><div class="settings-row"><div><strong>Automatic saving</strong><small>${state.config.autosave ? 'On' : 'Off'} · manual save is always available</small></div><button class="btn btn-secondary" id="toggle-autosave">Turn ${state.config.autosave ? 'off' : 'on'}</button></div><div class="settings-row"><label for="appearance">Appearance</label><select class="select-input" id="appearance"><option value="system">System</option><option value="light" ${state.config.theme === 'light' ? 'selected' : ''}>Light</option><option value="dark" ${state.config.theme === 'dark' ? 'selected' : ''}>Dark</option></select></div><section class="settings-tools" aria-label="Board tools"><a class="btn btn-secondary" href="admin.html">President’s board room ↗</a><button class="btn btn-secondary" id="print-all-button">Print meeting packet</button></section><p class="warning" style="margin-top:20px">Browser storage belongs to this browser profile. Clearing site data removes saved PDFs and grades. Export scores for a separate backup or board consolidation.</p><button type="button" class="text-link" id="credits-button">About Teal Line</button></div></div>`;
   }
   function openScoreGuide() {
     state.modal = 'guide';
@@ -1010,6 +1018,22 @@ window.EFDPPrint = (() => {
       host.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Meeting packet error"><div class="modal-head"><div><div class="section-kicker">Packet unavailable</div><h2>Could not combine PDFs</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p class="error">${esc(errorMessage(error))}</p><p class="muted">You can still print all review sheets together, then print the source PDFs separately.</p><div class="review-actions"><button class="btn btn-secondary" id="print-review-only">Open review sheets</button></div></div></div>`;
     }
   }
+  function checkExport() {
+    const unfinished = state.packages.filter(pkg => !complete(state.grades[gradeKey(pkg.id)]));
+    if (!unfinished.length) { exportScores(); return; }
+    state.modal = 'export-warning';
+    const list = unfinished.map(pkg => {
+      const entry = state.grades[gradeKey(pkg.id)];
+      const remaining = [];
+      if (requiredScoreCount(entry) < requiredCount()) remaining.push('Required scorecard entries');
+      if (validDecorationCount(entry) < decorationCount(entry)) remaining.push('Decoration details');
+      if (!entry?.finalScore) remaining.push('Final score');
+      return `<li><button type="button" class="text-link" data-export-package="${esc(pkg.id)}">${esc(pkg.name)}</button><small>${remaining.join(' · ')}</small></li>`;
+    }).join('');
+    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="export-warning-title"><div class="modal-head"><h2 id="export-warning-title">Grading is unfinished</h2><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p>${unfinished.length} of ${state.packages.length} packages still need work. Choose a package to finish grading. Draft exports with incomplete grading cannot be imported into the president’s board room.</p><ul class="export-missing">${list}</ul><div class="review-actions"><button class="btn btn-secondary" id="export-draft">Export draft anyway</button><button class="btn btn-primary" data-export-package="${esc(unfinished[0].id)}">Go to next unfinished</button></div></div></div>`;
+    document.querySelector('#modal-host [data-export-package]').focus();
+  }
+
   function exportScores() {
     const payload = { format: 'efdp-board-desk', version: 2, boardType: state.config.type, exportedAt: new Date().toISOString(), grader: state.config.name, packages: state.packages.map(pkg => {
       const entry = state.grades[gradeKey(pkg.id)] || { epbs: {}, awards: {}, decorations: [], packageNote: '', finalScore: '' };
@@ -1091,7 +1115,7 @@ window.EFDPPrint = (() => {
     const name = document.getElementById('grader-name').value.trim().replace(/\s+/g, ' ');
     const error = document.getElementById('setup-error');
     if (!name || (!state.selectedFiles.length && !state.packages.length)) { error.textContent = !name ? 'Enter your rank and name.' : 'Choose a folder containing at least one PDF.'; error.classList.remove('hidden'); return; }
-    state.config = { name, type: document.getElementById('board-type').value, autosave: document.getElementById('autosave').checked, folderName: state.folderName || state.config?.folderName || 'Selected folder' };
+    state.config = { ...state.config, name, type: document.getElementById('board-type').value, autosave: document.getElementById('autosave').checked, folderName: state.folderName || state.config?.folderName || 'Selected folder' };
     if (state.selectedFiles.length) await replaceFolder();
     else { await persist(true); renderWorkspace(); }
   });
@@ -1117,6 +1141,12 @@ window.EFDPPrint = (() => {
     }
   });
   root.addEventListener('change', event => {
+    if (event.target.id === 'appearance') {
+      state.config.theme = event.target.value;
+      applyTheme();
+      persist(true);
+      return;
+    }
     if (event.target.dataset.field) updateGradeField(event.target);
     if (event.target.dataset.awardField) updateAwardField(event.target);
     const card = event.target.closest('[data-decoration]');
@@ -1180,7 +1210,23 @@ window.EFDPPrint = (() => {
     if (target.closest('#settings-button')) { openSettings(); return; }
     if (target.closest('#edit-setup')) { state.modal = ''; renderSetup(); return; }
     if (target.closest('#toggle-autosave')) { state.config.autosave = !state.config.autosave; await persist(true); openSettings(); return; }
-    if (target.closest('#export-button')) { exportScores(); return; }
+    if (target.closest('#export-button')) { checkExport(); return; }
+    if (target.closest('#export-draft')) {
+      state.modal = '';
+      document.getElementById('modal-host').replaceChildren();
+      exportScores();
+      return;
+    }
+    const unfinished = target.closest('[data-export-package]');
+    if (unfinished) {
+      state.currentId = unfinished.dataset.exportPackage;
+      state.gradeTab = 'scores';
+      state.modal = '';
+      renderWorkspace();
+      root.querySelector('.package-item.active')?.scrollIntoView({ block: 'nearest' });
+      persist();
+      return;
+    }
     if (target.closest('#board-button')) { openBoard(); return; }
     if (target.closest('#import-button')) { importInput.click(); return; }
   });
@@ -1190,6 +1236,7 @@ window.EFDPPrint = (() => {
       const [session, packages] = await Promise.all([store.get('state', 'session'), store.all('packages')]);
       if (session) Object.assign(state, { config: session.config || null, grades: session.grades || {}, currentId: session.currentId || null, boardImports: session.boardImports || [] });
       state.packages = packages || [];
+      applyTheme();
       let migrated = false;
       for (const item of state.packages) {
         if (state.grades[item.id] && !state.grades[`efdp:${item.id}`]) {
