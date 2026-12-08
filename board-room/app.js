@@ -241,11 +241,15 @@
   window.addEventListener('afterprint', () => document.getElementById('feedback-print')?.replaceChildren());
   const memberName = name => name.replace(/\.pdf$/i, '').replace(/^[0-9]+_/, '').replace(/_/g, ' ');
 
-  function distribution(scores, memberScore) {
+  function distribution(scores, memberScore, metric = 'Board average') {
+    if (memberScore == null) return '<p class="feedback-summary">No ratings were recorded for this area.</p>';
+    const higher = scores.filter(score => score > memberScore).length;
+    const lower = scores.filter(score => score < memberScore).length;
+    const comparison = `<p class="feedback-summary">Your average <strong>${fmt(memberScore)}</strong> · Cohort mean <strong>${fmt(M.mean(scores))}</strong><br>Among ${scores.length - 1} other candidates with ratings: ${lower} lower, ${scores.length - higher - lower - 1} tied, ${higher} higher.</p>`;
     const mean = M.mean(scores);
     const deviation = Math.sqrt(M.mean(scores.map(score => (score - mean) ** 2)));
     if (scores.length < 3 || deviation === 0) {
-      return `<p class="feedback-summary">${scores.length < 3 ? 'At least three candidates are needed to show a fitted curve.' : 'All candidates have the same board average.'}</p>`;
+      return `${comparison}<p class="feedback-summary">${scores.length < 3 ? 'At least three candidates are needed to show a fitted curve.' : 'All available averages in this category are equal.'}</p>`;
     }
     const x = score => 24 + (score - 6) / 4 * 312;
     const points = Array.from({ length: 161 }, (_, index) => {
@@ -253,18 +257,25 @@
       const height = Math.exp(-0.5 * ((score - mean) / deviation) ** 2) * 82;
       return `${x(score)},${106 - height}`;
     }).join(' ');
-    return `<svg class="feedback-curve" viewBox="0 0 360 152" role="img" aria-label="Fitted bell curve. Your board average is ${fmt(memberScore)} and the cohort average is ${fmt(mean)}.">
+    return `<svg class="feedback-curve" viewBox="0 0 360 152" role="img" aria-label="Fitted bell curve. Your ${esc(metric.toLowerCase())} is ${fmt(memberScore)} and the cohort average is ${fmt(mean)}.">
       <polygon points="24,106 ${points} 336,106" fill="#d9efeb"/>
       <polyline points="${points}" fill="none" stroke="#087e83" stroke-width="2"/>
       <path d="M24 106 H336" stroke="#527174"/>
       <path d="M${x(memberScore)} 106 V21" stroke="#80501d" stroke-width="2" stroke-dasharray="4 2"/>
       <text x="${Math.max(54, Math.min(306, x(memberScore)))}" y="15" text-anchor="middle" fill="#80501d">You · ${fmt(memberScore)}</text>
       ${[6,7,8,9,10].map(score => `<text x="${x(score)}" y="125" text-anchor="middle">${score}</text>`).join('')}
-      <text x="180" y="145" text-anchor="middle">Board average</text>
-    </svg><p class="feedback-summary">Fitted curve from ${scores.length} candidate averages. Cohort mean ${fmt(mean)}. The curve is an illustration, and small groups can look uneven in practice.</p>`;
+      <text x="180" y="145" text-anchor="middle">${esc(metric)}</text>
+    </svg>${comparison}`;
   }
 
-  function memberReport(row, scores) {
+  function feedbackAreaAverages(rows) {
+    return Object.fromEntries(M.areas.map(area => [area, new Map(rows.map(row => {
+      const ratings = row.entries.map(entry => entry.package.epbs?.current?.[area]?.score).filter(M.valid).map(Number);
+      return [row.key, ratings.length ? M.round(M.mean(ratings)) : null];
+    }))]));
+  }
+
+  function memberReport(row, scores, areaAverages) {
     const groups = new Map();
     const add = (topic, value) => {
       if (typeof value !== 'string' || !value.trim()) return;
@@ -273,7 +284,6 @@
     };
     for (const entry of row.entries) {
       const pkg = entry.package;
-      for (const area of M.areas) add(label(area), pkg.epbs?.current?.[area]?.comment);
       for (const period of M.periods.slice(1)) add(label(period), M.narrative(pkg, period));
       for (const decoration of pkg.decorations || []) add('Decorations', decoration.note ? [decoration.name, decoration.note].filter(Boolean).join(' · ') : '');
       add('Overall package', M.packageNote(pkg));
@@ -292,22 +302,33 @@
       .sort((a, b) => b.length - a.length)
       .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     const redact = value => identities.length ? value.replace(new RegExp(identities.join('|'), 'gi'), '[name removed]') : value;
+    const commentList = comments => comments.length
+      ? `<ul>${comments.map(redact).sort((a, b) => a.localeCompare(b)).map(comment => `<li>${esc(comment)}</li>`).join('')}</ul>`
+      : '<p>No written feedback for this area.</p>';
     return `<article class="feedback-report">
       <header><p class="eyebrow">${esc(state.config.title)} · Member feedback</p><h2>${esc(memberName(row.name))}</h2><p>Board recommendation recorded ${esc(date(state.locked.at))}</p></header>
       <div class="feedback-columns">
         <section><h3>Where your score landed</h3>
           <dl class="feedback-stats"><div><dt>Board average</dt><dd>${fmt(ownScore)}</dd></div><div><dt>Board order</dt><dd>${recordedRank} of ${scores.length}</dd></div>${finalIndex < 0 ? '' : `<div><dt>Final FD order</dt><dd>${finalIndex + 1} of ${scores.length} · ${finalPlacement}</dd></div>`}${ownDecision?.Chief ? `<div><dt>Chief score</dt><dd>${esc(ownDecision.Chief)}</dd></div>` : ''}${ownDecision?.Commander ? `<div><dt>Commander score</dt><dd>${esc(ownDecision.Commander)}</dd></div>` : ''}</dl>
           ${distribution(scores, ownScore)}
-          <h3>Current EPB area averages</h3>
-          <dl class="feedback-areas">${M.areas.map(area => {
-            const ratings = row.entries.map(entry => entry.package.epbs?.current?.[area]?.score).filter(M.valid).map(Number);
-            return `<div><dt>${esc(label(area))}</dt><dd>${fmt(M.mean(ratings))}</dd></div>`;
-          }).join('')}</dl>
         </section>
-        <section><h3>Feedback on your package</h3>
+        <section><h3>Overall package feedback</h3>
           ${groups.size ? [...groups].map(([topic, comments]) => `<div class="feedback-topic"><h4>${esc(topic)}</h4><ul>${comments.map(redact).sort((a, b) => a.localeCompare(b)).map(comment => `<li>${esc(comment)}</li>`).join('')}</ul></div>`).join('') : '<p>No written feedback was submitted for this package.</p>'}
         </section>
-      </div></article>`;
+      </div>
+      <h3 class="feedback-area-title">Current EPB · ALQs and HLR</h3>
+      <p class="feedback-summary">Each curve is fitted to candidate averages for that area. The counts show the actual comparison among candidates with a recorded rating.</p>
+      ${M.areas.map(area => {
+        const averages = areaAverages[area];
+        const cohort = [...averages.values()].filter(score => score != null);
+        const comments = row.entries.map(entry => entry.package.epbs?.current?.[area]?.comment)
+          .filter(comment => typeof comment === 'string' && comment.trim()).map(comment => comment.trim());
+        return `<section class="feedback-area" data-feedback-area="${area}">
+          <h4>${area} · ${esc(label(area))}</h4>
+          <div class="feedback-columns"><div>${distribution(cohort, averages.get(row.key), 'Area average')}</div>
+          <div class="feedback-topic"><h5>Anonymous grader comments</h5>${commentList(comments)}</div></div>
+        </section>`;
+      }).join('')}</article>`;
   }
 
   function feedbackView(rows, status) {
@@ -318,7 +339,7 @@
       <div class="feedback-tools"><div><h2>Member feedback</h2><p>Board comments are grouped by topic without grader names. Read comments before sharing. Free text can still identify its author or mention another member.</p></div>
       <label>Candidate<select id="feedback-member">${rows.map(item => `<option value="${esc(item.key)}" ${item.key === row.key ? 'selected' : ''}>${esc(memberName(item.name))}</option>`).join('')}</select></label>
       <button type="button" class="primary" data-action="print">Print this member</button><button type="button" class="secondary" data-action="print-all-feedback">Print all members</button></div>
-      <div id="feedback-preview">${memberReport(row, scores)}</div><div id="feedback-print"></div></section>`;
+      <div id="feedback-preview">${memberReport(row, scores, feedbackAreaAverages(rows))}</div><div id="feedback-print"></div></section>`;
   }
 
   app.addEventListener('change', event => {
@@ -497,7 +518,8 @@
       if (!state.locked || !stats(rows).complete) return;
       const host = document.getElementById('feedback-print');
       const scores = state.locked.order.map(item => item.score);
-      host.innerHTML = rows.map(row => memberReport(row, scores)).join('');
+      const areaAverages = feedbackAreaAverages(rows);
+      host.innerHTML = rows.map(row => memberReport(row, scores, areaAverages)).join('');
       window.print();
     }
     if (action === 'export') {

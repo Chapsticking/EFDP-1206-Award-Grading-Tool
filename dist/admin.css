@@ -70,3 +70,9 @@
   .feedback-summary{color:#345c60}
   .feedback-columns{gap:16pt}
 }
+.feedback-area-title{margin:18px 0 4px}
+.feedback-area{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.feedback-area h4,.feedback-area h5{margin:0 0 6px}
+.feedback-area .feedback-topic{padding:0;border:0}
+.feedback-area .feedback-summary{margin:6px 0 0}
+@media print{.feedback-area{break-inside:avoid}.feedback-area-title,.feedback-area h4{break-after:avoid}}
