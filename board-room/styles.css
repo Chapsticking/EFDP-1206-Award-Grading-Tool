@@ -13,3 +13,5 @@
   .member-row:hover,.member-row:focus,.member-row.selected,.setup input{background:#29474a;color:var(--ink)}
   @media print{:root{color-scheme:light}.main,.table-card,th{background:white;color:black}}
 }
+:where(button,a,input,select,textarea,summary):focus-visible{outline:3px solid #158b92;outline-offset:3px}
+.member-row:focus-visible{outline:2px solid #158b92;outline-offset:-2px}

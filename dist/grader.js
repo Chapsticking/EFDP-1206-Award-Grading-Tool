@@ -769,10 +769,10 @@ window.EFDPPrint = (() => {
     const item = selected() || state.packages[0];
     state.currentId = item.id;
     const queueOffset = root.querySelector(".package-list")?.scrollTop || 0;
-    root.innerHTML = `<div class="workspace"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div><span class="topbar-center" id="save-status">${state.config.autosave ? 'Saved locally' : 'Manual save mode'}</span><div class="top-actions"><button class="btn btn-primary" id="export-button">Export results</button><button class="btn btn-secondary" id="settings-button">Settings</button><span class="avatar" title="${esc(state.config.name)}">${esc(initials(state.config.name))}</span></div></header>
-      <div class="desk" style="--grade-width:${Number(state.config.gradeWidth) || 360}px"><aside class="sidebar"><div class="sidebar-head"><div class="section-kicker">Package queue</div><h2 id="overall-progress">${count()} of ${state.packages.length} graded</h2><div class="progress-track"><div class="progress-fill" id="overall-progress-fill" style="width:${Math.round(count() / state.packages.length * 100)}%"></div></div><p class="field-note">Choose a PDF, complete the scorecard, then save a final score.</p></div><nav class="package-list" aria-label="PDF packages">${state.packages.map(pkg => { const [statusClass, statusLabel] = packageStatus(pkg); return `<button class="package-item ${pkg.id === item.id ? 'active' : ''}" data-package="${esc(pkg.id)}"><span class="package-icon">PDF</span><span><span class="package-name">${esc(pkg.name)}</span><span class="status"><i class="status-dot ${statusClass}"></i><span class="status-text">${statusLabel}</span></span><span class="mini-count">${progress(state.grades[gradeKey(pkg.id)]).done}/${progress(state.grades[gradeKey(pkg.id)]).total} steps</span><span class="mini-track"><span class="mini-fill" style="width:${Math.round(progress(state.grades[gradeKey(pkg.id)]).done / progress(state.grades[gradeKey(pkg.id)]).total * 100)}%"></span></span></span></button>`; }).join('')}</nav><div class="sidebar-foot"><button type="button" class="btn btn-secondary" id="next-package" style="width:100%;margin-bottom:8px" ${count() === state.packages.length ? "disabled" : ""}>Next ungraded package</button><button class="btn btn-secondary" id="add-folder" style="width:100%">Replace PDF folder</button></div></aside>
+    root.innerHTML = `<div class="workspace"><a class="skip-link" href="#grading-panel">Skip to grading</a><header class="topbar"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div><span class="topbar-center" id="save-status">${state.config.autosave ? 'Saved locally' : 'Manual save mode'}</span><div class="top-actions"><button class="btn btn-primary" id="export-button">Export results</button><button class="btn btn-secondary" id="settings-button">Settings</button><span class="avatar" title="${esc(state.config.name)}">${esc(initials(state.config.name))}</span></div></header>
+      <div class="desk" style="--grade-width:${Number(state.config.gradeWidth) || 360}px"><aside class="sidebar"><div class="sidebar-head"><div class="section-kicker">Package queue</div><h2 id="overall-progress">${count()} of ${state.packages.length} graded</h2><div class="progress-track"><div class="progress-fill" id="overall-progress-fill" style="width:${Math.round(count() / state.packages.length * 100)}%"></div></div><p class="field-note">Choose a PDF, complete the scorecard, then save a final score.</p></div><nav class="package-list" aria-label="PDF packages">${state.packages.map(pkg => { const [statusClass, statusLabel] = packageStatus(pkg); return `<button class="package-item ${pkg.id === item.id ? 'active' : ''}" data-package="${esc(pkg.id)}" tabindex="${pkg.id === item.id ? 0 : -1}"><span class="package-icon">PDF</span><span><span class="package-name">${esc(pkg.name)}</span><span class="status"><i class="status-dot ${statusClass}"></i><span class="status-text">${statusLabel}</span></span><span class="mini-count">${progress(state.grades[gradeKey(pkg.id)]).done}/${progress(state.grades[gradeKey(pkg.id)]).total} steps</span><span class="mini-track"><span class="mini-fill" style="width:${Math.round(progress(state.grades[gradeKey(pkg.id)]).done / progress(state.grades[gradeKey(pkg.id)]).total * 100)}%"></span></span></span></button>`; }).join('')}</nav><div class="sidebar-foot"><button type="button" class="btn btn-secondary" id="next-package" style="width:100%;margin-bottom:8px" ${count() === state.packages.length ? "disabled" : ""}>Next ungraded package</button><button class="btn btn-secondary" id="add-folder" style="width:100%">Replace PDF folder</button></div></aside>
       <main class="viewer"><div class="viewer-toolbar"><div style="min-width:0"><div class="viewer-title">${esc(item.name)}</div><div class="viewer-sub">Package ${state.packages.findIndex(p => p.id === item.id) + 1} of ${state.packages.length}</div></div><div class="viewer-actions"><button class="btn btn-secondary" data-rotate="-90" aria-label="Rotate current page counterclockwise">↶</button><button class="btn btn-secondary" data-rotate="90" aria-label="Rotate current page clockwise">↷</button><button class="btn btn-secondary" id="open-pdf">Open original ↗</button></div></div><div class="scan-summary" id="scan-summary">Scanning searchable PDF text…</div><div class="pdf-stage" id="pdf-stage"><div class="pdf-fallback">Opening PDF…</div></div></main>
-      <div class="grade-divider" tabindex="0" role="separator" aria-label="Resize grading panel" aria-orientation="vertical" aria-controls="grading-panel" title="Drag to resize grading panel"><span aria-hidden="true">↔</span></div><aside class="grade-panel" id="grading-panel"><div class="grade-head"><div class="section-kicker">${state.config.type === 'awards' ? 'Award evaluation' : 'EFDP evaluation'}</div><h2>Package scoring</h2><div class="muted" style="font-size:12px">${state.config.type === 'awards' ? 'Score each AF 1206 area from 6 to 10 in half point steps.' : 'Score the current EPB; write one narrative for each earlier EPB.'}</div><div class="grade-helpers"><button class="text-link" id="score-guide-button">View scoring guide ↗</button><button class="follow-pdf" id="follow-pdf" type="button" aria-pressed="${state.followPdf}" title="Keep the scorecard aligned with the PDF page">${state.followPdf ? 'Following PDF' : 'Follow PDF off'} · page <span id="follow-page">${state.currentPdfPage}</span></button></div><div class="grade-tabs"><button class="grade-tab ${state.gradeTab === 'scores' ? 'active' : ''}" data-grade-tab="scores">Scorecard</button><button class="grade-tab ${state.gradeTab === 'notes' ? 'active' : ''}" data-grade-tab="notes">Package note <span>${grade().packageNote?.trim() ? 1 : 0}</span></button><button class="grade-tab ${state.gradeTab === 'signals' ? 'active' : ''}" data-grade-tab="signals">Signals <span id="signal-count">${(state.scanResults[item.id] || []).length}</span></button></div><div class="current-progress"><div><strong id="current-progress">${progress(grade()).done} of ${progress(grade()).total} steps complete</strong><span id="feedback-count">${feedbackCount(grade())} feedback notes · optional, encouraged</span></div><div class="progress-track"><div class="progress-fill" id="current-progress-fill" style="width:${Math.round(progress(grade()).done / progress(grade()).total * 100)}%"></div></div></div></div><div class="grade-scroll" id="grade-scroll"></div><div class="grade-foot"><button class="btn btn-secondary" id="save-button">Save progress</button><button class="btn btn-primary" id="review-button">Review & final score</button></div></aside></div></div><div id="modal-host"></div>`;
+      <div class="grade-divider" tabindex="0" role="separator" aria-label="Resize grading panel" aria-orientation="vertical" aria-controls="grading-panel" title="Drag to resize grading panel"><span aria-hidden="true">↔</span></div><aside class="grade-panel" id="grading-panel" tabindex="-1"><div class="grade-head"><div class="section-kicker">${state.config.type === 'awards' ? 'Award evaluation' : 'EFDP evaluation'}</div><h2>Package scoring</h2><div class="muted" style="font-size:12px">${state.config.type === 'awards' ? 'Score each AF 1206 area from 6 to 10 in half point steps.' : 'Score the current EPB; write one narrative for each earlier EPB.'}</div><div class="grade-helpers"><button class="text-link" id="score-guide-button">View scoring guide ↗</button><button class="follow-pdf" id="follow-pdf" type="button" aria-pressed="${state.followPdf}" title="Keep the scorecard aligned with the PDF page">${state.followPdf ? 'Following PDF' : 'Follow PDF off'} · page <span id="follow-page">${state.currentPdfPage}</span></button></div><div class="grade-tabs"><button class="grade-tab ${state.gradeTab === 'scores' ? 'active' : ''}" data-grade-tab="scores">Scorecard</button><button class="grade-tab ${state.gradeTab === 'notes' ? 'active' : ''}" data-grade-tab="notes">Package note <span>${grade().packageNote?.trim() ? 1 : 0}</span></button><button class="grade-tab ${state.gradeTab === 'signals' ? 'active' : ''}" data-grade-tab="signals">Signals <span id="signal-count">${(state.scanResults[item.id] || []).length}</span></button></div><div class="current-progress"><div><strong id="current-progress">${progress(grade()).done} of ${progress(grade()).total} steps complete</strong><span id="feedback-count">${feedbackCount(grade())} feedback notes · optional, encouraged</span></div><div class="progress-track"><div class="progress-fill" id="current-progress-fill" style="width:${Math.round(progress(grade()).done / progress(grade()).total * 100)}%"></div></div></div></div><div class="grade-scroll" id="grade-scroll"></div><div class="grade-foot"><button class="btn btn-secondary" id="save-button">Save progress</button><button class="btn btn-primary" id="review-button">Review & final score</button></div></aside></div></div><div id="modal-host"></div>`;
     root.querySelector(".package-list").scrollTop = queueOffset;
     bindGradeDivider();
     renderGrade();
@@ -1031,7 +1031,6 @@ window.EFDPPrint = (() => {
       return `<li><button type="button" class="text-link" data-export-package="${esc(pkg.id)}">${esc(pkg.name)}</button><small>${remaining.join(' · ')}</small></li>`;
     }).join('');
     document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="export-warning-title"><div class="modal-head"><h2 id="export-warning-title">Grading is unfinished</h2><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p>${unfinished.length} of ${state.packages.length} packages still need work. Choose a package to finish grading. Draft exports with incomplete grading cannot be imported into the president’s board room.</p><ul class="export-missing">${list}</ul><div class="review-actions"><button class="btn btn-secondary" id="export-draft">Export draft anyway</button><button class="btn btn-primary" data-export-package="${esc(unfinished[0].id)}">Go to next unfinished</button></div></div></div>`;
-    document.querySelector('#modal-host [data-export-package]').focus();
   }
 
   function exportScores() {
@@ -1109,6 +1108,52 @@ window.EFDPPrint = (() => {
     if (imported) { await persist(true); openBoard(); notify(`${imported} score export${imported === 1 ? '' : 's'} imported.`); }
   });
 
+  let activeDialog, dialogOpener;
+  new MutationObserver(() => {
+    const dialog = root.querySelector('[aria-modal="true"]');
+    if (dialog === activeDialog) return;
+    if (dialog) {
+      if (!activeDialog) dialogOpener = document.activeElement;
+      root.querySelector('.workspace').inert = true;
+      (dialog.querySelector('#final-score, [data-export-package], [data-close-modal]') || dialog).focus();
+    } else {
+      const workspace = root.querySelector('.workspace');
+      if (workspace) workspace.inert = false;
+      if (dialogOpener?.isConnected) dialogOpener.focus();
+    }
+    activeDialog = dialog;
+  }).observe(root, { childList: true, subtree: true });
+
+  root.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && activeDialog) {
+      event.preventDefault();
+      state.modal = '';
+      document.getElementById('modal-host').replaceChildren();
+      return;
+    }
+    if (event.key === 'Tab' && activeDialog) {
+      const controls = [...activeDialog.querySelectorAll('button, a[href], select, input, textarea, summary')]
+        .filter(control => !control.disabled && control.tabIndex >= 0 && control.getClientRects().length);
+      const first = controls[0], last = controls.at(-1);
+      if (first && ((event.shiftKey && document.activeElement === first) ||
+        (!event.shiftKey && document.activeElement === last))) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+      return;
+    }
+    const item = event.target.closest('[data-package]');
+    if (!item || !['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+    const items = [...item.closest('.package-list').querySelectorAll('[data-package]')];
+    const index = items.indexOf(item);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 :
+      Math.max(0, Math.min(items.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)));
+    event.preventDefault();
+    item.tabIndex = -1;
+    items[next].tabIndex = 0;
+    items[next].focus();
+  });
+
   root.addEventListener('submit', async event => {
     if (event.target.id !== 'setup-form') return;
     event.preventDefault();
@@ -1164,7 +1209,7 @@ window.EFDPPrint = (() => {
       packageButton = next && root.querySelector(`[data-package="${CSS.escape(next.id)}"]`);
       packageButton?.scrollIntoView({ block: 'nearest' });
     }
-    if (packageButton) { state.currentId = packageButton.dataset.package; renderWorkspace(); clearTimeout(saveTimer); await persist(); return; }
+    if (packageButton) { state.currentId = packageButton.dataset.package; renderWorkspace(); root.querySelector(".package-item.active")?.focus({ preventScroll: true }); clearTimeout(saveTimer); await persist(); return; }
     if (target.closest('#force-ocr')) { loadPdf(selected(), state.currentPdfPage, true); return; }
     const rotate = target.closest('[data-rotate]');
     if (rotate && document.querySelector('.scanned-page canvas')) {
@@ -1224,6 +1269,7 @@ window.EFDPPrint = (() => {
       state.modal = '';
       renderWorkspace();
       root.querySelector('.package-item.active')?.scrollIntoView({ block: 'nearest' });
+      root.querySelector('#grading-panel')?.focus({ preventScroll: true });
       persist();
       return;
     }

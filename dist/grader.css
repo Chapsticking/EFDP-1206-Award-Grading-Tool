@@ -40,3 +40,10 @@
 .export-missing li{margin-bottom:12px;overflow-wrap:anywhere}
 .export-missing button{text-align:left}
 .export-missing small{display:block}
+:where(button,a,input,select,textarea,summary):focus-visible{outline:3px solid #158b92;outline-offset:3px}
+.grade-panel :is(input,textarea,select):focus{outline:2px solid #087b80;outline-offset:2px}
+.grade-panel :is(.score-row,.decoration-card,.grade-section[data-score-section]:not([data-score-section="current"]),.package-note-section):focus-within{box-shadow:-4px 0 #0e9297;background:#edf9f7}
+[data-theme="dark"] .grade-panel :is(.score-row,.decoration-card,.grade-section[data-score-section]:not([data-score-section="current"]),.package-note-section):focus-within{background:#234649}
+[data-theme="dark"] .grade-panel :is(input,textarea,select):focus{outline-color:#8ee2dc}
+.skip-link{position:fixed;top:8px;left:8px;z-index:20;padding:10px;background:#083c42;color:white;border-radius:6px;transform:translateY(-150%)}
+.skip-link:focus{transform:none}

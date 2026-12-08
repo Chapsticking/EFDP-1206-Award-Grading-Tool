@@ -244,7 +244,7 @@
 
   app.addEventListener('click', async e => {
     const tabButton = e.target.closest('[data-tab]');
-    if (tabButton) { tab = tabButton.dataset.tab; render(); return; }
+    if (tabButton) { tab = tabButton.dataset.tab; render(); app.querySelector(`[data-tab="${tab}"]`)?.focus(); return; }
     const row = e.target.closest('[data-member]');
     if (row) { selected = row.dataset.member; render(); return; }
     const action = e.target.closest('[data-action]')?.dataset.action;
@@ -281,7 +281,23 @@
       const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = `efdp-board-record-${new Date().toISOString().slice(0,10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
     }
   });
-  app.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-member]')) { e.preventDefault(); selected = e.target.dataset.member; render(); } });
+  app.addEventListener('keydown', e => {
+    if (!e.target.matches('[data-member]')) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      selected = e.target.dataset.member;
+      render();
+      app.querySelector('[data-action="regrade"]')?.focus();
+      return;
+    }
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const rows = [...app.querySelectorAll('[data-member]')];
+    const index = rows.indexOf(e.target);
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 :
+      Math.max(0, Math.min(rows.length - 1, index + (e.key === 'ArrowDown' ? 1 : -1)));
+    rows[next].focus();
+  });
   app.addEventListener('mouseover', e => {
     const tr = e.target.closest('[data-member]'); if (!tr || hovered === tr.dataset.member) return;
     hovered = tr.dataset.member;
