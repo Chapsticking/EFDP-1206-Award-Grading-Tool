@@ -17,9 +17,10 @@
 .grade-divider{display:none}
 @media(min-width:801px){
   .desk{grid-template-columns:clamp(180px,20vw,260px) minmax(0,1fr) 14px clamp(280px,var(--grade-width),48vw)}
-  .grade-divider{display:grid;place-items:center;cursor:col-resize;touch-action:none;user-select:none;background:#d9eae8;color:#135f65;z-index:1}
+  .grade-divider{display:grid;place-items:center;cursor:ew-resize;touch-action:none;user-select:none;background:#d9eae8;color:#135f65;z-index:1}
   .grade-divider span{background:#e9f7f5;border:1px solid #90beba;border-radius:6px;padding:4px 3px;font-weight:800;line-height:1;pointer-events:none}
   .grade-divider:hover,.grade-divider.dragging,.grade-divider:focus-visible{background:#75c3bf;outline:2px solid #087b80;outline-offset:-2px}
+  .grade-divider:hover span,.grade-divider.dragging span,.grade-divider:focus-visible span{background:#083c42;color:#fff;border-color:#083c42;font-size:19px;min-width:27px;text-align:center}
   .grade-panel{min-width:0}
   .scanned-document{width:max-content;min-width:100%}
 }
