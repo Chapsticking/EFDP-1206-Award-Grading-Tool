@@ -39,3 +39,34 @@
   .final-order .cut td{border-top:2pt solid #087e83;color:#075f62;background:#e6f4f1;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .final-order .cut.mp td{border-top-color:#476385;color:#324f72;background:#eaf0f7}
 }
+.feedback-tools{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.feedback-tools h2,.feedback-tools p,.feedback-report header p{margin:0 0 4px}
+.feedback-tools p,.feedback-summary{color:var(--muted)}
+.feedback-tools label{display:grid;gap:4px}
+.feedback-tools select{padding:7px;border:1px solid #789799;border-radius:6px;background:var(--white);color:inherit}
+.feedback-report{padding:20px;border:1px solid var(--line);border-radius:8px;background:var(--white)}
+.feedback-report header{border-bottom:2px solid #087e83;padding-bottom:10px;margin-bottom:14px}
+.feedback-report h2{margin:0;font-size:24px}
+.feedback-columns{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:22px;align-items:start}
+.feedback-columns h3,.feedback-topic h4{margin:0 0 7px}
+.feedback-stats,.feedback-areas{margin:0 0 12px}
+.feedback-stats div,.feedback-areas div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.feedback-stats dd,.feedback-areas dd{margin:0;font-weight:750}
+.feedback-curve{width:100%;display:block;background:#f5fbfa;border-radius:6px}
+.feedback-curve text{font-size:11px}
+.feedback-topic{padding:8px 0;border-bottom:1px solid var(--line)}
+.feedback-topic ul{margin:0;padding-left:18px}
+.feedback-topic li{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:4px}
+#feedback-print{display:none}
+@media screen and (max-width:720px){.feedback-columns{grid-template-columns:1fr}}
+@media print{
+  .feedback-tools{display:none}
+  #feedback-print:not(:empty){display:block}
+  .feedback-view:has(#feedback-print:not(:empty)) #feedback-preview{display:none}
+  .feedback-report{padding:0;border:0;color:#173b40;background:white}
+  .feedback-report + .feedback-report{break-before:page}
+  .feedback-report header,.feedback-topic h4{break-after:avoid}
+  .feedback-topic li,.feedback-curve{break-inside:avoid}
+  .feedback-summary{color:#345c60}
+  .feedback-columns{gap:16pt}
+}
