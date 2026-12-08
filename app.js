@@ -22,7 +22,7 @@
     [10, 'Absolutely superior', 'Outstanding']
   ];
   const state = { config: null, packages: [], grades: {}, currentId: null, selectedFiles: [], folderName: '', boardImports: [], modal: '', gradeTab: 'scores', followPdf: false, currentPdfPage: 1, pdfPageCount: 1, objectUrl: null, packetUrl: null, scanToken: 0, scanResults: {}, scanStatus: {}, saving: false };
-  let saveTimer;
+  let saveTimer, gradeResizeObserver;
 
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const gradeKey = id => `${state.config?.type || 'efdp'}:${id}`;
@@ -72,6 +72,7 @@
   function closeObjectUrl() { if (state.objectUrl) URL.revokeObjectURL(state.objectUrl); state.objectUrl = null; }
 
   function renderSetup() {
+    gradeResizeObserver?.disconnect();
     closeObjectUrl();
     root.innerHTML = `<main class="setup-shell">
       <aside class="setup-aside"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div>
@@ -141,10 +142,63 @@
     root.innerHTML = `<div class="workspace"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div><span class="topbar-center" id="save-status">${state.config.autosave ? 'Saved locally' : 'Manual save mode'}</span><div class="top-actions"><a class="btn btn-ghost" href="board-room/index.html" style="text-decoration:none">President's board room ↗</a><button class="btn btn-ghost" id="export-button">Export scores</button><button class="btn btn-primary" id="print-all-button">Print meeting packet</button><button class="btn btn-secondary" id="settings-button">Settings</button><span class="avatar" title="${esc(state.config.name)}">${esc(initials(state.config.name))}</span></div></header>
       <div class="desk" style="--grade-width:${Number(state.config.gradeWidth) || 360}px"><aside class="sidebar"><div class="sidebar-head"><div class="section-kicker">Package queue</div><h2 id="overall-progress">${count()} of ${state.packages.length} graded</h2><div class="progress-track"><div class="progress-fill" id="overall-progress-fill" style="width:${Math.round(count() / state.packages.length * 100)}%"></div></div><p class="field-note">Choose a PDF, complete the scorecard, then save a final score.</p></div><nav class="package-list" aria-label="PDF packages">${state.packages.map(pkg => { const [statusClass, statusLabel] = packageStatus(pkg); return `<button class="package-item ${pkg.id === item.id ? 'active' : ''}" data-package="${esc(pkg.id)}"><span class="package-icon">PDF</span><span><span class="package-name">${esc(pkg.name)}</span><span class="status"><i class="status-dot ${statusClass}"></i><span class="status-text">${statusLabel}</span></span><span class="mini-count">${progress(state.grades[gradeKey(pkg.id)]).done}/${progress(state.grades[gradeKey(pkg.id)]).total} steps</span><span class="mini-track"><span class="mini-fill" style="width:${Math.round(progress(state.grades[gradeKey(pkg.id)]).done / progress(state.grades[gradeKey(pkg.id)]).total * 100)}%"></span></span></span></button>`; }).join('')}</nav><div class="sidebar-foot"><button type="button" class="btn btn-secondary" id="next-package" style="width:100%;margin-bottom:8px" ${count() === state.packages.length ? "disabled" : ""}>Next ungraded package</button><button class="btn btn-secondary" id="add-folder" style="width:100%">Replace PDF folder</button></div></aside>
       <main class="viewer"><div class="viewer-toolbar"><div style="min-width:0"><div class="viewer-title">${esc(item.name)}</div><div class="viewer-sub">Package ${state.packages.findIndex(p => p.id === item.id) + 1} of ${state.packages.length}</div></div><div class="viewer-actions"><button class="btn btn-secondary" data-rotate="-90" aria-label="Rotate current page counterclockwise">↶</button><button class="btn btn-secondary" data-rotate="90" aria-label="Rotate current page clockwise">↷</button><button class="btn btn-secondary" id="open-pdf">Open original ↗</button></div></div><div class="scan-summary" id="scan-summary">Scanning searchable PDF text…</div><div class="pdf-stage" id="pdf-stage"><div class="pdf-fallback">Opening PDF…</div></div></main>
-      <aside class="grade-panel"><div class="grade-head"><div class="section-kicker">${state.config.type === 'awards' ? 'Award evaluation' : 'EFDP evaluation'}</div><h2>Package scoring</h2><label class="grade-width">Panel width <input type="range" id="grade-width" min="300" max="800" step="10" value="${Number(state.config.gradeWidth) || 360}"></label><div class="muted" style="font-size:12px">${state.config.type === 'awards' ? 'Score each AF 1206 area from 6 to 10 in half point steps.' : 'Score the current EPB; write one narrative for each earlier EPB.'}</div><div class="grade-helpers"><button class="text-link" id="score-guide-button">View scoring guide ↗</button><button class="follow-pdf" id="follow-pdf" type="button" aria-pressed="${state.followPdf}" title="Keep the scorecard aligned with the PDF page">${state.followPdf ? 'Following PDF' : 'Follow PDF off'} · page <span id="follow-page">${state.currentPdfPage}</span></button></div><div class="grade-tabs"><button class="grade-tab ${state.gradeTab === 'scores' ? 'active' : ''}" data-grade-tab="scores">Scorecard</button><button class="grade-tab ${state.gradeTab === 'notes' ? 'active' : ''}" data-grade-tab="notes">Package note <span>${grade().packageNote?.trim() ? 1 : 0}</span></button><button class="grade-tab ${state.gradeTab === 'signals' ? 'active' : ''}" data-grade-tab="signals">Signals <span id="signal-count">${(state.scanResults[item.id] || []).length}</span></button></div><div class="current-progress"><div><strong id="current-progress">${progress(grade()).done} of ${progress(grade()).total} steps complete</strong><span id="feedback-count">${feedbackCount(grade())} feedback notes · optional, encouraged</span></div><div class="progress-track"><div class="progress-fill" id="current-progress-fill" style="width:${Math.round(progress(grade()).done / progress(grade()).total * 100)}%"></div></div></div></div><div class="grade-scroll" id="grade-scroll"></div><div class="grade-foot"><button class="btn btn-secondary" id="save-button">Save progress</button><button class="btn btn-primary" id="review-button">Review & final score</button></div></aside></div></div><div id="modal-host"></div>`;
+      <div class="grade-divider" tabindex="0" role="separator" aria-label="Resize grading panel" aria-orientation="vertical" aria-controls="grading-panel" title="Drag to resize grading panel"><span aria-hidden="true">↔</span></div><aside class="grade-panel" id="grading-panel"><div class="grade-head"><div class="section-kicker">${state.config.type === 'awards' ? 'Award evaluation' : 'EFDP evaluation'}</div><h2>Package scoring</h2><div class="muted" style="font-size:12px">${state.config.type === 'awards' ? 'Score each AF 1206 area from 6 to 10 in half point steps.' : 'Score the current EPB; write one narrative for each earlier EPB.'}</div><div class="grade-helpers"><button class="text-link" id="score-guide-button">View scoring guide ↗</button><button class="follow-pdf" id="follow-pdf" type="button" aria-pressed="${state.followPdf}" title="Keep the scorecard aligned with the PDF page">${state.followPdf ? 'Following PDF' : 'Follow PDF off'} · page <span id="follow-page">${state.currentPdfPage}</span></button></div><div class="grade-tabs"><button class="grade-tab ${state.gradeTab === 'scores' ? 'active' : ''}" data-grade-tab="scores">Scorecard</button><button class="grade-tab ${state.gradeTab === 'notes' ? 'active' : ''}" data-grade-tab="notes">Package note <span>${grade().packageNote?.trim() ? 1 : 0}</span></button><button class="grade-tab ${state.gradeTab === 'signals' ? 'active' : ''}" data-grade-tab="signals">Signals <span id="signal-count">${(state.scanResults[item.id] || []).length}</span></button></div><div class="current-progress"><div><strong id="current-progress">${progress(grade()).done} of ${progress(grade()).total} steps complete</strong><span id="feedback-count">${feedbackCount(grade())} feedback notes · optional, encouraged</span></div><div class="progress-track"><div class="progress-fill" id="current-progress-fill" style="width:${Math.round(progress(grade()).done / progress(grade()).total * 100)}%"></div></div></div></div><div class="grade-scroll" id="grade-scroll"></div><div class="grade-foot"><button class="btn btn-secondary" id="save-button">Save progress</button><button class="btn btn-primary" id="review-button">Review & final score</button></div></aside></div></div><div id="modal-host"></div>`;
     root.querySelector(".package-list").scrollTop = queueOffset;
+    bindGradeDivider();
     renderGrade();
     loadPdf(item);
+  }
+  function bindGradeDivider() {
+    const divider = root.querySelector('.grade-divider');
+    const desk = divider.closest('.desk');
+    const panel = root.querySelector('#grading-panel');
+    const maxWidth = () => Math.floor(window.innerWidth * 0.48);
+    const width = () => Math.round(panel.getBoundingClientRect().width);
+    const updateAria = () => {
+      divider.setAttribute('aria-valuemin', '280');
+      divider.setAttribute('aria-valuemax', maxWidth());
+      divider.setAttribute('aria-valuenow', width());
+    };
+    const setWidth = value => {
+      desk.style.setProperty('--grade-width', `${Math.max(280, Math.min(maxWidth(), value))}px`);
+      updateAria();
+    };
+    const saveWidth = () => {
+      state.config.gradeWidth = width();
+      persist(true);
+    };
+
+    const observer = new ResizeObserver(updateAria);
+    observer.observe(panel);
+    // Disconnect when the workspace is replaced.
+    const previousObserver = gradeResizeObserver;
+    previousObserver?.disconnect();
+    gradeResizeObserver = observer;
+    updateAria();
+    let drag;
+    divider.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || drag) return;
+      drag = { id: event.pointerId, x: event.clientX, width: width() };
+      divider.focus();
+      divider.setPointerCapture(event.pointerId);
+      divider.classList.add('dragging');
+    });
+    divider.addEventListener('pointermove', event => {
+      if (drag?.id === event.pointerId) setWidth(drag.width + drag.x - event.clientX);
+    });
+    divider.addEventListener('lostpointercapture', event => {
+      if (drag?.id !== event.pointerId) return;
+      drag = null;
+      divider.classList.remove('dragging');
+      saveWidth();
+    });
+    divider.addEventListener('keydown', event => {
+      const values = { ArrowLeft: width() + 24, ArrowRight: width() - 24, Home: 280, End: maxWidth() };
+      if (!Object.hasOwn(values, event.key)) return;
+      event.preventDefault();
+      setWidth(values[event.key]);
+      saveWidth();
+    });
   }
   function renderGrade() {
     const entry = grade();
@@ -422,11 +476,6 @@
 
   root.addEventListener('input', event => {
     const target = event.target;
-    if (target.id === 'grade-width') {
-      state.config.gradeWidth = Number(target.value);
-      target.closest('.desk').style.setProperty('--grade-width', `${target.value}px`);
-      return;
-    }
     if (target.id === 'package-note') {
       const entry = grade();
       entry.packageNote = target.value;
@@ -446,7 +495,6 @@
     }
   });
   root.addEventListener('change', event => {
-    if (event.target.id === 'grade-width') { persist(true); return; }
     if (event.target.dataset.field) updateGradeField(event.target);
     if (event.target.dataset.awardField) updateAwardField(event.target);
     const card = event.target.closest('[data-decoration]');
