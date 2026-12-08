@@ -83,3 +83,18 @@
 .package-note-section{margin-top:20px;padding-top:14px;border-top:1px solid #dceae8}
 .package-note-section .muted{font-size:12px;margin-bottom:5px}
 [data-theme="dark"] .package-note-section{border-color:#56777a}
+.export-sparkle{display:none}
+.btn.export-ready{
+  position:relative;isolation:isolate;overflow:hidden;color:#082f32;
+  background:linear-gradient(115deg,#25cbb7,#c6fff3 48%,#54e5ce);
+  box-shadow:0 0 0 1px #129d92,0 0 20px #21cdb99e,0 3px 10px #086f7366
+}
+.export-ready .export-sparkle{display:inline-block;margin-right:7px}
+.export-ready::after{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(105deg,transparent 30%,#fff9 50%,transparent 70%);
+  transform:translateX(-110%);animation:export-shine 2s ease-out 2
+}
+@keyframes export-shine{to{transform:translateX(110%)}}
+@media(prefers-reduced-motion:reduce){.export-ready::after{animation:none}}
+.export-filename{overflow-wrap:anywhere;padding:10px 12px;border:1px solid #86b9b3;border-radius:7px}
