@@ -57,3 +57,26 @@
 .viewer-guide .section-guide{margin:0}
 [data-theme="dark"] .section-guide summary{color:#a7ceca}
 [data-theme="dark"] .viewer-guide{background:#172e31}
+
+/* Keep text and input surfaces paired in both appearances. */
+.scan-chip{color:#234b50}
+.comment-input{
+  min-height:38px;padding:8px 10px;border:1px solid #79958e;border-radius:6px;
+  background:#fff;color:#203936;font-size:13px;line-height:1.45
+}
+.comment-input::placeholder,.package-note-section .textarea::placeholder{color:#526b65;opacity:1}
+.package-note-section .textarea{border-color:#79958e;font-size:13px}
+.grade-panel :is(.comment-input,.textarea):focus{border-color:#087b80}
+.score-meaning,.scan-status,.signal-card-top,.signal-card p,.signal-group>p,.signal-group h3 span{color:#426368}
+.review-note,.review-note.package-note-text{color:#405c53}
+[data-theme="dark"] :is(.scan-chip,.scan-status,.signal-card){background:#213d40;color:#e0efed;border-color:#56777a}
+[data-theme="dark"] :is(.signal-card-top,.signal-card p,.signal-group>p,.signal-group h3 span,.review-note){color:#b5d3cf}
+[data-theme="dark"] :is(.signal-group h3,.signal-phrase,.score-meaning,.grade-tab:hover,.grade-tab.active){color:#a8e9e1}
+[data-theme="dark"] .grade-tab{color:#b5d3cf}
+[data-theme="dark"] .grade-tab.active{border-bottom-color:#a8e9e1}
+[data-theme="dark"] :is(.comment-input,.package-note-section .textarea){border-color:#78999a}
+[data-theme="dark"] :is(.comment-input,.package-note-section .textarea)::placeholder{color:#b5d3cf}
+[data-theme="dark"] .pdf-stage.scan-mode{background:#102124}
+[data-theme="dark"] .scanned-page-label{background:#213d40;color:#e0efed}
+[data-theme="dark"] :is(.guide-tier,.guide-line){background:#213d40;color:#e0efed;border-color:#56777a}
+[data-theme="dark"] :is(.guide-tier h3,.guide-line strong,.guide-line span,.insight){color:#a8e9e1}

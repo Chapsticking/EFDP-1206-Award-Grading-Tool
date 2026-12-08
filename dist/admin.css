@@ -89,3 +89,14 @@
   .feedback-columns{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
   .feedback-curve{max-height:128pt}
 }
+
+.command-review textarea.command-comment{font-size:13px;line-height:1.45}
+.command-review textarea.command-comment::placeholder{color:#526b65;opacity:1}
+@media screen and (prefers-color-scheme:dark){
+  .command-review textarea.command-comment::placeholder{color:#b5d3cf}
+  .command-review :is(select,textarea,input),.feedback-tools select{border-color:#78999a}
+  .revision-history p,.split-rationale,.section-head p,.table-foot,.brief-footer{color:#b5d3cf}
+  .decision .split-warning{color:#ffd6a4!important}
+  .decision .split-clear{color:#a8e9e1!important}
+  .history-event p,.history-event time,.grader-body h4,.area b,.area strong,.area p,td small{color:#b5d3cf}
+}
