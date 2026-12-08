@@ -691,22 +691,61 @@ window.EFDPPrint = (() => {
   function errorMessage(error) { return error?.name === 'QuotaExceededError' ? 'Browser storage is full. Use a smaller PDF folder or free browser storage.' : (error?.message || 'Something went wrong.'); }
 
   const sessionData = () => ({ config: state.config, grades: state.grades, currentId: state.currentId, boardImports: state.boardImports });
-  const saveLocation = 'Saved in this browser profile (IndexedDB: efdp-board-desk). Click for backup and restore.';
+  const browserSaveLocation = 'Saved in this browser profile (IndexedDB: efdp-board-desk). Click for backup and restore.';
+  let sessionFile, fileWrite = Promise.resolve(), fileDirty = false, saveGeneration = 0;
+  const saveLocation = () => sessionFile ? `Autosave file: ${sessionFile.name}. Click for recovery options.` : browserSaveLocation;
+  function showSaveStatus(text) {
+    const status = document.getElementById('save-status');
+    if (status) { status.textContent = text; status.title = saveLocation(); }
+  }
+
+  function saveToSessionFile(handle, session, packages) {
+    const job = fileWrite.then(async () => {
+      const backup = await makeBackup(session, packages);
+      const writer = await handle.createWritable();
+      try {
+        await writer.write(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
+        await writer.close();
+      } catch (error) {
+        await writer.abort().catch(() => {});
+        throw error;
+      }
+    });
+    fileWrite = job.catch(() => {});
+    return job;
+  }
   async function persist(force = false) {
     if (!state.config?.autosave && !force) return;
-    state.saving = true;
+    const handle = sessionFile;
+    const generation = ++saveGeneration;
     try {
-      await store.put('state', sessionData(), 'session');
-      const status = document.getElementById('save-status');
-      if (status) status.textContent = `Saved locally · ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+      if (handle) {
+        fileDirty = true;
+        showSaveStatus('Saving to session file…');
+        await saveToSessionFile(handle, structuredClone(sessionData()), state.packages);
+      } else {
+        await store.put('state', sessionData(), 'session');
+      }
+      if (generation === saveGeneration) {
+        fileDirty = false;
+        showSaveStatus(`${handle ? 'Saved to file' : 'Saved locally'} · ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`);
+      }
+      return true;
     } catch (error) {
-      const status = document.getElementById('save-status');
-      if (status) status.textContent = 'Save failed';
+      if (generation === saveGeneration) showSaveStatus(handle ? 'File save failed' : 'Save failed');
       notify(`Could not save: ${errorMessage(error)}`);
+      return false;
     }
-    state.saving = false;
   }
-  function queueSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => persist(), 350); }
+  function queueSave() {
+    clearTimeout(saveTimer);
+    if (sessionFile && state.config.autosave) {
+      fileDirty = true;
+      saveGeneration++;
+      showSaveStatus('File changes pending…');
+    }
+    saveTimer = setTimeout(() => persist(), 350);
+  }
   function closeObjectUrl() { if (state.objectUrl) URL.revokeObjectURL(state.objectUrl); state.objectUrl = null; }
 
   const guide = text => `<details class="section-guide"><summary>How to use this section</summary><p>${text}</p></details>`;
@@ -725,7 +764,7 @@ window.EFDPPrint = (() => {
           <div><span class="field-label">Package folder</span><div class="folder-picker"><div><strong id="folder-name">${esc(state.folderName || (state.packages.length ? state.config?.folderName : 'No folder selected'))}</strong><small id="folder-count">${state.selectedFiles.length || state.packages.length ? `${state.selectedFiles.length || state.packages.length} PDF${(state.selectedFiles.length || state.packages.length) === 1 ? '' : 's'} ready` : 'Choose a folder containing PDF packages'}</small></div><button type="button" class="btn btn-secondary" id="choose-folder">Choose folder</button></div><p class="field-note">Browsers do not expose the full file path. Selected PDFs are copied into local browser storage for next time.</p></div>
           <label class="choice-row"><input id="autosave" type="checkbox" ${state.config?.autosave !== false ? 'checked' : ''}><span><strong>Automatically save grading progress</strong><small>Scores, comments, and your last open package are saved in this browser as you work. You can also save manually.</small></span></label>
           <div><p class="error hidden" id="setup-error"></p><div class="setup-actions"><span class="fine-print">Your data is stored on this device only.</span><button class="btn btn-primary" type="submit">Enter workspace →</button></div></div>
-        </form><button type="button" class="text-link" data-restore-backup>Restore session backup</button><p class="field-note" style="margin-top:18px">Consolidating scores? <a href="admin.html">Open the separate president's board room ↗</a></p></div></section></main>`;
+        </form><button type="button" class="text-link" data-open-session>Resume autosave file</button> · <button type="button" class="text-link" data-restore-backup>Restore session backup</button><p class="field-note" style="margin-top:18px">Consolidating scores? <a href="admin.html">Open the separate president's board room ↗</a></p></div></section></main>`;
   }
 
   function packageStatus(item) {
@@ -788,7 +827,7 @@ window.EFDPPrint = (() => {
     const item = selected() || state.packages[0];
     state.currentId = item.id;
     const queueOffset = root.querySelector(".package-list")?.scrollTop || 0;
-    root.innerHTML = `<div class="workspace"><a class="skip-link" href="#grading-panel">Skip to grading</a><header class="topbar"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div><button type="button" class="topbar-center text-link" id="save-status" title="${saveLocation}">${state.config.autosave ? 'Saved locally' : 'Manual save mode'}</button><div class="top-actions"><button class="btn btn-primary${readyToExport() ? ' export-ready' : ''}" id="export-button"><span class="export-sparkle" aria-hidden="true">✦</span><span class="export-label">${exportLabel(readyToExport())}</span></button><button class="btn btn-secondary" id="settings-button">Settings</button><span class="avatar" title="${esc(state.config.name)}">${esc(initials(state.config.name))}</span></div></header>
+    root.innerHTML = `<div class="workspace"><a class="skip-link" href="#grading-panel">Skip to grading</a><header class="topbar"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div><button type="button" class="topbar-center text-link" id="save-status" title="${esc(saveLocation())}">${state.config.autosave ? (sessionFile ? (fileDirty ? 'File changes pending…' : 'Saved to file') : 'Saved locally') : 'Manual save mode'}</button><div class="top-actions"><button class="btn btn-primary${readyToExport() ? ' export-ready' : ''}" id="export-button"><span class="export-sparkle" aria-hidden="true">✦</span><span class="export-label">${exportLabel(readyToExport())}</span></button><button class="btn btn-secondary" id="settings-button">Settings</button><span class="avatar" title="${esc(state.config.name)}">${esc(initials(state.config.name))}</span></div></header>
       <div class="desk" style="--grade-width:${Number(state.config.gradeWidth) || 360}px"><aside class="sidebar"><div class="sidebar-head"><div class="section-kicker">Package queue</div><h2 id="overall-progress">${count()} of ${state.packages.length} graded</h2><div class="progress-track"><div class="progress-fill" id="overall-progress-fill" style="width:${Math.round(count() / state.packages.length * 100)}%"></div></div><p class="field-note">Choose a PDF, complete the scorecard, then save a final score.</p></div><nav class="package-list" aria-label="PDF packages">${state.packages.map(pkg => { const [statusClass, statusLabel] = packageStatus(pkg); return `<button class="package-item ${pkg.id === item.id ? 'active' : ''}" data-package="${esc(pkg.id)}" tabindex="${pkg.id === item.id ? 0 : -1}"><span class="package-icon">PDF</span><span><span class="package-name">${esc(pkg.name)}</span><span class="status"><i class="status-dot ${statusClass}"></i><span class="status-text">${statusLabel}</span></span><span class="mini-count">${progress(state.grades[gradeKey(pkg.id)]).done}/${progress(state.grades[gradeKey(pkg.id)]).total} steps</span><span class="mini-track"><span class="mini-fill" style="width:${Math.round(progress(state.grades[gradeKey(pkg.id)]).done / progress(state.grades[gradeKey(pkg.id)]).total * 100)}%"></span></span></span></button>`; }).join('')}</nav><div class="sidebar-foot"><button type="button" class="btn btn-secondary" id="next-package" style="width:100%;margin-bottom:8px" ${count() === state.packages.length ? "disabled" : ""}>Next ungraded package</button><button class="btn btn-secondary" id="add-folder" style="width:100%">Replace PDF folder</button></div></aside>
       <main class="viewer"><div class="viewer-toolbar"><div style="min-width:0"><div class="viewer-title">${esc(item.name)}</div><div class="viewer-sub">Package ${state.packages.findIndex(p => p.id === item.id) + 1} of ${state.packages.length}</div></div><div class="viewer-actions"><button class="btn btn-secondary" data-rotate="-90" aria-label="Rotate current page counterclockwise">↶</button><button class="btn btn-secondary" data-rotate="90" aria-label="Rotate current page clockwise">↷</button><button class="btn btn-secondary" id="open-pdf">Open original ↗</button></div></div><div class="viewer-guide">${guide('Select a package on the left. Read the PDF here while the scan runs. Rotate sideways pages with the arrow buttons. Review the original page before relying on a highlighted phrase.')}</div><div class="scan-summary" id="scan-summary">Scanning searchable PDF text…</div><div class="pdf-stage" id="pdf-stage"><div class="pdf-fallback">Opening PDF…</div></div></main>
       <div class="grade-divider" tabindex="0" role="separator" aria-label="Resize grading panel" aria-orientation="vertical" aria-controls="grading-panel" title="Drag to resize grading panel"><span aria-hidden="true">↔</span></div><aside class="grade-panel" id="grading-panel" tabindex="-1"><div class="grade-head"><div class="section-kicker">${state.config.type === 'awards' ? 'Award evaluation' : 'EFDP evaluation'}</div><h2>Package scoring</h2><div class="muted" style="font-size:12px">${state.config.type === 'awards' ? 'Score each AF 1206 area from 6 to 10 in half point steps.' : 'Score the current EPB; write one narrative for each earlier EPB.'}</div><div class="grade-helpers"><button class="text-link" id="score-guide-button">View scoring guide ↗</button><button class="follow-pdf" id="follow-pdf" type="button" aria-pressed="${state.followPdf}" title="Keep the scorecard aligned with the PDF page">${state.followPdf ? 'Following PDF' : 'Follow PDF off'} · page <span id="follow-page">${state.currentPdfPage}</span></button></div><div class="grade-tabs"><button class="grade-tab ${state.gradeTab === 'scores' ? 'active' : ''}" data-grade-tab="scores">Scorecard</button><button class="grade-tab ${state.gradeTab === 'signals' ? 'active' : ''}" data-grade-tab="signals">Signals <span id="signal-count">${(state.scanResults[item.id] || []).length}</span></button></div><div class="current-progress"><div><strong id="current-progress">${progress(grade()).done} of ${progress(grade()).total} steps complete</strong><span id="feedback-count">${feedbackCount(grade())} feedback notes · optional, encouraged</span></div><div class="progress-track"><div class="progress-fill" id="current-progress-fill" style="width:${Math.round(progress(grade()).done / progress(grade()).total * 100)}%"></div></div></div></div><div class="grade-scroll" id="grade-scroll"></div><div class="grade-foot"><button class="btn btn-secondary" id="save-button">Save progress</button><button class="btn btn-primary" id="review-button">Review & final score</button></div></aside></div></div><div id="modal-host"></div>`;
@@ -1017,7 +1056,7 @@ window.EFDPPrint = (() => {
   }
   function openSettings() {
     state.modal = 'settings';
-    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Settings"><div class="modal-head"><div><div class="section-kicker">Session</div><h2>Settings</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div>${guide('Change your appearance and saving preferences here. Use Print meeting packet for your materials or open the president’s board room to consolidate exports.')}<div class="settings-row"><div><strong>Grader</strong><small>${esc(state.config.name)}</small></div><button class="btn btn-secondary" id="edit-setup">Edit setup</button></div><div class="settings-row"><div><strong>Package folder</strong><small>${esc(state.config.folderName)} · ${state.packages.length} PDFs stored locally</small></div><button class="btn btn-secondary" id="settings-replace-folder">Replace folder</button></div><div class="settings-row"><div><strong>Automatic saving</strong><small>${state.config.autosave ? 'On' : 'Off'} · manual save is always available</small></div><button class="btn btn-secondary" id="toggle-autosave">Turn ${state.config.autosave ? 'off' : 'on'}</button></div><div class="settings-row"><label for="appearance">Appearance</label><select class="select-input" id="appearance"><option value="system">System</option><option value="light" ${state.config.theme === 'light' ? 'selected' : ''}>Light</option><option value="dark" ${state.config.theme === 'dark' ? 'selected' : ''}>Dark</option></select></div><section class="settings-tools" aria-label="Board tools"><a class="btn btn-secondary" href="admin.html">President’s board room ↗</a><button class="btn btn-secondary" id="print-all-button">Print meeting packet</button></section><p class="warning" style="margin-top:20px">Progress is saved in this browser profile under IndexedDB → efdp-board-desk. Keep a session backup on approved storage away from this device so you can recover your grades and PDFs if the device fails.</p><div class="settings-tools"><button type="button" class="btn btn-primary" id="download-backup">Download session backup</button><button type="button" class="btn btn-secondary" data-restore-backup>Restore session backup</button></div><button type="button" class="text-link" id="credits-button">About Teal Line</button></div></div>`;
+    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Settings"><div class="modal-head"><div><div class="section-kicker">Session</div><h2>Settings</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div>${guide('Change your appearance and saving preferences here. Use Print meeting packet for your materials or open the president’s board room to consolidate exports.')}<div class="settings-row"><div><strong>Grader</strong><small>${esc(state.config.name)}</small></div><button class="btn btn-secondary" id="edit-setup">Edit setup</button></div><div class="settings-row"><div><strong>Package folder</strong><small>${esc(state.config.folderName)} · ${state.packages.length} PDFs stored locally</small></div><button class="btn btn-secondary" id="settings-replace-folder">Replace folder</button></div><div class="settings-row"><div><strong>Automatic saving</strong><small>${state.config.autosave ? 'On' : 'Off'} · manual save is always available</small></div><button class="btn btn-secondary" id="toggle-autosave">Turn ${state.config.autosave ? 'off' : 'on'}</button></div><div class="settings-row"><label for="appearance">Appearance</label><select class="select-input" id="appearance"><option value="system">System</option><option value="light" ${state.config.theme === 'light' ? 'selected' : ''}>Light</option><option value="dark" ${state.config.theme === 'dark' ? 'selected' : ''}>Dark</option></select></div><section class="settings-tools" aria-label="Board tools"><a class="btn btn-secondary" href="admin.html">President’s board room ↗</a><button class="btn btn-secondary" id="print-all-button">Print meeting packet</button></section><p class="warning" style="margin-top:20px">Progress is saved in this browser profile under IndexedDB → efdp-board-desk. Keep a session backup on approved storage away from this device so you can recover your grades and PDFs if the device fails.</p><div class="settings-row"><div><strong>Autosave to a file</strong><small>${sessionFile ? esc(sessionFile.name) : 'Choose where to save your PDFs and grading progress.'}</small></div><button type="button" class="btn btn-primary" id="choose-session-file">Choose save file</button></div><div class="settings-tools"><button type="button" class="btn btn-secondary" data-open-session>Resume autosave file</button><button type="button" class="btn btn-secondary" id="download-backup">Download session backup</button><button type="button" class="btn btn-secondary" data-restore-backup>Restore session backup</button></div><button type="button" class="text-link" id="credits-button">About Teal Line</button></div></div>`;
   }
   const backupInput = document.getElementById('backup-input');
   const readPdf = file => new Promise((resolve, reject) => {
@@ -1027,16 +1066,53 @@ window.EFDPPrint = (() => {
     reader.readAsDataURL(file);
   });
 
+  const encodedPdfs = new WeakMap();
+  async function makeBackup(session, packages) {
+    const files = [];
+    for (const { id, name, path, file } of packages) {
+      if (!encodedPdfs.has(file)) encodedPdfs.set(file, await readPdf(file));
+      files.push({ id, name, path, pdf: encodedPdfs.get(file) });
+    }
+    return { format: 'teal-line-grader-backup', version: 1, session, packages: files };
+  }
+
+  const sessionFileTypes = [{ description: 'Teal Line session', accept: { 'application/json': ['.json'] } }];
+  async function chooseSessionFile(button) {
+    if (!window.showSaveFilePicker) return notify('Direct file saving is unavailable. Use Download session backup in Settings.');
+    button.disabled = true;
+    try {
+      const handle = await window.showSaveFilePicker({ suggestedName: 'teal-line-session.json', types: sessionFileTypes });
+      const previous = sessionFile;
+      sessionFile = handle;
+      state.config.autosave = true;
+      if (await persist(true)) openSettings();
+      else { sessionFile = previous; showSaveStatus('File save failed'); }
+    } catch (error) {
+      if (error.name !== 'AbortError') notify('Could not connect to that file. Use Download session backup in Settings.');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function resumeSessionFile() {
+    if (!window.showOpenFilePicker) { backupInput.click(); return; }
+    try {
+      const [handle] = await window.showOpenFilePicker({ types: sessionFileTypes });
+      const file = await handle.getFile();
+      const writable = await handle.requestPermission({ mode: 'readwrite' }) === 'granted';
+      await restoreSession(file, writable ? handle : null);
+      if (!writable) notify('File write access was unavailable. Use Choose save file or download a backup to keep your changes.');
+    } catch (error) {
+      if (error.name !== 'AbortError') notify(`Could not open the autosave file: ${errorMessage(error)}. You can use Restore session backup instead.`);
+    }
+  }
+
   async function downloadBackup(button) {
     const session = structuredClone(sessionData());
     const packages = [...state.packages];
     button.disabled = true;
     try {
-      const files = [];
-      for (const { id, name, path, file } of packages) {
-        files.push({ id, name, path, pdf: await readPdf(file) });
-      }
-      const backup = { format: 'teal-line-grader-backup', version: 1, session, packages: files };
+      const backup = await makeBackup(session, packages);
       const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
       const link = document.createElement('a');
       link.href = url;
@@ -1055,36 +1131,43 @@ window.EFDPPrint = (() => {
     const file = backupInput.files[0];
     backupInput.value = '';
     if (!file) return;
-    try {
-      const { format, version, session, packages } = JSON.parse(await file.text());
-      if (format !== 'teal-line-grader-backup' || version !== 1 ||
-          typeof session?.config?.name !== 'string' || !session.config.name.trim() ||
-          !['efdp', 'awards'].includes(session.config.type) || !session.grades ||
-          typeof session.grades !== 'object' || Array.isArray(session.grades) ||
-          !Array.isArray(session.boardImports) || !Array.isArray(packages) || !packages.length) {
-        throw Error('Choose a valid Teal Line grader session backup.');
-      }
-      const ids = new Set();
-      const restored = packages.map(({ id, name, path, pdf }) => {
-        if (typeof id !== 'string' || !id || ids.has(id) || typeof name !== 'string' ||
-            !/\.pdf$/i.test(name) || typeof path !== 'string' || typeof pdf !== 'string') {
-          throw Error('The backup has a missing or duplicate PDF entry.');
-        }
-        ids.add(id);
-        const binary = atob(pdf);
-        if (!binary.slice(0, 1024).includes('%PDF-')) throw Error(`Invalid PDF: ${name}`);
-        const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
-        return { id, name, path, file: new File([bytes], name, { type: 'application/pdf' }) };
-      });
-      if (state.config && !window.confirm('Restore this backup? It will replace the grader session and PDFs currently saved in this browser.')) return;
-      clearTimeout(saveTimer);
-      session.currentId = ids.has(session.currentId) ? session.currentId : restored[0].id;
-      await store.replacePackages(restored, session);
-      location.reload();
-    } catch (error) {
-      notify(`Could not restore backup: ${errorMessage(error)}`);
-    }
+    try { await restoreSession(file); }
+    catch (error) { notify(`Could not restore backup: ${errorMessage(error)}`); }
   });
+
+  async function restoreSession(file, handle = null) {
+    const { format, version, session, packages } = JSON.parse(await file.text());
+    if (format !== 'teal-line-grader-backup' || version !== 1 ||
+        typeof session?.config?.name !== 'string' || !session.config.name.trim() ||
+        !['efdp', 'awards'].includes(session.config.type) || !session.grades ||
+        typeof session.grades !== 'object' || Array.isArray(session.grades) ||
+        !Array.isArray(session.boardImports) || !Array.isArray(packages) || !packages.length) {
+      throw Error('Choose a valid Teal Line grader session backup.');
+    }
+    const ids = new Set();
+    const restored = packages.map(({ id, name, path, pdf }) => {
+      if (typeof id !== 'string' || !id || ids.has(id) || typeof name !== 'string' ||
+          !/\.pdf$/i.test(name) || typeof path !== 'string' || typeof pdf !== 'string') {
+        throw Error('The backup has a missing or duplicate PDF entry.');
+      }
+      ids.add(id);
+      const binary = atob(pdf);
+      if (!binary.slice(0, 1024).includes('%PDF-')) throw Error(`Invalid PDF: ${name}`);
+      const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+      return { id, name, path, file: new File([bytes], name, { type: 'application/pdf' }) };
+    });
+    if (state.config && !window.confirm('Restore this backup? It will replace the grader session and PDFs currently saved in this browser.')) return;
+    clearTimeout(saveTimer);
+    await fileWrite;
+    session.currentId = ids.has(session.currentId) ? session.currentId : restored[0].id;
+    if (handle) session.config.autosave = true;
+    else await store.replacePackages(restored, session);
+    sessionFile = handle;
+    fileDirty = false;
+    Object.assign(state, session, { packages: restored, scanResults: {}, scanStatus: {}, modal: '' });
+    applyTheme();
+    renderWorkspace();
+  }
 
   function openScoreGuide() {
     state.modal = 'guide';
@@ -1175,15 +1258,16 @@ window.EFDPPrint = (() => {
     if (!state.selectedFiles.length) return;
     const packages = state.selectedFiles.map(file => ({ id: file.webkitRelativePath || file.name, name: file.name, path: file.webkitRelativePath || file.name, file }));
     try {
-      await store.replacePackages(packages);
+      if (!sessionFile) await store.replacePackages(packages);
       state.packages = packages;
       state.scanResults = {};
       state.scanStatus = {};
       state.config.folderName = state.folderName;
       state.currentId = packages[0].id;
       state.selectedFiles = [];
-      await persist(true);
-      renderWorkspace(); notify(`${packages.length} PDFs stored locally.`);
+      const saved = await persist(true);
+      renderWorkspace();
+      if (saved) notify(`${packages.length} PDFs saved ${sessionFile ? 'to the session file' : 'in this browser'}.`);
     } catch (error) { notify(`Could not store PDFs: ${errorMessage(error)}`); }
   }
 
@@ -1238,7 +1322,7 @@ window.EFDPPrint = (() => {
   }
 
   window.addEventListener('beforeunload', event => {
-    if (!hasUnsavedFinalScore()) return;
+    if (!hasUnsavedFinalScore() && !(sessionFile && fileDirty)) return;
     event.preventDefault();
     event.returnValue = '';
   });
@@ -1342,7 +1426,7 @@ window.EFDPPrint = (() => {
     if (target.closest('#add-decoration')) { grade().decorations.push({ name: '', note: '' }); renderGrade(); refreshProgress(); queueSave(); return; }
     const remove = target.closest('[data-remove-decoration]');
     if (remove) { grade().decorations.splice(Number(remove.dataset.removeDecoration), 1); renderGrade(); refreshProgress(); queueSave(); return; }
-    if (target.closest('#save-button')) { await persist(true); notify('Progress saved locally.'); return; }
+    if (target.closest('#save-button')) { if (await persist(true)) notify(sessionFile ? 'Progress saved to the session file.' : 'Progress saved locally.'); return; }
     if (target.closest('#review-button')) { openReview(); return; }
     if (target.closest('#credits-button')) { openCredits(); return; }
     if (target.closest('#score-guide-button')) { openScoreGuide(); return; }
@@ -1367,8 +1451,10 @@ window.EFDPPrint = (() => {
         error.classList.remove('hidden');
         return;
       }
-      grade().finalScore = score; grade().updatedAt = new Date().toISOString();
-      await persist(true); state.modal = ''; renderWorkspace(); notify('Final score saved.'); return;
+      const entry = grade();
+      const previous = { finalScore: entry.finalScore, updatedAt: entry.updatedAt };
+      entry.finalScore = score; entry.updatedAt = new Date().toISOString();
+      if (!await persist(true)) { Object.assign(entry, previous); return; } state.modal = ''; renderWorkspace(); notify('Final score saved.'); return;
     }
     if (target.closest('#discard-final-score')) { closeModal(); return; }
     if (target.closest('#keep-final-score')) {
@@ -1377,6 +1463,8 @@ window.EFDPPrint = (() => {
       return;
     }
     if (target.closest('[data-close-modal]') || target.classList.contains('modal-backdrop')) { requestModalClose(); return; }
+    if (target.closest('#choose-session-file')) { chooseSessionFile(target.closest('#choose-session-file')); return; }
+    if (target.closest('[data-open-session]')) { resumeSessionFile(); return; }
     if (target.closest('[data-restore-backup]')) { backupInput.click(); return; }
     if (target.closest('#download-backup')) { downloadBackup(target.closest('#download-backup')); return; }
     if (target.closest('#settings-button,#save-status')) { openSettings(); return; }
