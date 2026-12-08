@@ -392,6 +392,12 @@ window.EFDPViewer = (() => {
         rendered.push({ page, pageNumber, pageWidth, rotation, viewport, canvas, layer });
         onProgress({ matches: [], page: pageNumber, pages: pdf.numPages, rendering: true });
       }
+      const scanStarted = performance.now();
+      let processed = 0;
+      const report = (page, fraction = 0) => {
+        const eta = processed > 0 ? Math.ceil((performance.now() - scanStarted) / 1000 / processed * (pdf.numPages - processed - fraction)) : null;
+        onProgress({ matches: [...allMatches], page, pages: pdf.numPages, ocrPages, cachedOcrPages, ocrError, processed: processed + fraction, eta });
+      };
       for (const { page, pageNumber, pageWidth, rotation, viewport, canvas, layer } of rendered) {
         if (!isCurrent()) break;
         const content = await page.getTextContent();
@@ -413,7 +419,7 @@ window.EFDPViewer = (() => {
               await page.render({ canvasContext: ocrCanvas.getContext('2d'), viewport: ocrViewport }).promise;
               result = await window.EFDPOCR.recognize(ocrCanvas, progress => {
                 if (isCurrent() && progress.status === 'recognizing text')
-                  onProgress({ matches: [...allMatches], page: pageNumber, pages: pdf.numPages, extractedCharacters, ocrPages, cachedOcrPages, ocrWorking: true });
+                  report(pageNumber, Math.max(0, Math.min(0.99, progress.progress || 0)));
               });
               result.width = ocrCanvas.width;
               result.height = ocrCanvas.height;
@@ -431,7 +437,8 @@ window.EFDPViewer = (() => {
         allMatches.push(...matches);
         if (source === 'OCR' && ocrResult?.width && ocrResult?.height) addOcrHighlights(layer, matches, ocrWords, ocrResult.width, ocrResult.height, canvas);
         else addHighlights(layer, matches, ranges, viewport, pdfjsLib);
-        onProgress({ matches: [...allMatches], page: pageNumber, pages: pdf.numPages, extractedCharacters, ocrPages, cachedOcrPages, ocrError });
+        processed++;
+        report(pageNumber);
         page.cleanup();
       }
       return { matches: allMatches, pages: pdf.numPages, extractedCharacters, ocrPages, cachedOcrPages, ocrError };
@@ -827,13 +834,20 @@ window.EFDPPrint = (() => {
     state.scanStatus[item.id] = 'Scanning pages…';
     renderScanSummary(item);
     try {
-      const result = await window.EFDPViewer.show(item.file, stage, ({ matches, page, pages, ocrPages = 0, cachedOcrPages = 0, ocrWorking = false, rendering = false }) => {
+      const result = await window.EFDPViewer.show(item.file, stage, ({ matches, page, pages, ocrPages = 0, cachedOcrPages = 0, rendering = false, processed = 0, eta = null }) => {
         if (token !== state.scanToken) return;
         state.pdfPageCount = pages;
         if (rendering && page === returnPage && returnPage > 1) document.getElementById(`pdf-page-${page}`)?.scrollIntoView({ block: 'start' });
         state.scanResults[item.id] = matches;
-        state.scanStatus[item.id]  = rendering ? `Opening PDF · ${page}/${pages} pages ready` : ocrWorking ? `Reading image text on page ${page}…` : `Scanned ${page} of ${pages} pages${ocrPages ? ` · OCR ${ocrPages}${cachedOcrPages ? ` (${cachedOcrPages} cached)` : ''}` : ''}`;
+        state.scanStatus[item.id] = rendering
+          ? `Opening PDF · ${page}/${pages} pages ready`
+          : `Scanning evidence · ${Math.floor(processed)}/${pages} pages${cachedOcrPages ? ` · ${cachedOcrPages} cached` : ''}${eta > 0 ? ` · about ${eta}s left` : ''}`;
         renderScanSummary(item);
+        const bar = document.createElement('progress');
+        bar.max = pages;
+        bar.value = rendering ? page : processed;
+        bar.setAttribute('aria-label', rendering ? 'PDF rendering progress' : 'Evidence scan progress');
+        document.getElementById('scan-summary').append(bar);
       }, () => token === state.scanToken && state.currentId === item.id, state.config.rotations?.[item.id]);
       if (token !== state.scanToken || !result) return;
       state.scanResults[item.id] = result.matches;

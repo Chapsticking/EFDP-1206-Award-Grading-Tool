@@ -221,13 +221,20 @@
     state.scanStatus[item.id] = 'Scanning pages…';
     renderScanSummary(item);
     try {
-      const result = await window.EFDPViewer.show(item.file, stage, ({ matches, page, pages, ocrPages = 0, cachedOcrPages = 0, ocrWorking = false, rendering = false }) => {
+      const result = await window.EFDPViewer.show(item.file, stage, ({ matches, page, pages, ocrPages = 0, cachedOcrPages = 0, rendering = false, processed = 0, eta = null }) => {
         if (token !== state.scanToken) return;
         state.pdfPageCount = pages;
         if (rendering && page === returnPage && returnPage > 1) document.getElementById(`pdf-page-${page}`)?.scrollIntoView({ block: 'start' });
         state.scanResults[item.id] = matches;
-        state.scanStatus[item.id]  = rendering ? `Opening PDF · ${page}/${pages} pages ready` : ocrWorking ? `Reading image text on page ${page}…` : `Scanned ${page} of ${pages} pages${ocrPages ? ` · OCR ${ocrPages}${cachedOcrPages ? ` (${cachedOcrPages} cached)` : ''}` : ''}`;
+        state.scanStatus[item.id] = rendering
+          ? `Opening PDF · ${page}/${pages} pages ready`
+          : `Scanning evidence · ${Math.floor(processed)}/${pages} pages${cachedOcrPages ? ` · ${cachedOcrPages} cached` : ''}${eta > 0 ? ` · about ${eta}s left` : ''}`;
         renderScanSummary(item);
+        const bar = document.createElement('progress');
+        bar.max = pages;
+        bar.value = rendering ? page : processed;
+        bar.setAttribute('aria-label', rendering ? 'PDF rendering progress' : 'Evidence scan progress');
+        document.getElementById('scan-summary').append(bar);
       }, () => token === state.scanToken && state.currentId === item.id, state.config.rotations?.[item.id]);
       if (token !== state.scanToken || !result) return;
       state.scanResults[item.id] = result.matches;
