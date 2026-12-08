@@ -32,42 +32,40 @@
     return '';
   }
   function validate(report) {
-    if (report?.format !== 'efdp-board-desk' || report?.boardType !== 'efdp' || !String(report.grader || '').trim() || !Array.isArray(report.packages) || !report.packages.length) throw Error('Choose a complete EFDP grader export.');
+    if (report?.format !== 'efdp-board-desk' || report?.boardType !== 'efdp' || (typeof report.grader !== 'string' || !report.grader.trim() || Object.hasOwn(Object.prototype, report.grader)) || !Array.isArray(report.packages) || !report.packages.length) throw Error('Choose an EFDP grader export with a grader name and package list.');
     const seen = new Set();
     for (const p of report.packages) {
       const key = keyOf(p);
       if (!key || seen.has(key)) throw Error('A package is missing a unique PDF name.');
       seen.add(key);
-      if (!valid(p.finalScore)) throw Error(`${p.name}: final score is missing or invalid.`);
-      for (const area of areas) if (!valid(p.epbs?.current?.[area]?.score)) throw Error(`${p.name}: current ${area} is missing or invalid.`);
-      if (Number(report.version || 1) >= 2) {
-        for (const period of periods.slice(1)) if (!p.epbs?.[period]?.narrative?.trim()) throw Error(`${p.name}: ${period} narrative is missing.`);
-      } else {
-        for (const period of periods.slice(1)) for (const area of areas) if (!valid(p.epbs?.[period]?.[area]?.score)) throw Error(`${p.name}: ${period} ${area} is missing or invalid.`);
-      }
+
     }
     return report;
   }
 
   function rows(state) {
-    const reports = Object.values(state.imports || {});
-    const map = new Map();
+    const reports = Object.values(state.imports || {}).filter(report => !state.config?.voters?.length || state.config.voters.includes(report.grader));
+    const roster = state.config?.candidates || [];
+    const map = new Map(roster.map(name => [keyOf({ name }), { key: keyOf({ name }), name, entries: [] }]));
     for (const report of reports) for (const p of report.packages) {
       const key = keyOf(p);
+      if (roster.length && !map.has(key)) continue;
       if (!map.has(key)) map.set(key, { key, name: p.name, entries: [] });
+      if (!valid(p.finalScore)) continue;
       const revision = state.revisions?.[key]?.[report.grader];
       map.get(key).entries.push({ grader: report.grader, package: p, originalScore: Number(p.finalScore), score: revision ? Number(revision.score) : Number(p.finalScore), revision, exportedAt: report.exportedAt });
     }
     const output = [...map.values()].map(row => {
       const scores = row.entries.map(e => e.score);
-      const average = round(mean(scores));
-      const spread = round(Math.max(...scores) - Math.min(...scores));
+      const average = scores.length ? round(mean(scores)) : null;
+      const spread = scores.length ? round(Math.max(...scores) - Math.min(...scores)) : null;
       const pairs = splitPairs(row.entries);
-      const currentAverage = round(mean(row.entries.flatMap(e => areas.map(a => Number(e.package.epbs.current[a].score)))));
+      const currentScores = row.entries.flatMap(e => areas.map(a => e.package.epbs?.current?.[a]?.score)).filter(valid).map(Number);
+      const currentAverage = currentScores.length ? round(mean(currentScores)) : null;
       const priorCoverage = row.entries.reduce((count, e) => count + periods.slice(1).filter(period => narrative(e.package, period)).length, 0);
       return { ...row, average, spread, splitPairs: pairs, splitGraders: [...new Set(pairs.flatMap(p => [p.a.grader, p.b.grader]))], rankingScore: average, currentAverage, priorCoverage, openSplit: pairs.length > 0 };
     });
-    output.sort((a, b) => b.rankingScore - a.rankingScore || a.name.localeCompare(b.name));
+    output.sort((a, b) => (b.rankingScore ?? -Infinity) - (a.rankingScore ?? -Infinity) || a.name.localeCompare(b.name));
     const pn = Number(state.config?.pn || 0), mp = Number(state.config?.mp || 0);
     for (let i = 0; i < output.length; i++) {
       const row = output[i];

@@ -15,3 +15,8 @@
 }
 :where(button,a,input,select,textarea,summary):focus-visible{outline:3px solid #158b92;outline-offset:3px}
 .member-row:focus-visible{outline:2px solid #158b92;outline-offset:-2px}
+.setup textarea,.command-controls input,.command-controls textarea,.command-review select{border:1px solid #789799;border-radius:6px;padding:7px;font:inherit;color:inherit;background:var(--white)}
+.missing-vote{color:#a12d24;background:#fff0ee;font-weight:800}
+.command-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;padding:18px}
+.command-controls label{display:grid;gap:4px}
+@media print{.command-controls button,.headline-actions{display:none}}

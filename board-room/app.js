@@ -34,15 +34,24 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const now = () => new Date().toISOString();
   const date = s => s ? new Date(s).toLocaleString() : '—';
-  const fmt = n => Number(n).toFixed(2);
+  const fmt = n => n == null ? "—" : Number(n).toFixed(2);
   const label = key => ({ current: 'Current EPB', previous1: 'Previous EPB', previous2: 'Two EPBs ago', EM: 'Executing the Mission', LP: 'Leading People', MR: 'Managing Resources', IU: 'Improving the Unit', HLR: 'Higher Level Reviewer' }[key] || key);
   function toast(message) { notice = message; render(); setTimeout(() => { if (notice === message) { notice = ''; const el = document.getElementById('notice'); if (el) el.textContent = ''; } }, 5000); }
   function event(type, data) { state.history.push({ at: now(), type, ...data }); }
-  function scoreMap(report) { return Object.fromEntries(report.packages.map(p => [M.keyOf(p), Number(p.finalScore)])); }
-  function invalidateLock() { if (state.locked) { event('Board order reopened', { reason: 'Board data changed after the order was recorded.' }); state.locked = null; } }
+  function scoreMap(report) { return Object.fromEntries(report.packages.map(p => [M.keyOf(p), M.valid(p.finalScore) ? Number(p.finalScore) : null])); }
+  function invalidateLock() {
+    if (!state.locked) return;
+    event('Board order reopened', { recommendation: state.locked, commanderDecision: state.commander, reason: 'Board data changed after the order was recorded.' });
+    state.locked = null;
+    state.commander = null;
+    state.commandDraft = null;
+  }
+  const voters = () => state.config.voters?.length ? state.config.voters : Object.keys(state.imports);
+  const rosterFields = () => `<label>Expected voters, one rank and name per line<textarea name="voters" rows="4">${esc((state.config?.voters || []).join('\n'))}</textarea></label><label>MEL-verified candidate PDFs, one filename per line<textarea name="candidates" rows="4">${esc((state.config?.candidates || []).join('\n'))}</textarea></label><p class="hint">Match voter names to grader exports and PDF filenames to the MEL. Both lists are required to record the recommendation.</p>`;
+  const lines = (form, key) => [...new Set(String(form.get(key) || '').split(/\r?\n/).map(value => value.trim()).filter(Boolean))];
 
   function setup() {
-    app.innerHTML = `<main class="setup"><div class="setup-mark">✦ EFDP BOARD ROOM</div><h1>Set the board before importing scores.</h1><p>Enter the available allocations first. The ranking table will show both cut lines as soon as results are loaded. Your work stays in this browser.</p><form id="setup-form" class="setup-card"><label>Board title<input name="title" required maxlength="100" value="${esc(state.config?.title || 'EFDP Board')}"></label><div class="setup-grid"><label>Promote Now allocations<input name="pn" type="number" min="0" max="999" required value="${state.config?.pn ?? 1}"></label><label>Must Promote allocations<input name="mp" type="number" min="0" max="999" required value="${state.config?.mp ?? 1}"></label></div><p class="hint">These are planning inputs. The board must still settle open splits and cut-line ties before recording its order.</p><button class="primary" type="submit">Create board room</button></form><a class="back" href="../index.html">← Grader workspace</a></main>`;
+    app.innerHTML = `<main class="setup"><div class="setup-mark">✦ EFDP BOARD ROOM</div><h1>Set the board before importing scores.</h1><p>Enter the available allocations first. The ranking table will show both cut lines as soon as results are loaded. Your work stays in this browser.</p><form id="setup-form" class="setup-card"><label>Board title<input name="title" required maxlength="100" value="${esc(state.config?.title || 'EFDP Board')}"></label><div class="setup-grid"><label>Promote Now allocations<input name="pn" type="number" min="0" max="999" required value="${state.config?.pn ?? 1}"></label><label>Must Promote allocations<input name="mp" type="number" min="0" max="999" required value="${state.config?.mp ?? 1}"></label></div>${rosterFields()}<p class="hint">These are planning inputs. The board must still settle open splits and cut-line ties before recording its order.</p><button class="primary" type="submit">Create board room</button></form><a class="back" href="../index.html">← Grader workspace</a></main>`;
   }
 
   function stats(rows) {
@@ -50,34 +59,41 @@
     const boundaries = [Number(state.config.pn), Number(state.config.pn) + Number(state.config.mp)];
     const ties = boundaries.filter((c, i) => c > 0 && c < rows.length && boundaries.indexOf(c) === i && rows[c - 1].rankingScore === rows[c].rankingScore).length;
     const overAllocated = Number(state.config.pn) + Number(state.config.mp) > rows.length;
-    const complete = rows.length > 0 && !splits && !ties && !overAllocated && rows.every(r => r.entries.length === Object.keys(state.imports).length);
-    return { splits, ties, overAllocated, complete };
+    const missing = rows.reduce((sum, row) => sum + voters().filter(name => !row.entries.some(entry => entry.grader === name)).length, 0);
+    const rosterReady = Boolean(state.config.voters?.length && state.config.candidates?.length);
+    const complete = rosterReady && rows.length > 0 && !splits && !ties && !overAllocated && !missing;
+    return { splits, ties, overAllocated, missing, rosterReady, complete };
   }
   function render() {
     if (!state.config) return setup();
     const rows = M.rows(state), s = stats(rows);
     if (selected && !rows.some(r => r.key === selected)) selected = null;
-    app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>President's workspace</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions"><span class="saved">Saved on this device</span><button data-action="export" class="ghost">Export board record</button><button data-action="briefing" class="primary">Colonel briefing</button></div></header><div class="subbar"><a href="../index.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports · ${rows.length} packages</span><button data-action="settings">Allocations: ${state.config.pn} PN / ${state.config.mp} MP</button></div><main class="main"><section class="headline"><div><span class="eyebrow">BOARD DECISION WORKSPACE</span><h1>See the whole board.</h1><p>Compare final scores, read each grader’s rationale, and record package regrades or split resolutions.</p></div><div class="headline-actions"><button data-action="import" class="primary">Import score files</button><button data-action="demo" class="secondary">Load five-grader demo</button></div></section><div class="metrics"><div class="metric"><span>Packages</span><strong>${rows.length}</strong></div><div class="metric"><span>Open splits</span><strong>${s.splits}</strong></div><div class="metric"><span>Cut-line ties</span><strong>${s.ties}</strong></div><div class="metric"><span>Board order</span><strong class="metric-status">${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</strong></div></div><nav class="tabs" aria-label="Board room views">${[['ranking','Ranking table'],['patterns','Grader patterns'],['history','Score history'],['briefing','Briefing view']].map(([id,name]) => `<button data-tab="${id}" class="${tab === id ? 'active' : ''}" aria-current="${tab === id ? 'page' : 'false'}">${name}</button>`).join('')}</nav>${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><div id="hover-preview" class="hover-preview" hidden></div></div>`;
+    app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>President's workspace</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions"><span class="saved">Saved on this device</span><button data-action="export" class="ghost">Export board record</button><button data-action="briefing" class="primary">Colonel briefing</button></div></header><div class="subbar"><a href="../index.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports · ${rows.length} packages</span><button data-action="settings">Allocations: ${state.config.pn} PN / ${state.config.mp} MP</button></div><main class="main"><section class="headline"><div><span class="eyebrow">BOARD DECISION WORKSPACE</span><h1>See the whole board.</h1><p>Compare final scores, read each grader’s rationale, and record package regrades or split resolutions.</p></div><div class="headline-actions"><button data-action="import" class="primary">Import score files</button><button data-action="demo" class="secondary">Load five-grader demo</button></div></section><div class="metrics"><div class="metric"><span>Packages</span><strong>${rows.length}</strong></div><div class="metric"><span>Open splits</span><strong>${s.splits}</strong></div><div class="metric"><span>Cut-line ties</span><strong>${s.ties}</strong></div><div class="metric"><span>Board order</span><strong class="metric-status">${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</strong></div></div><nav class="tabs" aria-label="Board room views">${[['ranking','Ranking table'],['patterns','Grader patterns'],['history','Score history'],['briefing','Briefing view'],['command','Commander review']].map(([id,name]) => `<button data-tab="${id}" class="${tab === id ? 'active' : ''}" aria-current="${tab === id ? 'page' : 'false'}">${name}</button>`).join('')}</nav>${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : tab === 'command' ? commanderReview(rows) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><div id="hover-preview" class="hover-preview" hidden></div></div>`;
   }
 
   function ranking(rows, s) {
     if (!rows.length) return `<section class="empty"><div class="empty-icon">▤</div><h2>Bring in the grader exports</h2><p>Import the board members’ JSON score files, or load the fictional five-grader example. Your ${state.config.pn} Promote Now and ${state.config.mp} Must Promote cut lines are already set.</p></section>`;
     const pn = Number(state.config.pn), mp = Number(state.config.mp);
-    const head = `<thead><tr><th>Order</th><th>Member / package</th><th>Board score</th><th>Grader finals</th><th>Spread</th><th>Current EPB avg</th><th>Projected placement</th><th>Status</th></tr></thead>`;
+    const names = voters();
+    const columns = names.length + 7;
+    const head = `<thead><tr><th>Order</th><th>Member / package</th><th>Board average</th>${names.map(name => `<th>${esc(name)}</th>`).join('')}<th>Spread</th><th>Current EPB avg</th><th>Projected placement</th><th>Status</th></tr></thead>`;
     let body = '';
     rows.forEach((r, i) => {
-      if (i === pn && pn > 0) body += `<tr class="cut"><td colspan="8"><span>Promote Now cut line</span><em>Top ${pn} allocation${pn === 1 ? '' : 's'}</em></td></tr>`;
-      if (i === pn + mp && mp > 0) body += `<tr class="cut mp"><td colspan="8"><span>Must Promote cut line</span><em>Next ${mp} allocation${mp === 1 ? '' : 's'}</em></td></tr>`;
+      if (i === pn && pn > 0) body += `<tr class="cut"><td colspan="${columns}"><span>Promote Now cut line</span><em>Top ${pn} allocation${pn === 1 ? '' : 's'}</em></td></tr>`;
+      if (i === pn + mp && mp > 0) body += `<tr class="cut mp"><td colspan="${columns}"><span>Must Promote cut line</span><em>Next ${mp} allocation${mp === 1 ? '' : 's'}</em></td></tr>`;
       const status = r.openSplit ? '<span class="tag warn">Split in discussion</span>' : r.cutTie ? '<span class="tag warn">Cut-line tie</span>' : r.entries.some(e => e.revision) ? '<span class="tag good">Revised votes</span>' : '<span class="tag quiet">Aligned</span>';
-      body += `<tr class="member-row ${selected === r.key ? 'selected' : ''}" data-member="${esc(r.key)}" tabindex="0" aria-label="Review ${esc(r.name)}"><td class="rank">${r.rank.toString().padStart(2,'0')}</td><td><strong>${esc(r.name.replace(/\.pdf$/i,'').replace(/^[0-9]+_/, '').replace(/_/g,' '))}</strong><small>${esc(r.name)}</small></td><td><strong>${fmt(r.rankingScore)}</strong><small>${'Grader final-score average'}</small></td><td><div class="score-pills">${r.entries.map(e => `<span title="${esc(e.grader)}">${e.score}</span>`).join('')}</div></td><td>${fmt(r.spread)}</td><td>${fmt(r.currentAverage)}</td><td><span class="placement ${r.placement === 'Promote Now' ? 'pn' : r.placement === 'Must Promote' ? 'mp' : ''}">${r.placement}</span></td><td>${status}${r.cutTie && r.openSplit ? '<span class="tag warn">Cut-line tie</span>' : ''}</td></tr>`;
+      body += `<tr class="member-row ${selected === r.key ? 'selected' : ''}" data-member="${esc(r.key)}" tabindex="0" aria-label="Review ${esc(r.name)}"><td class="rank">${r.rank.toString().padStart(2,'0')}</td><td><strong>${esc(r.name.replace(/\.pdf$/i,'').replace(/^[0-9]+_/, '').replace(/_/g,' '))}</strong><small>${esc(r.name)}</small></td><td><strong>${fmt(r.rankingScore)}</strong><small>${'Grader final-score average'}</small></td>${names.map(name => {
+        const vote = r.entries.find(entry => entry.grader === name);
+        return vote ? `<td>${vote.score}</td>` : `<td class="missing-vote" aria-label="Missing score from ${esc(name)}">Missing score</td>`;
+      }).join('')}<td>${fmt(r.spread)}</td><td>${fmt(r.currentAverage)}</td><td><span class="placement ${r.placement === 'Promote Now' ? 'pn' : r.placement === 'Must Promote' ? 'mp' : ''}">${r.placement}</span></td><td>${status}${r.cutTie && r.openSplit ? '<span class="tag warn">Cut-line tie</span>' : ''}</td></tr>`;
     });
-    if (pn >= rows.length) body += `<tr class="cut"><td colspan="8"><span>Promote Now cut line</span><em>Below current list</em></td></tr>`;
-    if (pn + mp >= rows.length && mp > 0) body += `<tr class="cut mp"><td colspan="8"><span>Must Promote cut line</span><em>Below current list</em></td></tr>`;
-    return `<div class="workgrid"><section class="table-card"><div class="section-head"><div><h2>Ranked packages</h2><p>Hover for every grader’s preview. Select a member to review all comments.</p></div><span class="table-count">${rows.length} members</span></div><div class="table-scroll"><table>${head}<tbody>${body}</tbody></table></div><div class="table-foot">Projected placement follows the average of current grader votes. Open splits and ties remain visible.</div></section><aside class="detail" id="detail">${selected ? detail(rows.find(r => r.key === selected)) : `<div class="detail-empty"><div>↗</div><h2>Select a member</h2><p>Review every grader’s comments and settle score differences here.</p></div>`}</aside></div>`;
+    if (pn >= rows.length) body += `<tr class="cut"><td colspan="${columns}"><span>Promote Now cut line</span><em>Below current list</em></td></tr>`;
+    if (pn + mp >= rows.length && mp > 0) body += `<tr class="cut mp"><td colspan="${columns}"><span>Must Promote cut line</span><em>Below current list</em></td></tr>`;
+    return `<div class="workgrid"><section class="table-card"><div class="section-head"><div><h2>Ranked packages</h2><p>${s.missing ? `<strong class="missing-vote">${s.missing} missing scores</strong> · ` : ''}${s.rosterReady ? 'Select a member to review all comments.' : 'Confirm the voter and MEL lists in board setup.'}</p></div><span class="table-count">${rows.length} members</span></div><div class="table-scroll"><table>${head}<tbody>${body}</tbody></table></div><div class="table-foot">Projected placement follows the average of current grader votes. Open splits and ties remain visible.</div></section><aside class="detail" id="detail">${selected ? detail(rows.find(r => r.key === selected)) : `<div class="detail-empty"><div>↗</div><h2>Select a member</h2><p>Review every grader’s comments and settle score differences here.</p></div>`}</aside></div>`;
   }
 
   function graderCard(e) {
-    return `<details class="grader-card"><summary><span><strong>${esc(e.grader)}</strong><small>${e.revision ? `Revised from ${e.originalScore} · ${esc(date(e.revision.at))}` : `Exported ${esc(date(e.exportedAt))}`}</small></span><b>${e.score}</b></summary><div class="grader-body">${e.revision ? `<p class="annotation"><b>Reason for revision</b><br>${esc(e.revision.reason)}</p>` : ''}${`<div class="period"><h4>Current EPB</h4>${M.areas.map(area => { const v = e.package.epbs.current[area]; return `<div class="area"><div><b>${area}</b><span>${label(area)}</span><strong>${esc(v.score)}</strong></div>${v.comment ? `<p>${esc(v.comment)}</p>` : ''}</div>`; }).join('')}</div>` + M.periods.slice(1).map(period => `<div class="period"><h4>${label(period)} · narrative</h4><p class="annotation">${esc(M.narrative(e.package, period) || 'No narrative supplied in this earlier export.')}</p></div>`).join('')}${(e.package.decorations || []).length ? `<h4>Decorations</h4>${e.package.decorations.map(d => `<p class="annotation"><b>${esc(d.name || 'Unnamed decoration')}</b><br>${esc(d.note || '')}</p>`).join('')}` : ''}${M.packageNote(e.package) ? `<h4>Package note</h4><p class="annotation package-note-text">${esc(M.packageNote(e.package))}</p>` : ''}</div></details>`;
+    return `<details class="grader-card"><summary><span><strong>${esc(e.grader)}</strong><small>${e.revision ? `Revised from ${e.originalScore} · ${esc(date(e.revision.at))}` : `Exported ${esc(date(e.exportedAt))}`}</small></span><b>${e.score}</b></summary><div class="grader-body">${e.revision ? `<p class="annotation"><b>Reason for revision</b><br>${esc(e.revision.reason)}</p>` : ''}${`<div class="period"><h4>Current EPB</h4>${M.areas.map(area => { const v = e.package.epbs?.current?.[area] || {}; return `<div class="area"><div><b>${area}</b><span>${label(area)}</span><strong>${esc(v.score)}</strong></div>${v.comment ? `<p>${esc(v.comment)}</p>` : ''}</div>`; }).join('')}</div>` + M.periods.slice(1).map(period => `<div class="period"><h4>${label(period)} · narrative</h4><p class="annotation">${esc(M.narrative(e.package, period) || 'No narrative supplied in this earlier export.')}</p></div>`).join('')}${(e.package.decorations || []).length ? `<h4>Decorations</h4>${e.package.decorations.map(d => `<p class="annotation"><b>${esc(d.name || 'Unnamed decoration')}</b><br>${esc(d.note || '')}</p>`).join('')}` : ''}${M.packageNote(e.package) ? `<h4>Package note</h4><p class="annotation package-note-text">${esc(M.packageNote(e.package))}</p>` : ''}</div></details>`;
   }
 
   function openRegradeWindow(row) {
@@ -181,7 +197,7 @@
     return `<div class="detail-head"><span class="eyebrow">MEMBER REVIEW</span><h2>${esc(member)}</h2><small>${esc(r.name)}</small></div>
       <div class="detail-metrics"><div><span>Average</span><strong>${fmt(r.average)}</strong></div><div><span>Spread</span><strong>${fmt(r.spread)}</strong></div><div><span>Current EPB avg</span><strong>${fmt(r.currentAverage)}</strong></div></div>
       <div class="trend"><span>Earlier EPBs: ${r.priorCoverage}/${r.entries.length * 2} narratives available</span></div>
-      <section class="decision regrade"><h3>Regrade & resolve splits</h3><p>Open one table to review every grader's final score, change votes, and record a reason for each change. Orange rows show splits as you work.</p><button type="button" class="primary" data-action="regrade">Open editable table ↗</button>${splitSummary}</section>
+      <section class="decision regrade"><h3>Regrade & resolve splits</h3><p>Open one table to review every grader's final score, change votes, and record a reason for each change. Orange rows show splits as you work.</p><button type="button" class="primary" data-action="regrade" ${r.entries.length ? '' : 'disabled'}>Open editable table ↗</button>${splitSummary}</section>
       ${revisions}<section class="grader-list"><h3>All graders’ full reviews</h3><p>Open a grader to review current EPB scores, both earlier narratives, decorations, and package notes.</p>${r.entries.map(graderCard).join('')}</section>`;
   }
 
@@ -198,8 +214,51 @@
 
   function briefing(rows, s) {
     const status = state.locked ? `Recorded ${date(state.locked.at)}` : s.complete ? 'Ready to record' : 'Provisional — open items remain';
-    return `<div class="briefing"><div class="briefing-title"><div><span class="eyebrow">COMMAND BRIEFING · EFDP</span><h1>${esc(state.config.title)}</h1><p>${rows.length} packages · ${Object.keys(state.imports).length} graders · ${state.config.pn} Promote Now / ${state.config.mp} Must Promote</p></div><div class="briefing-actions"><button data-action="print" class="secondary">Print briefing</button><button data-action="lock" class="primary" ${!s.complete || state.locked ? 'disabled' : ''}>Record board order</button></div></div><div class="briefing-status ${s.complete ? 'ready' : ''}"><strong>${esc(status)}</strong><span>${s.splits} open splits · ${s.ties} cut-line ties${s.overAllocated ? ' · allocations exceed package count' : ''}${rows.some(r => r.entries.length !== Object.keys(state.imports).length) ? ' · incomplete grader coverage' : ''}</span></div><section class="table-card"><div class="section-head"><h2>Board order and allocation lines</h2></div><div class="table-scroll"><table><thead><tr><th>Order</th><th>Member</th><th>Grader average</th><th>Spread</th><th>Placement</th><th>Status</th></tr></thead><tbody>${rows.map((r,i) => `${i === Number(state.config.pn) ? '<tr class="cut"><td colspan="6">PROMOTE NOW CUT LINE</td></tr>' : ''}${i === Number(state.config.pn) + Number(state.config.mp) ? '<tr class="cut mp"><td colspan="6">MUST PROMOTE CUT LINE</td></tr>' : ''}<tr><td>${r.rank}</td><td><strong>${esc(r.name.replace(/\.pdf$/i,'').replace(/^[0-9]+_/, '').replace(/_/g,' '))}</strong></td><td>${fmt(r.average)}</td><td>${fmt(r.spread)}</td><td>${r.placement}</td><td>${r.openSplit ? 'Open grader split' : r.cutTie ? 'Cut-line tie' : r.entries.some(e => e.revision) ? 'Grader votes revised' : 'Aligned'}</td></tr>`).join('')}</tbody></table></div></section><div class="briefing-bottom"><section class="table-card"><div class="section-head"><h2>Items requiring attention</h2></div>${rows.filter(r => r.openSplit || r.cutTie).map(r => `<p class="brief-note"><strong>${esc(r.name)}</strong> · ${r.openSplit ? `grader spread ${fmt(r.spread)}` : 'cut-line tie'}</p>`).join('') || '<p class="pad">No open splits or cut-line ties.</p>'}</section><section class="table-card"><div class="section-head"><h2>Grader revisions</h2></div>${rows.flatMap(r => r.entries.filter(e => e.revision).map(e => `<p class="brief-note"><strong>${esc(r.name)} · ${esc(e.grader)}</strong><br>${e.originalScore} → ${e.score} · ${esc(e.revision.reason)}</p>`)).join('') || '<p class="pad">No grader scores revised in this meeting.</p>'}</section></div><p class="brief-footer">Local board working record · Generated ${esc(date(now()))}. A grader revision changes that grader’s final score; no separate board score is assigned.</p></div>`;
+    return `<div class="briefing"><div class="briefing-title"><div><span class="eyebrow">COMMAND BRIEFING · EFDP</span><h1>${esc(state.config.title)}</h1><p>${rows.length} packages · ${Object.keys(state.imports).length} graders · ${state.config.pn} Promote Now / ${state.config.mp} Must Promote</p></div><div class="briefing-actions"><button data-action="print" class="secondary">Print briefing</button><button data-action="lock" class="primary" ${!s.complete || state.locked ? 'disabled' : ''}>Record board order</button></div></div><div class="briefing-status ${s.complete ? 'ready' : ''}"><strong>${esc(status)}</strong><span>${s.splits} open splits · ${s.ties} cut-line ties${s.overAllocated ? ' · allocations exceed package count' : ''}${s.missing ? ` · ${s.missing} missing scores` : ''}${s.rosterReady ? '' : ' · confirm voter and MEL rosters'}</span></div><section class="table-card"><div class="section-head"><h2>Board order and allocation lines</h2></div><div class="table-scroll"><table><thead><tr><th>Order</th><th>Member</th><th>Grader average</th><th>Spread</th><th>Placement</th><th>Status</th></tr></thead><tbody>${rows.map((r,i) => `${i === Number(state.config.pn) ? '<tr class="cut"><td colspan="6">PROMOTE NOW CUT LINE</td></tr>' : ''}${i === Number(state.config.pn) + Number(state.config.mp) ? '<tr class="cut mp"><td colspan="6">MUST PROMOTE CUT LINE</td></tr>' : ''}<tr><td>${r.rank}</td><td><strong>${esc(r.name.replace(/\.pdf$/i,'').replace(/^[0-9]+_/, '').replace(/_/g,' '))}</strong></td><td>${fmt(r.average)}</td><td>${fmt(r.spread)}</td><td>${r.placement}</td><td>${r.openSplit ? 'Open grader split' : r.cutTie ? 'Cut-line tie' : r.entries.some(e => e.revision) ? 'Grader votes revised' : 'Aligned'}</td></tr>`).join('')}</tbody></table></div></section><div class="briefing-bottom"><section class="table-card"><div class="section-head"><h2>Items requiring attention</h2></div>${rows.filter(r => r.openSplit || r.cutTie).map(r => `<p class="brief-note"><strong>${esc(r.name)}</strong> · ${r.openSplit ? `grader spread ${fmt(r.spread)}` : 'cut-line tie'}</p>`).join('') || '<p class="pad">No open splits or cut-line ties.</p>'}</section><section class="table-card"><div class="section-head"><h2>Grader revisions</h2></div>${rows.flatMap(r => r.entries.filter(e => e.revision).map(e => `<p class="brief-note"><strong>${esc(r.name)} · ${esc(e.grader)}</strong><br>${e.originalScore} → ${e.score} · ${esc(e.revision.reason)}</p>`)).join('') || '<p class="pad">No grader scores revised in this meeting.</p>'}</section></div><p class="brief-footer">Local board working record · Generated ${esc(date(now()))}. A grader revision changes that grader’s final score; no separate board score is assigned.</p></div>`;
   }
+
+  function commanderReview(rows) {
+    if (!state.locked || !stats(rows).complete) return '<section class="empty"><h2>Record the board recommendation first</h2><p>Confirm the roster, collect every vote, and resolve splits and cut-line ties.</p><button class="primary" data-action="briefing">Open briefing</button></section>';
+    const board = state.locked.order;
+    const decision = state.commander;
+    const draft = state.commandDraft || { order: board.map(row => row.key), scores: {}, name: '', note: '' };
+    const order = decision?.order || draft.order;
+    const placement = index => index < state.config.pn ? 'Promote Now' : index < state.config.pn + state.config.mp ? 'Must Promote' : 'Promote';
+    const scoreInput = (key, role, value) => decision ? esc(value || '—') : `<select name="${esc(role + ':' + key)}" aria-label="${esc(role + ' score for ' + key)}"><option value="">—</option>${M.scoreValues.map(score => `<option value="${score}" ${String(score) === value ? 'selected' : ''}>${score}</option>`).join('')}</select>`;
+    return `<section class="table-card command-review"><div class="section-head"><div><h2>${decision ? 'Final force distribution' : 'Commander review'}</h2><p>${decision ? `Recorded for ${esc(decision.name)} · ${esc(date(decision.at))}` : 'Move any candidate to a new position. Chief and Commander scores are separate from the board average.'}</p></div></div>
+      <form id="command-form"><div class="table-scroll"><table><thead><tr><th>Member</th><th>Board rank</th><th>Board average</th><th>Chief</th><th>Commander</th><th>${decision ? 'Final FD rank' : 'Proposed FD rank'}</th><th>Placement</th></tr></thead><tbody>${order.map((key, index) => {
+        const boardIndex = board.findIndex(row => row.key === key);
+        const name = rows.find(row => row.key === key)?.name || key;
+        const scores = (decision || draft).scores[key] || {};
+        return `<tr><td><strong>${esc(name)}</strong></td><td>${boardIndex + 1}</td><td>${fmt(board[boardIndex].score)}</td><td>${scoreInput(key, 'Chief', scores.Chief)}</td><td>${scoreInput(key, 'Commander', scores.Commander)}</td><td>${decision ? index + 1 : `<select data-move="${esc(key)}" aria-label="Move ${esc(name)} to position">${order.map((_, position) => `<option value="${position}" ${position === index ? 'selected' : ''}>${position + 1}</option>`).join('')}</select>`}</td><td>${placement(index)}</td></tr>`;
+      }).join('')}</tbody></table></div>
+      <div class="command-controls">${decision ? `<p>${esc(decision.note)}</p><button type="button" class="secondary" data-action="print">Print final order</button><button type="button" class="secondary" data-action="edit-command">Revise decision</button>` : `<label>Commander name<input name="commander-name" value="${esc(draft.name)}" required></label><label>Decision note (optional)<textarea name="command-note" rows="3">${esc(draft.note)}</textarea></label><button type="submit" class="primary">${order.every((key, i) => key === board[i].key) ? 'Accept board order' : 'Record final FD order'}</button>`}</div></form></section>`;
+  }
+
+  function captureCommand(form) {
+    const fields = new FormData(form);
+    const order = [...(state.commandDraft?.order || state.locked.order.map(row => row.key))];
+    const scores = Object.fromEntries(order.map(key => [key, {
+      Chief: String(fields.get('Chief:' + key) || ''),
+      Commander: String(fields.get('Commander:' + key) || ''),
+    }]));
+    return { order, scores, name: String(fields.get('commander-name') || '').trim(), note: String(fields.get('command-note') || '').trim() };
+  }
+
+  app.addEventListener('change', async e => {
+    const form = e.target.closest('#command-form');
+    if (!form || !state.locked || state.commander) return;
+    const draft = captureCommand(form);
+    if (e.target.dataset.move) {
+      const key = e.target.dataset.move;
+      draft.order.splice(draft.order.indexOf(key), 1);
+      draft.order.splice(Number(e.target.value), 0, key);
+      state.commandDraft = draft;
+      render();
+      [...app.querySelectorAll('[data-move]')].find(control => control.dataset.move === key)?.focus();
+    } else state.commandDraft = draft;
+    await save();
+  });
 
   async function importReports(reports, source = 'file') {
     let changed = 0, errors = [];
@@ -208,15 +267,16 @@
         const report = M.validate(raw);
         const current = state.imports[report.grader];
         if (current && JSON.stringify(current) === JSON.stringify(report)) continue;
-        const existingKeys = Object.keys(state.imports).length ? new Set(Object.values(state.imports)[0].packages.map(M.keyOf)) : null;
-        if (existingKeys && (existingKeys.size !== report.packages.length || report.packages.some(p => !existingKeys.has(M.keyOf(p))))) throw Error(`${report.grader}: package set differs from this board.`);
+        if (state.config.voters?.length && !state.config.voters.includes(report.grader)) throw Error(`${report.grader} is not on the voter roster.`);
+        const candidateKeys = new Set((state.config.candidates || []).map(name => M.keyOf({ name })));
+        if (candidateKeys.size && report.packages.some(p => !candidateKeys.has(M.keyOf(p)))) throw Error(`${report.grader}: export includes a PDF outside the MEL roster.`);
         const before = current ? scoreMap(current) : {};
         state.imports[report.grader] = report;
         const scores = scoreMap(report);
-        for (const [key, score] of Object.entries(scores)) if (current && before[key] !== score && state.revisions?.[key]?.[report.grader]) {
+        for (const key of Object.keys({ ...before, ...scores })) if (current && before[key] !== scores[key] && state.revisions?.[key]?.[report.grader]) {
           const old = state.revisions[key][report.grader];
           delete state.revisions[key][report.grader];
-          event('Meeting revision superseded by grader import', { key, grader: report.grader, before: { [key]: old.score }, score, reason: 'A new grader export replaced the meeting revision.' });
+          event('Meeting revision superseded by grader import', { key, grader: report.grader, before: { [key]: old.score }, score: scores[key] ?? null, reason: 'A new grader export replaced the meeting revision.' });
         }
         invalidateLock();
         event(current ? 'Revised grader import' : 'Grader import', { grader: report.grader, source, before, scores });
@@ -228,15 +288,25 @@
   }
 
   app.addEventListener('submit', async e => {
+    if (e.target.id === 'command-form' && state.locked && !state.commander) {
+      e.preventDefault();
+      const decision = captureCommand(e.target);
+      if (!decision.name) { e.target.elements['commander-name'].focus(); return; }
+      state.commander = { ...decision, at: now(), allocations: { pn: state.config.pn, mp: state.config.mp } };
+      event('Final FD order recorded', { commanderDecision: state.commander, reason: decision.note || decision.name });
+      await save();
+      render();
+      return;
+    }
     if (e.target.id === 'setup-form') {
       e.preventDefault(); const f = new FormData(e.target);
-      state.config = { title: String(f.get('title')).trim(), pn: Number(f.get('pn')), mp: Number(f.get('mp')) };
+      state.config = { title: String(f.get('title')).trim(), pn: Number(f.get('pn')), mp: Number(f.get('mp')), voters: lines(f, 'voters'), candidates: lines(f, 'candidates') };
       event('Board configured', { reason: `${state.config.pn} Promote Now; ${state.config.mp} Must Promote` });
       await save(); render(); return;
     }
     if (e.target.id === 'settings-form') {
       e.preventDefault(); const f = new FormData(e.target);
-      state.config = { title: String(f.get('title')).trim(), pn: Number(f.get('pn')), mp: Number(f.get('mp')) };
+      state.config = { title: String(f.get('title')).trim(), pn: Number(f.get('pn')), mp: Number(f.get('mp')), voters: lines(f, 'voters'), candidates: lines(f, 'candidates') };
       invalidateLock(); event('Allocations changed', { reason: `${state.config.pn} Promote Now; ${state.config.mp} Must Promote` });
       await save(); tab = 'ranking'; render(); return;
     }
@@ -255,10 +325,17 @@
       return;
     }
     if (action === 'import') input.click();
-    if (action === 'demo') await importReports(window.BOARD_DEMO_REPORTS || [], 'bundled fictional demo');
+    if (action === 'demo') {
+      const demo = window.BOARD_DEMO_REPORTS || [];
+      if (!Object.keys(state.imports).length && !state.config.voters?.length && !state.config.candidates?.length && demo.length) {
+        state.config.voters = demo.map(report => report.grader);
+        state.config.candidates = demo[0].packages.map(pkg => pkg.name);
+      }
+      await importReports(demo, 'bundled fictional demo');
+    }
     if (action === 'briefing') { tab = 'briefing'; render(); }
     if (action === 'settings') {
-      app.innerHTML = `<main class="setup"><div class="setup-mark">✦ EFDP BOARD ROOM</div><h1>Board allocations</h1><form id="settings-form" class="setup-card"><label>Board title<input name="title" required maxlength="100" value="${esc(state.config.title)}"></label><div class="setup-grid"><label>Promote Now allocations<input name="pn" type="number" min="0" max="999" required value="${state.config.pn}"></label><label>Must Promote allocations<input name="mp" type="number" min="0" max="999" required value="${state.config.mp}"></label></div><button class="primary" type="submit">Save allocations</button></form><button class="text-button" data-action="cancel-settings">← Return to board</button></main>`;
+      app.innerHTML = `<main class="setup"><div class="setup-mark">✦ EFDP BOARD ROOM</div><h1>Board allocations</h1><form id="settings-form" class="setup-card"><label>Board title<input name="title" required maxlength="100" value="${esc(state.config.title)}"></label><div class="setup-grid"><label>Promote Now allocations<input name="pn" type="number" min="0" max="999" required value="${state.config.pn}"></label><label>Must Promote allocations<input name="mp" type="number" min="0" max="999" required value="${state.config.mp}"></label></div>${rosterFields()}<button class="primary" type="submit">Save board setup</button></form><button class="text-button" data-action="cancel-settings">← Return to board</button></main>`;
     }
     if (action === 'cancel-settings') render();
     if (action === 'undo-revision' && selected) {
@@ -271,13 +348,20 @@
     }
     if (action === 'lock') {
       const rows = M.rows(state), s = stats(rows);
-      if (!s.complete) return toast('Resolve open splits, ties, and missing grader scores first.');
-      state.locked = { at: now(), order: rows.map(r => ({ key: r.key, score: r.rankingScore, placement: r.placement })) };
-      event('Board order recorded', { reason: `${rows.length} packages; ${state.config.pn} PN; ${state.config.mp} MP` }); await save(); render();
+      if (!s.complete) return toast('Confirm the voter and MEL rosters and resolve open splits, ties, and missing scores first.');
+      state.locked = { at: now(), allocations: { pn: state.config.pn, mp: state.config.mp }, order: rows.map(r => ({ key: r.key, score: r.rankingScore, placement: r.placement })) };
+      event('Board order recorded', { reason: `${rows.length} packages; ${state.config.pn} PN; ${state.config.mp} MP` }); await save(); tab = 'command'; render();
+    }
+    if (action === 'edit-command' && state.commander) {
+      state.commandDraft = state.commander;
+      event('Commander decision reopened', { commanderDecision: state.commander, reason: state.commander.name });
+      state.commander = null;
+      await save();
+      render();
     }
     if (action === 'print') window.print();
     if (action === 'export') {
-      const blob = new Blob([JSON.stringify({ format: 'efdp-board-room', version: 2, exportedAt: now(), ...state }, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ format: 'efdp-board-room', version: 3, exportedAt: now(), ...state }, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = `efdp-board-record-${new Date().toISOString().slice(0,10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
     }
   });
@@ -304,7 +388,7 @@
     const r = M.rows(state).find(x => x.key === hovered), preview = document.getElementById('hover-preview');
     if (!r || !preview) return;
     const visible = r.entries;
-    preview.innerHTML = `<strong>${esc(r.name.replace(/\.pdf$/i,'').replace(/^[0-9]+_/, '').replace(/_/g,' '))}</strong><small>Grader final scores and first comments</small>${visible.map(x => `<p><b>${esc(x.grader)} · ${x.score}</b><br>${esc(x.package.epbs.current.EM.comment || 'No current EPB comment')}</p>`).join('')}<em>Click to see the full reviews</em>`;
+    preview.innerHTML = `<strong>${esc(r.name.replace(/\.pdf$/i,'').replace(/^[0-9]+_/, '').replace(/_/g,' '))}</strong><small>Grader final scores and first comments</small>${visible.map(x => `<p><b>${esc(x.grader)} · ${x.score}</b><br>${esc(x.package.epbs?.current?.EM?.comment || 'No current EPB comment')}</p>`).join('')}<em>Click to see the full reviews</em>`;
     preview.hidden = false;
     const rect = tr.getBoundingClientRect(); preview.style.top = `${Math.min(rect.top, innerHeight - 350)}px`; preview.style.left = `${Math.min(rect.right + 8, innerWidth - 340)}px`;
   });
