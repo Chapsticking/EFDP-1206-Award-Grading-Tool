@@ -46,13 +46,14 @@ window.EFDPStore = (() => {
     });
   }
 
-  async function replacePackages(packages) {
+  async function replacePackages(packages, session) {
     const database = await db();
     return new Promise((resolve, reject) => {
-      const transaction = database.transaction('packages', 'readwrite');
+      const transaction = database.transaction(session ? ['packages', 'state'] : ['packages'], 'readwrite');
       const store = transaction.objectStore('packages');
       store.clear();
       packages.forEach(item => store.put(item));
+      if (session) transaction.objectStore('state').put(session, 'session');
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);

@@ -52,6 +52,8 @@ The award categories are a starting template, not a claim that every board uses 
 
 Automatic saving is on by default. Scores, notes, selected PDFs, grader name, and the last open package are stored locally in the browser's IndexedDB. **Save progress** is always available. Clearing browser site data removes the local copy, so export scores for backup.
 
+Hover over **Saved locally** for the browser storage location, or click it to open Settings. **Download session backup** saves the grader's PDFs, scores, notes, and setup in a JSON file. Keep it on approved storage away from the device. On another computer, open the grader and choose **Restore session backup** from setup. Restoring over an existing grader session requires confirmation. The president's board room has its own **Export board record**.
+
 **Export scores** downloads a JSON file with scores and notes, but no PDFs. The president can open the separate `board-room/index.html` page and import each EFDP grader's JSON file. A revised export from the same grader replaces the current scores while preserving an import event in the board history.
 
 ## President's board room
