@@ -29,3 +29,13 @@
 .command-review .command-comment{display:block;margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .command-review textarea.command-comment{width:100%;min-width:120px;padding:6px;border:1px solid #789799;border-radius:6px;font:inherit;color:inherit;background:var(--white);resize:vertical}
 .command-review select[data-move]{border-color:#0d9999;border-width:2px}
+@media print{
+  .final-order{overflow:visible;break-inside:auto;border:0;background:white;color:#173b40}
+  .final-order .section-head{padding:0 0 12pt;border-bottom:2pt solid #087e83}
+  .final-order h2{font-size:22pt;margin:3pt 0}
+  .final-order .section-head p{color:#345c60}
+  .final-order thead{display:table-header-group}
+  .final-order tr{break-inside:avoid}
+  .final-order .cut td{border-top:2pt solid #087e83;color:#075f62;background:#e6f4f1;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .final-order .cut.mp td{border-top-color:#476385;color:#324f72;background:#eaf0f7}
+}

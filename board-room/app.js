@@ -244,19 +244,25 @@
     const decision = state.commander;
     const draft = state.commandDraft || { order: board.map(row => row.key), scores: {}, name: '', note: '' };
     const order = decision?.order || draft.order;
-    const placement = index => index < state.config.pn ? 'Promote Now' : index < state.config.pn + state.config.mp ? 'Must Promote' : 'Promote';
+    const { pn, mp } = decision?.allocations || (decision ? state.locked.allocations : null) || state.config;
+    const placement = index => index < pn ? 'Promote Now' : index < pn + mp ? 'Must Promote' : 'Promote';
+    const cutLine = rank => {
+      if (pn > 0 && rank === pn) return '<tr class="cut"><td colspan="7">Promote Now cut line</td></tr>';
+      if (mp > 0 && rank === pn + mp) return '<tr class="cut mp"><td colspan="7">Must Promote cut line</td></tr>';
+      return '';
+    };
     const scoreInput = (key, role, value) => decision ? esc(value || '—') : `<select name="${esc(role + ':' + key)}" aria-label="${esc(role + ' score for ' + key)}"><option value="">—</option>${M.scoreValues.map(score => `<option value="${score}" ${String(score) === value ? 'selected' : ''}>${score}</option>`).join('')}</select>`;
     const commentField = (key, name, role) => {
       const comment = (decision || draft).comments?.[key]?.[role] || '';
       if (decision) return comment ? `<p class="command-comment">${esc(comment)}</p>` : '';
       return `<textarea class="command-comment" rows="2" name="${esc(role + '-comment:' + key)}" aria-label="${esc(role + ' comment for ' + name)}" placeholder="Optional comment">${esc(comment)}</textarea>`;
     };
-    return `<section class="table-card command-review"><div class="section-head"><div><h2>${decision ? 'Final force distribution' : 'Commander review'}</h2><p>${decision ? `Recorded for ${esc(decision.name)} · ${esc(date(decision.at))}` : 'Commander: Use your FD rank dropdown to move any candidate to any position. The other candidates shift automatically. Chief and Commander scores stay separate from the board average.'}</p></div></div>
+    return `<section class="table-card command-review${decision ? ' final-order' : ''}"><div class="section-head"><div>${decision ? `<p class="eyebrow">${esc(state.config.title)} · Commander decision</p>` : ''}<h2>${decision ? 'Final force distribution' : 'Commander review'}</h2><p>${decision ? `Recorded for ${esc(decision.name)} · ${esc(date(decision.at))} · ${pn} Promote Now / ${mp} Must Promote` : 'Commander: Use your FD rank dropdown to move any candidate to any position. The other candidates shift automatically. Chief and Commander scores stay separate from the board average.'}</p></div></div>
       <form id="command-form"><div class="table-scroll"><table><thead><tr><th>Member</th><th>Board rank</th><th>Board average</th><th>Chief score &amp; comment</th><th>Commander score &amp; comment</th><th>${decision ? 'Final FD rank' : 'Commander FD rank'}</th><th>Placement</th></tr></thead><tbody>${order.map((key, index) => {
         const boardIndex = board.findIndex(row => row.key === key);
         const name = rows.find(row => row.key === key)?.name || key;
         const scores = (decision || draft).scores[key] || {};
-        return `<tr><td><strong>${esc(name)}</strong></td><td>${boardIndex + 1}</td><td>${fmt(board[boardIndex].score)}</td><td>${scoreInput(key, 'Chief', scores.Chief)}${commentField(key, name, 'Chief')}</td><td>${scoreInput(key, 'Commander', scores.Commander)}${commentField(key, name, 'Commander')}</td><td>${decision ? index + 1 : `<select data-move="${esc(key)}" aria-label="Commander FD rank for ${esc(name)}">${order.map((_, position) => `<option value="${position}" ${position === index ? 'selected' : ''}>${position + 1}</option>`).join('')}</select>`}</td><td>${placement(index)}</td></tr>`;
+        return `<tr><td><strong>${esc(name)}</strong></td><td>${boardIndex + 1}</td><td>${fmt(board[boardIndex].score)}</td><td>${scoreInput(key, 'Chief', scores.Chief)}${commentField(key, name, 'Chief')}</td><td>${scoreInput(key, 'Commander', scores.Commander)}${commentField(key, name, 'Commander')}</td><td>${decision ? index + 1 : `<select data-move="${esc(key)}" aria-label="Commander FD rank for ${esc(name)}">${order.map((_, position) => `<option value="${position}" ${position === index ? 'selected' : ''}>${position + 1}</option>`).join('')}</select>`}</td><td>${placement(index)}</td></tr>${cutLine(index + 1)}`;
       }).join('')}</tbody></table></div>
       <div class="command-controls">${decision ? `${decision.note ? `<p>Previous decision note: ${esc(decision.note)}</p>` : ''}<button type="button" class="secondary" data-action="print">Print final order</button><button type="button" class="secondary" data-action="edit-command">Revise decision</button>` : `<label>Commander name<input name="commander-name" value="${esc(draft.name)}" required></label>${draft.note ? `<p>Previous decision note: ${esc(draft.note)}</p>` : ''}<button type="submit" class="primary">${order.every((key, i) => key === board[i].key) ? 'Accept board order' : 'Record final FD order'}</button>`}</div></form></section>`;
   }
