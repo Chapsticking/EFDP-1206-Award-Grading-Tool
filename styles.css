@@ -50,3 +50,10 @@
 .skip-link:focus{transform:none}
 [data-theme="dark"] .grade-divider{background:#3b5658}
 [data-theme="dark"] .grade-divider:is(:hover,.dragging,:focus-visible){background:#8ee2dc}
+.section-guide{margin:0 0 12px;font-size:12px;color:inherit}
+.section-guide summary{cursor:pointer;font-weight:750;color:#087b80}
+.section-guide p{margin:6px 0;line-height:1.5}
+.viewer-guide{padding:7px 15px;background:#f7fbfa}
+.viewer-guide .section-guide{margin:0}
+[data-theme="dark"] .section-guide summary{color:#a7ceca}
+[data-theme="dark"] .viewer-guide{background:#172e31}

@@ -3,7 +3,8 @@
   const M = window.BoardModel;
   const app = document.getElementById('app');
   const input = document.getElementById('imports');
-  const DB = 'efdp-board-room';
+  const practice = new URLSearchParams(location.search).get('demo') === 'feedback';
+  const DB = practice ? 'efdp-board-room-practice' : 'efdp-board-room';
   const initial = () => ({ config: null, imports: {}, revisions: {}, history: [], locked: null });
   let state = initial(), tab = 'ranking', selected = null, hovered = null, notice = '', regradeWindow = null;
 
@@ -50,8 +51,20 @@
   const rosterFields = (voterList = state.config?.voters || [], candidateList = state.config?.candidates || []) => `<label>Expected voters, one rank and name per line<textarea name="voters" rows="4">${esc(voterList.join('\n'))}</textarea></label><label>MEL-verified candidate PDFs, one filename per line<textarea name="candidates" rows="4">${esc(candidateList.join('\n'))}</textarea></label><p class="hint">Match voter names to grader exports and PDF filenames to the MEL. Both lists are required to record the recommendation.</p>`;
   const lines = (form, key) => [...new Set(String(form.get(key) || '').split(/\r?\n/).map(value => value.trim()).filter(Boolean))];
 
+  const boardGuides = {
+    setup: 'Set the Promote Now and Must Promote allocations. Enter each expected voter and the filenames you verified against the MEL. Use the same voter names as the grader exports.',
+    ranking: 'Import one JSON export per voter. Each row is a candidate and each voter has a column. Collect any missing scores, then open a candidate to read the feedback or regrade.',
+    patterns: 'Compare each grader with peers on the same packages. Consistent differences can prompt a discussion. Review the supporting comments before drawing conclusions.',
+    history: 'Open a candidate timeline to see imported scores, meeting changes, and their reasons. Export the board record if you need a local copy.',
+    briefing: 'Follow the next action at the top. Confirm the rosters, collect every vote, and settle splits and cut-line ties. Record the board recommendation before the Commander reviews it.',
+    command: 'Enter optional Chief and Commander scores and comments for each candidate. Only board votes count toward the board average. The Commander can accept the recommendation or move candidates with the Commander FD rank menus.',
+    feedback: 'Select a candidate and read each area’s comments beside its score curve. Review the text for identifying details. Print one member or all members and choose Save as PDF in the print dialog.',
+  };
+  const boardGuide = section => `<details class="section-guide"><summary>How to use this section</summary><p>${boardGuides[section]}</p></details>`;
+  const practiceLink = '<a class="secondary practice-link" href="?demo=feedback" target="_blank" rel="noopener">Preview fictional feedback ↗</a>';
+
   function setup() {
-    app.innerHTML = `<main class="setup"><div class="setup-mark">✦ EFDP BOARD ROOM</div><h1>Set the board before importing scores.</h1><p>Enter the available allocations first. The ranking table will show both cut lines as soon as results are loaded. Your work stays in this browser.</p><form id="setup-form" class="setup-card"><label>Board title<input name="title" required maxlength="100" value="${esc(state.config?.title || 'EFDP Board')}"></label><div class="setup-grid"><label>Promote Now allocations<input name="pn" type="number" min="0" max="999" required value="${state.config?.pn ?? 1}"></label><label>Must Promote allocations<input name="mp" type="number" min="0" max="999" required value="${state.config?.mp ?? 1}"></label></div>${rosterFields()}<p class="hint">These are planning inputs. The board must still settle open splits and cut-line ties before recording its order.</p><button class="primary" type="submit">Create board room</button></form><a class="back" href="../index.html">← Grader workspace</a></main>`;
+    app.innerHTML = `<main class="setup"><div class="setup-mark">✦ EFDP BOARD ROOM</div><h1>Set the board before importing scores.</h1><p>Enter the available allocations first. The ranking table will show both cut lines as soon as results are loaded. Your work stays in this browser.</p>${boardGuide('setup')}${practiceLink}<form id="setup-form" class="setup-card"><label>Board title<input name="title" required maxlength="100" value="${esc(state.config?.title || 'EFDP Board')}"></label><div class="setup-grid"><label>Promote Now allocations<input name="pn" type="number" min="0" max="999" required value="${state.config?.pn ?? 1}"></label><label>Must Promote allocations<input name="mp" type="number" min="0" max="999" required value="${state.config?.mp ?? 1}"></label></div>${rosterFields()}<p class="hint">These are planning inputs. The board must still settle open splits and cut-line ties before recording its order.</p><button class="primary" type="submit">Create board room</button></form><a class="back" href="../index.html">← Grader workspace</a></main>`;
   }
 
   function stats(rows) {
@@ -68,11 +81,11 @@
     if (!state.config) return setup();
     const rows = M.rows(state), s = stats(rows);
     if (selected && !rows.some(r => r.key === selected)) selected = null;
-    app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>President's workspace</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions"><span class="saved">Saved on this device</span><button data-action="export" class="ghost">Export board record</button><button data-action="briefing" class="primary">Colonel briefing</button></div></header><div class="subbar"><a href="../index.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports · ${rows.length} packages</span><button data-action="settings">Board setup · ${state.config.pn} PN / ${state.config.mp} MP</button></div><main class="main"><section class="headline"><div><span class="eyebrow">BOARD DECISION WORKSPACE</span><h1>See the whole board.</h1><p>Compare final scores, read each grader’s rationale, and record package regrades or split resolutions.</p></div><div class="headline-actions"><button data-action="import" class="primary">Import score files</button><button data-action="demo" class="secondary">Load five-grader demo</button></div></section><div class="metrics"><div class="metric"><span>Packages</span><strong>${rows.length}</strong></div><div class="metric"><span>Open splits</span><strong>${s.splits}</strong></div><div class="metric"><span>Cut-line ties</span><strong>${s.ties}</strong></div><div class="metric"><span>Board order</span><strong class="metric-status">${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</strong></div></div><nav class="tabs" aria-label="Board room views">${[['ranking','Ranking table'],['patterns','Grader patterns'],['history','Score history'],['briefing','Briefing view'],['command','Commander review'],['feedback','Member feedback']].map(([id,name]) => `<button data-tab="${id}" class="${tab === id ? 'active' : ''}" aria-current="${tab === id ? 'page' : 'false'}">${name}</button>`).join('')}</nav>${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : tab === 'command' ? commanderReview(rows) : tab === 'feedback' ? feedbackView(rows, s) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><div id="hover-preview" class="hover-preview" hidden></div></div>`;
+    app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>${practice ? 'Fictional practice board' : 'President’s workspace'}</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions"><span class="saved">Saved on this device</span><button data-action="export" class="ghost">Export board record</button><button data-action="briefing" class="primary">Colonel briefing</button></div></header><div class="subbar"><a href="../index.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports · ${rows.length} packages</span><button data-action="settings">Board setup · ${state.config.pn} PN / ${state.config.mp} MP</button></div><main class="main"><section class="headline"><div><span class="eyebrow">BOARD DECISION WORKSPACE</span><h1>See the whole board.</h1><p>Compare final scores, read each grader’s rationale, and record package regrades or split resolutions.</p></div><div class="headline-actions"><button data-action="import" class="primary">Import score files</button>${practice ? '' : practiceLink}</div></section><div class="metrics"><div class="metric"><span>Packages</span><strong>${rows.length}</strong></div><div class="metric"><span>Open splits</span><strong>${s.splits}</strong></div><div class="metric"><span>Cut-line ties</span><strong>${s.ties}</strong></div><div class="metric"><span>Board order</span><strong class="metric-status">${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</strong></div></div><nav class="tabs" aria-label="Board room views">${[['ranking','Ranking table'],['patterns','Grader patterns'],['history','Score history'],['briefing','Briefing view'],['command','Commander review'],['feedback','Member feedback']].map(([id,name]) => `<button data-tab="${id}" class="${tab === id ? 'active' : ''}" aria-current="${tab === id ? 'page' : 'false'}">${name}</button>`).join('')}</nav>${boardGuide(tab)}${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : tab === 'command' ? commanderReview(rows) : tab === 'feedback' ? feedbackView(rows, s) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><div id="hover-preview" class="hover-preview" hidden></div></div>`;
   }
 
   function ranking(rows, s) {
-    if (!rows.length) return `<section class="empty"><div class="empty-icon">▤</div><h2>Bring in the grader exports</h2><p>Import the board members’ JSON score files, or load the fictional five-grader example. Your ${state.config.pn} Promote Now and ${state.config.mp} Must Promote cut lines are already set.</p></section>`;
+    if (!rows.length) return `<section class="empty"><div class="empty-icon">▤</div><h2>Bring in the grader exports</h2><p>Import the board members’ JSON score files, or open the fictional feedback preview. Your ${state.config.pn} Promote Now and ${state.config.mp} Must Promote cut lines are already set.</p></section>`;
     const pn = Number(state.config.pn), mp = Number(state.config.mp);
     const names = voters();
     const columns = names.length + 7;
@@ -107,7 +120,7 @@
     popup.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Regrade · ${esc(member)}</title><style>
       :root{font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#173b40;background:#f1f7f6}*{box-sizing:border-box}body{margin:0}header{background:#083c42;color:white;padding:22px 30px}header small{color:#a9d4d3;font-weight:800;letter-spacing:.13em}h1{font-size:25px;margin:4px 0}header p{margin:0;color:#c9e6e2;font-size:12px}main{max-width:1050px;margin:auto;padding:24px 30px}p{color:#5b7778}form{background:white;border:1px solid #d5e8e3;border-radius:11px;overflow:hidden;box-shadow:0 7px 22px #0a42400a}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:800px;table-layout:fixed}th,td{padding:13px 12px;border-bottom:1px solid #e3eeeb;text-align:left;vertical-align:top}thead th{background:#eaf5f1;color:#577c7a;font-size:11px;text-transform:uppercase;letter-spacing:.06em}tbody th{width:20%;font-size:13px}.member-note{margin-top:6px;font-weight:400}.member-note summary{cursor:pointer;color:#087e83;font-size:11px;font-weight:800}.member-note p{margin:6px 0 0;padding:7px;border-left:2px solid #52aaa3;background:#f0f8f5;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;font-weight:400}td.current{width:10%;font-weight:850;color:#087e83;font-size:17px}td:nth-child(3){width:15%}td:nth-child(4){width:38%}td.split-status{width:17%;font-size:11px;color:#79918e}tr.changed{background:#f0faf5}tr.split{background:#fff2e3}tr.split th{box-shadow:inset 4px 0 #db8a33}tr.split .split-status{color:#96551e;font-weight:800}tr.split.changed{background:#fdf2df}select,textarea{width:100%;border:1px solid #bfd8d5;border-radius:6px;background:white;color:#173b40;padding:8px;font:inherit}textarea{min-height:56px;resize:vertical}tr.changed textarea{border-color:#0d9999}.footer{padding:18px 20px}.impact{margin:0 0 12px;font-size:12px;font-weight:800;color:#087e83}.impact.warn{color:#a45e24}.confirm{display:flex;align-items:start;gap:7px;color:#4b6e6d;font-size:12px}.confirm input{margin-top:2px}.error{min-height:18px;color:#a23f2a;font-size:12px;font-weight:700}.actions{display:flex;gap:10px}.actions button{border:0;border-radius:7px;padding:10px 16px;font:inherit;font-weight:800;cursor:pointer}.save{background:#0d9999;color:white}.save:disabled{opacity:.55}.cancel{background:#e4f2ef;color:#086e74}@media(max-width:650px){header,main{padding:17px}.footer{padding:15px}}
       @media(prefers-color-scheme:dark){:root{color-scheme:dark;background:#112426;color:#e0efed}form,select,textarea{background:#172e31;color:#e0efed;border-color:#405b5d}thead th,.member-note p,tr.changed{background:#213d40;color:#e0efed}tr.split,tr.split.changed{background:#47341e}tr.split .split-status,.impact.warn{color:#ffd295}p,.confirm,.impact,td.current,.member-note summary{color:#a7ceca}th,td{border-color:#405b5d}.error{color:#ffab98}}
-    </style></head><body><header><small>EFDP BOARD ROOM · REGRADE & SPLIT REVIEW</small><h1>${esc(member)}</h1><p>${esc(row.name)} · ${row.entries.length} board members</p></header><main><p>Edit final package scores below. Orange rows are graders currently in a split; highlights update as you revise scores. Every changed score needs a reason.</p><form id="bulk-regrade"><div class="table-wrap"><table><thead><tr><th>Board member</th><th>Current</th><th>Revised</th><th>Reason for change</th><th>Split</th></tr></thead><tbody>${voteRows}</tbody></table></div><div class="footer"><p class="impact" id="impact"></p><label class="confirm"><input type="checkbox" id="confirmed" required> The named board members confirmed their revised scores.</label><p class="error" id="error" role="alert"></p><div class="actions"><button class="save" type="submit">Save all changes</button><button class="cancel" type="button" id="cancel">Cancel</button></div></div></form></main></body></html>`);
+    </style></head><body><header><small>EFDP BOARD ROOM · REGRADE & SPLIT REVIEW</small><h1>${esc(member)}</h1><p>${esc(row.name)} · ${row.entries.length} board members</p></header><main><p>Edit final package scores below. Orange rows are graders currently in a split; highlights update as you revise scores. Every changed score needs a reason.</p><details class="popup-guide"><summary>How to regrade a package</summary><p>Review the highlighted score differences with the voters. Update the affected scores and write a reason for each change. Confirm the revised votes with their owners before saving. Orange rows show any splits that will remain.</p></details><form id="bulk-regrade"><div class="table-wrap"><table><thead><tr><th>Board member</th><th>Current</th><th>Revised</th><th>Reason for change</th><th>Split</th></tr></thead><tbody>${voteRows}</tbody></table></div><div class="footer"><p class="impact" id="impact"></p><label class="confirm"><input type="checkbox" id="confirmed" required> The named board members confirmed their revised scores.</label><p class="error" id="error" role="alert"></p><div class="actions"><button class="save" type="submit">Save all changes</button><button class="cancel" type="button" id="cancel">Cancel</button></div></div></form></main></body></html>`);
     popup.document.close();
     popup.focus();
     const form = popup.document.getElementById('bulk-regrade');
@@ -290,8 +303,6 @@
       add('Regrade feedback', entry.revision?.reason);
     }
     const leadership = state.commander?.comments?.[row.key];
-    add('Chief feedback', leadership?.Chief);
-    add('Commander feedback', leadership?.Commander);
     const finalIndex = state.commander?.order.indexOf(row.key) ?? -1;
     const ownScore = state.locked.order.find(item => item.key === row.key).score;
     const recordedRank = state.locked.order.findIndex(item => item.key === row.key) + 1;
@@ -316,6 +327,10 @@
           ${groups.size ? [...groups].map(([topic, comments]) => `<div class="feedback-topic"><h4>${esc(topic)}</h4><ul>${comments.map(redact).sort((a, b) => a.localeCompare(b)).map(comment => `<li>${esc(comment)}</li>`).join('')}</ul></div>`).join('') : '<p>No written feedback was submitted for this package.</p>'}
         </section>
       </div>
+      <section class="feedback-leadership">
+        <h3>Feedback from leadership</h3>
+        <div class="feedback-columns">${['Chief', 'Commander'].map(role => `<div class="feedback-topic"><h4>${role}</h4>${leadership?.[role]?.trim() ? commentList([leadership[role]]) : '<p>No feedback recorded.</p>'}</div>`).join('')}</div>
+      </section>
       <h3 class="feedback-area-title">Current EPB · ALQs and HLR</h3>
       <p class="feedback-summary">Each curve is fitted to candidate averages for that area. The counts show the actual comparison among candidates with a recorded rating.</p>
       ${M.areas.map(area => {
@@ -367,7 +382,7 @@
     const commentField = (key, name, role) => {
       const comment = (decision || draft).comments?.[key]?.[role] || '';
       if (decision) return comment ? `<p class="command-comment">${esc(comment)}</p>` : '';
-      return `<textarea class="command-comment" rows="2" name="${esc(role + '-comment:' + key)}" aria-label="${esc(role + ' comment for ' + name)}" placeholder="Optional comment">${esc(comment)}</textarea>`;
+      return `<textarea class="command-comment" rows="2" name="${esc(role + '-comment:' + key)}" aria-label="${esc(role + ' comment for ' + name)}" placeholder="What went well? What should improve?">${esc(comment)}</textarea>`;
     };
     return `<section class="table-card command-review${decision ? ' final-order' : ''}"><div class="section-head"><div>${decision ? `<p class="eyebrow">${esc(state.config.title)} · Commander decision</p>` : ''}<h2>${decision ? 'Final force distribution' : 'Commander review'}</h2><p>${decision ? `Recorded for ${esc(decision.name)} · ${esc(date(decision.at))} · ${pn} Promote Now / ${mp} Must Promote` : 'Commander: Use your FD rank dropdown to move any candidate to any position. The other candidates shift automatically. Chief and Commander scores stay separate from the board average.'}</p></div></div>
       <form id="command-form"><div class="table-scroll"><table><thead><tr><th>Member</th><th>Board rank</th><th>Board average</th><th>Chief score &amp; comment</th><th>Commander score &amp; comment</th><th>${decision ? 'Final FD rank' : 'Commander FD rank'}</th><th>Placement</th></tr></thead><tbody>${order.map((key, index) => {
@@ -473,14 +488,6 @@
       return;
     }
     if (action === 'import') input.click();
-    if (action === 'demo') {
-      const demo = window.BOARD_DEMO_REPORTS || [];
-      if (!Object.keys(state.imports).length && !state.config.voters?.length && !state.config.candidates?.length && demo.length) {
-        state.config.voters = demo.map(report => report.grader);
-        state.config.candidates = demo[0].packages.map(pkg => pkg.name);
-      }
-      await importReports(demo, 'bundled fictional demo');
-    }
     if (action === 'briefing') { tab = 'briefing'; render(); }
     if (action === 'settings' || action === 'confirm-rosters') {
       const reviewing = action === 'confirm-rosters';
@@ -564,6 +571,23 @@
   (async () => {
     try {
       state = await read() || initial();
+      if (practice) {
+        tab = 'feedback';
+        if (!state.config) {
+          const reports = window.BOARD_DEMO_REPORTS;
+          state.config = { title: 'Fictional EFDP practice board', pn: 1, mp: 1,
+            voters: reports.map(report => report.grader), candidates: reports[0].packages.map(pkg => pkg.name) };
+          state.imports = Object.fromEntries(reports.map(report => [report.grader, report]));
+          const rows = M.rows(state);
+          state.locked = { at: reports[0].exportedAt, allocations: { pn: 1, mp: 1 },
+            order: rows.map(row => ({ key: row.key, score: row.rankingScore, placement: row.placement })) };
+          const order = rows.map(row => row.key);
+          [order[0], order[1]] = [order[1], order[0]];
+          state.commander = { at: reports[0].exportedAt, name: 'Col Fictional Reese', order,
+            allocations: { pn: 1, mp: 1 }, scores: {}, comments: window.BOARD_DEMO_FEEDBACK };
+          await save();
+        }
+      }
       state.revisions ||= {};
       if (state.decisions) {
         if (Object.keys(state.decisions).length) {

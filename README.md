@@ -95,6 +95,6 @@ If you selected an earlier version of the sample folder, use **Replace PDF folde
 
 ## Five-grader simulation
 
-For an interactive fictional board, open `board-room/index.html`, set the allocations, and select **Load five-grader demo**. Five graders scored all four sample EFDP packages; two packages have splits ready for discussion. The static `simulation/board-results.html`, CSV, and JSON remain available as snapshots of the original import.
+Choose **Preview fictional feedback** in the board room to open the completed current-format example. It uses separate local browser storage. To practice importing current exports, select the five JSON files under `simulation/current-board-import/`. The original reports under `simulation/board-import/` and `simulation/graders/` are legacy examples.
 
-Each folder in `simulation/graders/` has a readable `review.html` and its matching `scores.json` export. To practice importing instead of using the demo button, select all five JSON files in `simulation/board-import/` from the board room. These are fictional practice scores in the older 15-rating export format, retained to exercise backward-compatible importing. New grader exports use five current EPB ratings and two earlier narratives; no split has been resolved.
+Use **How to use this section** in the grader or board room for instructions where you need them.

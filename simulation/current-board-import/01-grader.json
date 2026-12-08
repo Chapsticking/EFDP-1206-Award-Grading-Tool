@@ -1,0 +1,172 @@
+{
+  "format": "efdp-board-desk",
+  "version": 2,
+  "boardType": "efdp",
+  "simulated": true,
+  "exportedAt": "2026-12-07T18:00:00.000Z",
+  "grader": "SMSgt Morgan Ellis",
+  "packages": [
+    {
+      "id": "EFDP/01_MSgt_Avery_Bennett.pdf",
+      "path": "EFDP/01_MSgt_Avery_Bennett.pdf",
+      "name": "01_MSgt_Avery_Bennett.pdf",
+      "finalScore": 8.0,
+      "epbs": {
+        "current": {
+          "EM": {
+            "score": 8.5,
+            "comment": "The flight reduced repeat maintenance calls by tracking the most common faults. Clarify the baseline so readers can verify the impact."
+          },
+          "LP": {
+            "score": 8.5,
+            "comment": "Two new leads took over shift briefings after coached practice. Show how the result held up after you handed it off."
+          },
+          "MR": {
+            "score": 8,
+            "comment": "A shared inventory log reduced duplicate requests. Include who benefited and how you measured the result."
+          },
+          "IU": {
+            "score": 9,
+            "comment": "The handoff checklist was adopted across two shifts. Describe your own role and the scope of the work."
+          },
+          "HLR": {
+            "score": 9.0,
+            "comment": "The reviewer cites sustained performance across the reporting period. Add one example that connects the work to unit readiness."
+          }
+        },
+        "previous1": {
+          "narrative": "Expanded from shop execution to coordinating work across shifts. Clarify the baseline so readers can verify the impact."
+        },
+        "previous2": {
+          "narrative": "Established a record of reliable production and began coaching peers. Show how the result held up after you handed it off."
+        }
+      },
+      "decorations": [
+        {
+          "name": "Air and Space Achievement Medal",
+          "note": "The citation supports the sustained impact described in the package."
+        }
+      ],
+      "packageNote": "Strong package overall. Connect the handoff improvements to readiness."
+    },
+    {
+      "id": "EFDP/02_TSgt_Jordan_Rivera.pdf",
+      "path": "EFDP/02_TSgt_Jordan_Rivera.pdf",
+      "name": "02_TSgt_Jordan_Rivera.pdf",
+      "finalScore": 7.5,
+      "epbs": {
+        "current": {
+          "EM": {
+            "score": 7.5,
+            "comment": "Training recovery restored three overdue qualifications. Clarify the baseline so readers can verify the impact."
+          },
+          "LP": {
+            "score": 7.5,
+            "comment": "Peer coaching is clear, but the record gives little detail on trainee outcomes. Show how the result held up after you handed it off."
+          },
+          "MR": {
+            "score": 9,
+            "comment": "The scheduling change cut overtime during a short staffing period. Include who benefited and how you measured the result."
+          },
+          "IU": {
+            "score": 7.5,
+            "comment": "The check-in process improved, but adoption outside the shop is unclear. Describe your own role and the scope of the work."
+          },
+          "HLR": {
+            "score": 8.5,
+            "comment": "The endorsement supports increased responsibility with more evidence of scope. Add one example that connects the work to unit readiness."
+          }
+        },
+        "previous1": {
+          "narrative": "Showed progress in scheduling and training recovery. Clarify the baseline so readers can verify the impact."
+        },
+        "previous2": {
+          "narrative": "Performed well in assigned duties and showed early initiative in training. Show how the result held up after you handed it off."
+        }
+      },
+      "decorations": [],
+      "packageNote": "Most persuasive when the impact is quantified. Build out the leadership story."
+    },
+    {
+      "id": "EFDP/03_SrA_Morgan_Lee.pdf",
+      "path": "EFDP/03_SrA_Morgan_Lee.pdf",
+      "name": "03_SrA_Morgan_Lee.pdf",
+      "finalScore": 6.5,
+      "epbs": {
+        "current": {
+          "EM": {
+            "score": 6.5,
+            "comment": "Completed recurring inspections on time. Show what changed because of the work. Clarify the baseline so readers can verify the impact."
+          },
+          "LP": {
+            "score": 7,
+            "comment": "Led a small team. Identify who developed and what they can do independently now. Show how the result held up after you handed it off."
+          },
+          "MR": {
+            "score": 7.5,
+            "comment": "Tracked supplies accurately. Add the size of the account or savings. Include who benefited and how you measured the result."
+          },
+          "IU": {
+            "score": 7,
+            "comment": "Suggested a checklist. Document adoption and results. Describe your own role and the scope of the work."
+          },
+          "HLR": {
+            "score": 7.5,
+            "comment": "The reviewer describes reliable performance. Add a specific example of readiness. Add one example that connects the work to unit readiness."
+          }
+        },
+        "previous1": {
+          "narrative": "Built reliability in daily duties and began taking on team tasks. Clarify the baseline so readers can verify the impact."
+        },
+        "previous2": {
+          "narrative": "Built a solid technical foundation and met the shop standard. Show how the result held up after you handed it off."
+        }
+      },
+      "decorations": [],
+      "packageNote": "Reliable performance. The next package needs clearer evidence of initiative and results."
+    },
+    {
+      "id": "EFDP/04_SMSgt_Samira_Wells.pdf",
+      "path": "EFDP/04_SMSgt_Samira_Wells.pdf",
+      "name": "04_SMSgt_Samira_Wells.pdf",
+      "finalScore": 9.0,
+      "epbs": {
+        "current": {
+          "EM": {
+            "score": 9.0,
+            "comment": "A cross-shop repair campaign returned multiple assets to service. Clarify the baseline so readers can verify the impact."
+          },
+          "LP": {
+            "score": 9.5,
+            "comment": "Developed supervisors who now lead training independently. Show how the result held up after you handed it off."
+          },
+          "MR": {
+            "score": 8.5,
+            "comment": "Balanced on-hand spares across three teams to keep work moving. Include who benefited and how you measured the result."
+          },
+          "IU": {
+            "score": 9.5,
+            "comment": "Built a recurring review that caught errors before release. Describe your own role and the scope of the work."
+          },
+          "HLR": {
+            "score": 10.0,
+            "comment": "The endorsement connects repeated results to readiness for broader responsibility. Add one example that connects the work to unit readiness."
+          }
+        },
+        "previous1": {
+          "narrative": "Sustained results while taking on work beyond the immediate shop. Clarify the baseline so readers can verify the impact."
+        },
+        "previous2": {
+          "narrative": "Demonstrated consistent technical results before expanding into leadership. Show how the result held up after you handed it off."
+        }
+      },
+      "decorations": [
+        {
+          "name": "Air and Space Achievement Medal",
+          "note": "The citation supports the sustained impact described in the package."
+        }
+      ],
+      "packageNote": "Strong record of leading across shops. Show how the changes held up over time."
+    }
+  ]
+}

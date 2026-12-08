@@ -1,7 +1,7 @@
-# Fictional EFDP board simulation
+# Fictional board data
 
-Open `board-results.html` for the consolidated report. Each folder under `graders/` contains a board member’s `scores.json` export and a readable `review.html`. All five JSON exports are also copied into `board-import/` so they can be selected together in the app’s **Board analysis > Import score files** dialog.
+Use **Preview fictional feedback** from the board room to see a completed example with leadership feedback. It uses separate browser storage.
 
-To use the interactive board room, open `../board-room/index.html`, enter Promote Now and Must Promote allocations, then select **Load five-grader demo**. To practice importing, select all five JSON files from `board-import/` instead. A revised import from the same grader updates the current scores and adds a history event.
+Use the five exports in `current-board-import/` to practice importing current scorecards. The earlier EPBs contain one narrative each. Only the current EPB contains category scores and comments.
 
-Every fictional grader scored all 15 EPB areas on all four packages, added feedback, handled the listed decorations, and chose a final package score. Morgan Lee and Samira Wells intentionally have 2-point spreads for split discussion. No split has been adjudicated. The HTML and CSV are illustrative analysis outputs, not official board records.
+The original exports in `board-import/` and `graders/` and the original consolidated results are retained as legacy examples.

@@ -76,3 +76,10 @@
 .feedback-area .feedback-topic{padding:0;border:0}
 .feedback-area .feedback-summary{margin:6px 0 0}
 @media print{.feedback-area{break-inside:avoid}.feedback-area-title,.feedback-area h4{break-after:avoid}}
+.section-guide{margin:0 0 14px;color:var(--muted)}
+.section-guide summary{cursor:pointer;font-weight:750;color:var(--teal)}
+.section-guide p{margin:6px 0;max-width:700px}
+.practice-link{display:inline-block;text-decoration:none}
+.feedback-leadership{margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:8px}
+.feedback-leadership h3,.feedback-leadership p{margin:0}
+@media print{.section-guide{display:none}.feedback-leadership{break-inside:avoid}}

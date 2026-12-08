@@ -1,2 +1,881 @@
-/* Fictional, offline practice board. Generated from simulation/board-import. */
-window.BOARD_DEMO_REPORTS = [{"format":"efdp-board-desk","version":1,"boardType":"efdp","simulated":true,"exportedAt":"2026-12-07T01:00:30.000Z","grader":"SMSgt Elena Hart","packages":[{"id":"EFDP/01_MSgt_Avery_Bennett.pdf","name":"01_MSgt_Avery_Bennett.pdf","path":"EFDP/01_MSgt_Avery_Bennett.pdf","epbs":{"current":{"EM":{"score":"9.5","comment":"The 43 discrepancy reduction shows mission impact. The result supports 9.5 for executing the mission."},"LP":{"score":"9","comment":"The 96% qualification result and commander coin show leader reach. The result supports 9 for leading people."},"MR":{"score":"9","comment":"The budget shift sustained 24-hour response capability. The result supports 9 for managing resources."},"IU":{"score":"9","comment":"The checklist was adopted outside the home unit. The result supports 9 for improving the unit."},"HLR":{"score":"9","comment":"The current EPB supports broader responsibility. The result supports 9 for higher level reviewer."}},"previous1":{"EM":{"score":"9","comment":"Turnover redesign reduced missed actions by 31%. The result supports 9 for executing the mission."},"LP":{"score":"8.5","comment":"Six team leads received targeted mentoring. The result supports 8.5 for leading people."},"MR":{"score":"8.5","comment":"Readiness assets were tracked without loss. The result supports 8.5 for managing resources."},"IU":{"score":"8.5","comment":"The squadron-wide audit tracker created repeatable value. The result supports 8.5 for improving the unit."},"HLR":{"score":"8.5","comment":"The earlier record shows emerging leadership. The result supports 8.5 for higher level reviewer."}},"previous2":{"EM":{"score":"8.5","comment":"Daily airfield checks met requirements. The result supports 8.5 for executing the mission."},"LP":{"score":"8","comment":"Three junior members received reporting training. The result supports 8 for leading people."},"MR":{"score":"8","comment":"Supply logs remained accurate. The result supports 8 for managing resources."},"IU":{"score":"8","comment":"The handoff template was a useful early improvement. The result supports 8 for improving the unit."},"HLR":{"score":"8","comment":"The oldest record shows a reliable foundation. The result supports 8 for higher level reviewer."}}},"awards":{},"decorations":[{"name":"Air and Space Commendation Medal","score":"9.5","note":"Air and Space Commendation Medal is listed in the package. I considered its relevance and timing before assigning 9.5."},{"name":"Air and Space Achievement Medal","score":"9","note":"Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 9."}],"pdfNotes":[{"page":2,"quote":"selected as NCO of the Quarter","comment":"Recognition is supported by the current EPB narrative. SMSgt Elena Hart flagged this for discussion."},{"page":4,"quote":"Suggested a clearer handoff template","comment":"The older record helps show growth over time. SMSgt Elena Hart flagged this for discussion."}],"finalScore":"9","updatedAt":"2026-12-07T01:00:00.000Z"},{"id":"EFDP/02_TSgt_Jordan_Rivera.pdf","name":"02_TSgt_Jordan_Rivera.pdf","path":"EFDP/02_TSgt_Jordan_Rivera.pdf","epbs":{"current":{"EM":{"score":"8.5","comment":"The 118 priority incidents show sustained technical delivery. The result supports 8.5 for executing the mission."},"LP":{"score":"8","comment":"The eight-person response cell shows leadership scope. The result supports 8 for leading people."},"MR":{"score":"8","comment":"License and equipment decisions stayed within budget. The result supports 8 for managing resources."},"IU":{"score":"8","comment":"Incident handoff standards improved documentation. The result supports 8 for improving the unit."},"HLR":{"score":"8","comment":"The current record is strong and consistent. The result supports 8 for higher level reviewer."}},"previous1":{"EM":{"score":"8.5","comment":"The 104 incident reviews met response targets. The result supports 8.5 for executing the mission."},"LP":{"score":"8","comment":"Four analysts had development plans. The result supports 8 for leading people."},"MR":{"score":"8","comment":"Equipment inventory was accurately tracked. The result supports 8 for managing resources."},"IU":{"score":"8","comment":"Exercise lessons were added to playbooks. The result supports 8 for improving the unit."},"HLR":{"score":"8","comment":"Technical expertise remained dependable. The result supports 8 for higher level reviewer."}},"previous2":{"EM":{"score":"8","comment":"Ninety-six events had timely escalation. The result supports 8 for executing the mission."},"LP":{"score":"7.5","comment":"Shift lead duties supported newer analysts. The result supports 7.5 for leading people."},"MR":{"score":"7.5","comment":"Inventories and audit records were maintained. The result supports 7.5 for managing resources."},"IU":{"score":"7.5","comment":"Knowledge base work improved continuity. The result supports 7.5 for improving the unit."},"HLR":{"score":"7.5","comment":"The oldest record establishes a steady baseline. The result supports 7.5 for higher level reviewer."}}},"awards":{},"decorations":[],"pdfNotes":[{"page":2,"quote":"118 priority incidents","comment":"The output is strong; compare mission scope with the other packages. SMSgt Elena Hart flagged this for discussion."}],"finalScore":"8","updatedAt":"2026-12-07T01:00:01.000Z"},{"id":"EFDP/03_SrA_Morgan_Lee.pdf","name":"03_SrA_Morgan_Lee.pdf","path":"EFDP/03_SrA_Morgan_Lee.pdf","epbs":{"current":{"EM":{"score":"7.5","comment":"Two delayed reconciliations limit the latest mission rating. The result supports 7.5 for executing the mission."},"LP":{"score":"7","comment":"Planned mentoring sessions were not completed. The result supports 7 for leading people."},"MR":{"score":"7","comment":"A corrected inventory variance needs context. The result supports 7 for managing resources."},"IU":{"score":"7","comment":"The tracking pilot has not yet demonstrated sustained results. The result supports 7 for improving the unit."},"HLR":{"score":"7","comment":"The current record identifies consistency goals. The result supports 7 for higher level reviewer."}},"previous1":{"EM":{"score":"8","comment":"Clinical supply demand was met during a staffing gap. The result supports 8 for executing the mission."},"LP":{"score":"7.5","comment":"Two junior teammates received transition support. The result supports 7.5 for leading people."},"MR":{"score":"7.5","comment":"The 420K dollar stock account had timely checks. The result supports 7.5 for managing resources."},"IU":{"score":"7.5","comment":"Reorder guidance was simplified. The result supports 7.5 for improving the unit."},"HLR":{"score":"7.5","comment":"The middle record shows adaptability. The result supports 7.5 for higher level reviewer."}},"previous2":{"EM":{"score":"9","comment":"Critical stock moved during the regional exercise. The result supports 9 for executing the mission."},"LP":{"score":"8.5","comment":"Cross-training supported team resilience. The result supports 8.5 for leading people."},"MR":{"score":"8.5","comment":"Seventy-five thousand dollars of excess inventory was recovered. The result supports 8.5 for managing resources."},"IU":{"score":"8.5","comment":"The shortage dashboard improved review time. The result supports 8.5 for improving the unit."},"HLR":{"score":"8.5","comment":"The oldest record supports strong potential. The result supports 8.5 for higher level reviewer."}}},"awards":{},"decorations":[{"name":"Air and Space Achievement Medal","score":"7.5","note":"Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 7.5."}],"pdfNotes":[{"page":2,"quote":"nominated for Airman of the Year","comment":"A nomination is not a confirmed award win; verify before weighting it. SMSgt Elena Hart flagged this for discussion."},{"page":4,"quote":"recovered 75K dollars of excess inventory","comment":"The older EPB appears stronger than the current one. SMSgt Elena Hart flagged this for discussion."}],"finalScore":"7","updatedAt":"2026-12-07T01:00:02.000Z"},{"id":"EFDP/04_SMSgt_Samira_Wells.pdf","name":"04_SMSgt_Samira_Wells.pdf","path":"EFDP/04_SMSgt_Samira_Wells.pdf","epbs":{"current":{"EM":{"score":"10","comment":"The 430-person exercise shows broad mission scope. The result supports 10 for executing the mission."},"LP":{"score":"9.5","comment":"Eighteen flight leads received scenario coaching. The result supports 9.5 for leading people."},"MR":{"score":"9.5","comment":"The 3.2M dollar risk review shows resource stewardship. The result supports 9.5 for managing resources."},"IU":{"score":"9.5","comment":"The action system closed 82% of issues in one quarter. The result supports 9.5 for improving the unit."},"HLR":{"score":"9.5","comment":"The senior rater recommended advanced assignments. The result supports 9.5 for higher level reviewer."}},"previous1":{"EM":{"score":"9.5","comment":"Eleven events were planned without missed tasking. The result supports 9.5 for executing the mission."},"LP":{"score":"9","comment":"Supervisor development had measurable completion. The result supports 9 for leading people."},"MR":{"score":"9","comment":"Contract monitoring corrected recurring gaps. The result supports 9 for managing resources."},"IU":{"score":"9","comment":"The risk dashboard aided commander decisions. The result supports 9 for improving the unit."},"HLR":{"score":"9","comment":"The previous record shows strong judgment. The result supports 9 for higher level reviewer."}},"previous2":{"EM":{"score":"9","comment":"Section operations stayed stable during transition. The result supports 9 for executing the mission."},"LP":{"score":"8.5","comment":"New officers and civilian supervisors were mentored. The result supports 8.5 for leading people."},"MR":{"score":"8.5","comment":"Accountable property passed inspection. The result supports 8.5 for managing resources."},"IU":{"score":"8.5","comment":"Continuity documents and training paths were refreshed. The result supports 8.5 for improving the unit."},"HLR":{"score":"8.5","comment":"The oldest record shows clear leadership potential. The result supports 8.5 for higher level reviewer."}}},"awards":{},"decorations":[{"name":"Meritorious Service Medal","score":"10","note":"Meritorious Service Medal is listed in the package. I considered its relevance and timing before assigning 10."},{"name":"Air and Space Commendation Medal","score":"9.5","note":"Air and Space Commendation Medal is listed in the package. I considered its relevance and timing before assigning 9.5."},{"name":"Air and Space Achievement Medal","score":"9","note":"Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 9."}],"pdfNotes":[{"page":2,"quote":"closed 82% of issues","comment":"This is a strong result, though members may differ on its weight. SMSgt Elena Hart flagged this for discussion."},{"page":1,"quote":"Meritorious Service Medal","comment":"Confirm the decoration belongs to the nominee and period under review. SMSgt Elena Hart flagged this for discussion."}],"finalScore":"9.5","updatedAt":"2026-12-07T01:00:03.000Z"}]},{"format":"efdp-board-desk","version":1,"boardType":"efdp","simulated":true,"exportedAt":"2026-12-07T01:01:30.000Z","grader":"MSgt Devin Cole","packages":[{"id":"EFDP/01_MSgt_Avery_Bennett.pdf","name":"01_MSgt_Avery_Bennett.pdf","path":"EFDP/01_MSgt_Avery_Bennett.pdf","epbs":{"current":{"EM":{"score":"10","comment":"The 43 discrepancy reduction shows mission impact. I rated this 10 for executing the mission."},"LP":{"score":"9","comment":"The 96% qualification result and commander coin show leader reach. I rated this 9 for leading people."},"MR":{"score":"9.5","comment":"The budget shift sustained 24-hour response capability. I rated this 9.5 for managing resources."},"IU":{"score":"9","comment":"The checklist was adopted outside the home unit. I rated this 9 for improving the unit."},"HLR":{"score":"9.5","comment":"The current EPB supports broader responsibility. I rated this 9.5 for higher level reviewer."}},"previous1":{"EM":{"score":"9.5","comment":"Turnover redesign reduced missed actions by 31%. I rated this 9.5 for executing the mission."},"LP":{"score":"8.5","comment":"Six team leads received targeted mentoring. I rated this 8.5 for leading people."},"MR":{"score":"9","comment":"Readiness assets were tracked without loss. I rated this 9 for managing resources."},"IU":{"score":"8.5","comment":"The squadron-wide audit tracker created repeatable value. I rated this 8.5 for improving the unit."},"HLR":{"score":"9","comment":"The earlier record shows emerging leadership. I rated this 9 for higher level reviewer."}},"previous2":{"EM":{"score":"9","comment":"Daily airfield checks met requirements. I rated this 9 for executing the mission."},"LP":{"score":"8","comment":"Three junior members received reporting training. I rated this 8 for leading people."},"MR":{"score":"8.5","comment":"Supply logs remained accurate. I rated this 8.5 for managing resources."},"IU":{"score":"8","comment":"The handoff template was a useful early improvement. I rated this 8 for improving the unit."},"HLR":{"score":"8.5","comment":"The oldest record shows a reliable foundation. I rated this 8.5 for higher level reviewer."}}},"awards":{},"decorations":[{"name":"Air and Space Commendation Medal","score":"10","note":"Air and Space Commendation Medal is listed in the package. I considered its relevance and timing before assigning 10."},{"name":"Air and Space Achievement Medal","score":"9.5","note":"Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 9.5."}],"pdfNotes":[{"page":2,"quote":"selected as NCO of the Quarter","comment":"Recognition is supported by the current EPB narrative. MSgt Devin Cole flagged this for discussion."},{"page":4,"quote":"Suggested a clearer handoff template","comment":"The older record helps show growth over time. MSgt Devin Cole flagged this for discussion."}],"finalScore":"9.5","updatedAt":"2026-12-07T01:01:00.000Z"},{"id":"EFDP/02_TSgt_Jordan_Rivera.pdf","name":"02_TSgt_Jordan_Rivera.pdf","path":"EFDP/02_TSgt_Jordan_Rivera.pdf","epbs":{"current":{"EM":{"score":"9","comment":"The 118 priority incidents show sustained technical delivery. I rated this 9 for executing the mission."},"LP":{"score":"8","comment":"The eight-person response cell shows leadership scope. I rated this 8 for leading people."},"MR":{"score":"8.5","comment":"License and equipment decisions stayed within budget. I rated this 8.5 for managing resources."},"IU":{"score":"8","comment":"Incident handoff standards improved documentation. I rated this 8 for improving the unit."},"HLR":{"score":"8.5","comment":"The current record is strong and consistent. I rated this 8.5 for higher level reviewer."}},"previous1":{"EM":{"score":"9","comment":"The 104 incident reviews met response targets. I rated this 9 for executing the mission."},"LP":{"score":"8","comment":"Four analysts had development plans. I rated this 8 for leading people."},"MR":{"score":"8.5","comment":"Equipment inventory was accurately tracked. I rated this 8.5 for managing resources."},"IU":{"score":"8","comment":"Exercise lessons were added to playbooks. I rated this 8 for improving the unit."},"HLR":{"score":"8.5","comment":"Technical expertise remained dependable. I rated this 8.5 for higher level reviewer."}},"previous2":{"EM":{"score":"8.5","comment":"Ninety-six events had timely escalation. I rated this 8.5 for executing the mission."},"LP":{"score":"7.5","comment":"Shift lead duties supported newer analysts. I rated this 7.5 for leading people."},"MR":{"score":"8","comment":"Inventories and audit records were maintained. I rated this 8 for managing resources."},"IU":{"score":"7.5","comment":"Knowledge base work improved continuity. I rated this 7.5 for improving the unit."},"HLR":{"score":"8","comment":"The oldest record establishes a steady baseline. I rated this 8 for higher level reviewer."}}},"awards":{},"decorations":[],"pdfNotes":[{"page":2,"quote":"118 priority incidents","comment":"The output is strong; compare mission scope with the other packages. MSgt Devin Cole flagged this for discussion."}],"finalScore":"8.5","updatedAt":"2026-12-07T01:01:01.000Z"},{"id":"EFDP/03_SrA_Morgan_Lee.pdf","name":"03_SrA_Morgan_Lee.pdf","path":"EFDP/03_SrA_Morgan_Lee.pdf","epbs":{"current":{"EM":{"score":"8","comment":"Two delayed reconciliations limit the latest mission rating. I rated this 8 for executing the mission."},"LP":{"score":"7","comment":"Planned mentoring sessions were not completed. I rated this 7 for leading people."},"MR":{"score":"7.5","comment":"A corrected inventory variance needs context. I rated this 7.5 for managing resources."},"IU":{"score":"7","comment":"The tracking pilot has not yet demonstrated sustained results. I rated this 7 for improving the unit."},"HLR":{"score":"7.5","comment":"The current record identifies consistency goals. I rated this 7.5 for higher level reviewer."}},"previous1":{"EM":{"score":"8.5","comment":"Clinical supply demand was met during a staffing gap. I rated this 8.5 for executing the mission."},"LP":{"score":"7.5","comment":"Two junior teammates received transition support. I rated this 7.5 for leading people."},"MR":{"score":"8","comment":"The 420K dollar stock account had timely checks. I rated this 8 for managing resources."},"IU":{"score":"7.5","comment":"Reorder guidance was simplified. I rated this 7.5 for improving the unit."},"HLR":{"score":"8","comment":"The middle record shows adaptability. I rated this 8 for higher level reviewer."}},"previous2":{"EM":{"score":"9.5","comment":"Critical stock moved during the regional exercise. I rated this 9.5 for executing the mission."},"LP":{"score":"8.5","comment":"Cross-training supported team resilience. I rated this 8.5 for leading people."},"MR":{"score":"9","comment":"Seventy-five thousand dollars of excess inventory was recovered. I rated this 9 for managing resources."},"IU":{"score":"8.5","comment":"The shortage dashboard improved review time. I rated this 8.5 for improving the unit."},"HLR":{"score":"9","comment":"The oldest record supports strong potential. I rated this 9 for higher level reviewer."}}},"awards":{},"decorations":[{"name":"Air and Space Achievement Medal","score":"7","note":"Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 7."}],"pdfNotes":[{"page":2,"quote":"nominated for Airman of the Year","comment":"A nomination is not a confirmed award win; verify before weighting it. MSgt Devin Cole flagged this for discussion."},{"page":4,"quote":"recovered 75K dollars of excess inventory","comment":"The older EPB appears stronger than the current one. MSgt Devin Cole flagged this for discussion."}],"finalScore":"6.5","updatedAt":"2026-12-07T01:01:02.000Z"},{"id":"EFDP/04_SMSgt_Samira_Wells.pdf","name":"04_SMSgt_Samira_Wells.pdf","path":"EFDP/04_SMSgt_Samira_Wells.pdf","epbs":{"current":{"EM":{"score":"10","comment":"The 430-person exercise shows broad mission scope. I rated this 10 for executing the mission."},"LP":{"score":"9.5","comment":"Eighteen flight leads received scenario coaching. I rated this 9.5 for leading people."},"MR":{"score":"10","comment":"The 3.2M dollar risk review shows resource stewardship. I rated this 10 for managing resources."},"IU":{"score":"9.5","comment":"The action system closed 82% of issues in one quarter. I rated this 9.5 for improving the unit."},"HLR":{"score":"10","comment":"The senior rater recommended advanced assignments. I rated this 10 for higher level reviewer."}},"previous1":{"EM":{"score":"10","comment":"Eleven events were planned without missed tasking. I rated this 10 for executing the mission."},"LP":{"score":"9","comment":"Supervisor development had measurable completion. I rated this 9 for leading people."},"MR":{"score":"9.5","comment":"Contract monitoring corrected recurring gaps. I rated this 9.5 for managing resources."},"IU":{"score":"9","comment":"The risk dashboard aided commander decisions. I rated this 9 for improving the unit."},"HLR":{"score":"9.5","comment":"The previous record shows strong judgment. I rated this 9.5 for higher level reviewer."}},"previous2":{"EM":{"score":"9.5","comment":"Section operations stayed stable during transition. I rated this 9.5 for executing the mission."},"LP":{"score":"8.5","comment":"New officers and civilian supervisors were mentored. I rated this 8.5 for leading people."},"MR":{"score":"9","comment":"Accountable property passed inspection. I rated this 9 for managing resources."},"IU":{"score":"8.5","comment":"Continuity documents and training paths were refreshed. I rated this 8.5 for improving the unit."},"HLR":{"score":"9","comment":"The oldest record shows clear leadership potential. I rated this 9 for higher level reviewer."}}},"awards":{},"decorations":[{"name":"Meritorious Service Medal","score":"10","note":"Meritorious Service Medal is listed in the package. I considered its relevance and timing before assigning 10."},{"name":"Air and Space Commendation Medal","score":"9.5","note":"Air and Space Commendation Medal is listed in the package. I considered its relevance and timing before assigning 9.5."},{"name":"Air and Space Achievement Medal","score":"9","note":"Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 9."}],"pdfNotes":[{"page":2,"quote":"closed 82% of issues","comment":"This is a strong result, though members may differ on its weight. MSgt Devin Cole flagged this for discussion."},{"page":1,"quote":"Meritorious Service Medal","comment":"Confirm the decoration belongs to the nominee and period under review. MSgt Devin Cole flagged this for discussion."}],"finalScore":"9.5","updatedAt":"2026-12-07T01:01:03.000Z"}]},{"format":"efdp-board-desk","version":1,"boardType":"efdp","simulated":true,"exportedAt":"2026-12-07T01:02:30.000Z","grader":"MSgt Priya Morgan","packages":[{"id":"EFDP/01_MSgt_Avery_Bennett.pdf","name":"01_MSgt_Avery_Bennett.pdf","path":"EFDP/01_MSgt_Avery_Bennett.pdf","epbs":{"current":{"EM":{"score":"9","comment":"The 43 discrepancy reduction shows mission impact. The evidence supports 9 for executing the mission."},"LP":{"score":"9","comment":"The 96% qualification result and commander coin show leader reach. The evidence supports 9 for leading people."},"MR":{"score":"8.5","comment":"The budget shift sustained 24-hour response capability. The evidence supports 8.5 for managing resources."},"IU":{"score":"8.5","comment":"The checklist was adopted outside the home unit. The evidence supports 8.5 for improving the unit."},"HLR":{"score":"9","comment":"The current EPB supports broader responsibility. The evidence supports 9 for higher level reviewer."}},"previous1":{"EM":{"score":"8.5","comment":"Turnover redesign reduced missed actions by 31%. The evidence supports 8.5 for executing the mission."},"LP":{"score":"8.5","comment":"Six team leads received targeted mentoring. The evidence supports 8.5 for leading people."},"MR":{"score":"8","comment":"Readiness assets were tracked without loss. The evidence supports 8 for managing resources."},"IU":{"score":"8","comment":"The squadron-wide audit tracker created repeatable value. The evidence supports 8 for improving the unit."},"HLR":{"score":"8.5","comment":"The earlier record shows emerging leadership. The evidence supports 8.5 for higher level reviewer."}},"previous2":{"EM":{"score":"8","comment":"Daily airfield checks met requirements. The evidence supports 8 for executing the mission."},"LP":{"score":"8","comment":"Three junior members received reporting training. The evidence supports 8 for leading people."},"MR":{"score":"7.5","comment":"Supply logs remained accurate. The evidence supports 7.5 for managing resources."},"IU":{"score":"7.5","comment":"The handoff template was a useful early improvement. The evidence supports 7.5 for improving the unit."},"HLR":{"score":"8","comment":"The oldest record shows a reliable foundation. The evidence supports 8 for higher level reviewer."}}},"awards":{},"decorations":[{"name":"Air and Space Commendation Medal","score":"9","note":"Air and Space Commendation Medal is listed in the package. I considered its relevance and timing before assigning 9."},{"name":"Air and Space Achievement Medal","score":"8.5","note":"Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 8.5."}],"pdfNotes":[{"page":2,"quote":"selected as NCO of the Quarter","comment":"Recognition is supported by the current EPB narrative. MSgt Priya Morgan flagged this for discussion."},{"page":4,"quote":"Suggested a clearer handoff template","comment":"The older record helps show growth over time. MSgt Priya Morgan flagged this for discussion."}],"finalScore":"8.5","updatedAt":"2026-12-07T01:02:00.000Z"},{"id":"EFDP/02_TSgt_Jordan_Rivera.pdf","name":"02_TSgt_Jordan_Rivera.pdf","path":"EFDP/02_TSgt_Jordan_Rivera.pdf","epbs":{"current":{"EM":{"score":"8","comment":"The 118 priority incidents show sustained technical delivery. The evidence supports 8 for executing the mission."},"LP":{"score":"8","comment":"The eight-person response cell shows leadership scope. The evidence supports 8 for leading people."},"MR":{"score":"7.5","comment":"License and equipment decisions stayed within budget. The evidence supports 7.5 for managing resources."},"IU":{"score":"7.5","comment":"Incident handoff standards improved documentation. The evidence supports 7.5 for improving the unit."},"HLR":{"score":"8","comment":"The current record is strong and consistent. The evidence supports 8 for higher level reviewer."}},"previous1":{"EM":{"score":"8","comment":"The 104 incident reviews met response targets. The evidence supports 8 for executing the mission."},"LP":{"score":"8","comment":"Four analysts had development plans. The evidence supports 8 for leading people."},"MR":{"score":"7.5","comment":"Equipment inventory was accurately tracked. The evidence supports 7.5 for managing resources."},"IU":{"score":"7.5","comment":"Exercise lessons were added to playbooks. The evidence supports 7.5 for improving the unit."},"HLR":{"score":"8","comment":"Technical expertise remained dependable. The evidence supports 8 for higher level reviewer."}},"previous2":{"EM":{"score":"7.5","comment":"Ninety-six events had timely escalation. The evidence supports 7.5 for executing the mission."},"LP":{"score":"7.5","comment":"Shift lead duties supported newer analysts. The evidence supports 7.5 for leading people."},"MR":{"score":"7","comment":"Inventories and audit records were maintained. The evidence supports 7 for managing resources."},"IU":{"score":"7","comment":"Knowledge base work improved continuity. The evidence supports 7 for improving the unit."},"HLR":{"score":"7.5","comment":"The oldest record establishes a steady baseline. The evidence supports 7.5 for higher level reviewer."}}},"awards":{},"decorations":[],"pdfNotes":[{"page":2,"quote":"118 priority incidents","comment":"The output is strong; compare mission scope with the other packages. MSgt Priya Morgan flagged this for discussion."}],"finalScore":"8","updatedAt":"2026-12-07T01:02:01.000Z"},{"id":"EFDP/03_SrA_Morgan_Lee.pdf","name":"03_SrA_Morgan_Lee.pdf","path":"EFDP/03_SrA_Morgan_Lee.pdf","epbs":{"current":{"EM":{"score":"7","comment":"Two delayed reconciliations limit the latest mission rating. The evidence supports 7 for executing the mission."},"LP":{"score":"7","comment":"Planned mentoring sessions were not completed. The evidence supports 7 for leading people."},"MR":{"score":"6.5","comment":"A corrected inventory variance needs context. The evidence supports 6.5 for managing resources."},"IU":{"score":"6.5","comment":"The tracking pilot has not yet demonstrated sustained results. The evidence supports 6.5 for improving the unit."},"HLR":{"score":"7","comment":"The current record identifies consistency goals. The evidence supports 7 for higher level reviewer."}},"previous1":{"EM":{"score":"7.5","comment":"Clinical supply demand was met during a staffing gap. The evidence supports 7.5 for executing the mission."},"LP":{"score":"7.5","comment":"Two junior teammates received transition support. The evidence supports 7.5 for leading people."},"MR":{"score":"7","comment":"The 420K dollar stock account had timely checks. The evidence supports 7 for managing resources."},"IU":{"score":"7","comment":"Reorder guidance was simplified. The evidence supports 7 for improving the unit."},"HLR":{"score":"7.5","comment":"The middle record shows adaptability. The evidence supports 7.5 for higher level reviewer."}},"previous2":{"EM":{"score":"8.5","comment":"Critical stock moved during the regional exercise. The evidence supports 8.5 for executing the mission."},"LP":{"score":"8.5","comment":"Cross-training supported team resilience. The evidence supports 8.5 for leading people."},"MR":{"score":"8","comment":"Seventy-five thousand dollars of excess inventory was recovered. The evidence supports 8 for managing resources."},"IU":{"score":"8","comment":"The shortage dashboard improved review time. The evidence supports 8 for improving the unit."},"HLR":{"score":"8.5","comment":"The oldest record supports strong potential. The evidence supports 8.5 for higher level reviewer."}}},"awards":{},"decorations":[{"name":"Air and Space Achievement Medal","score":"9","note":"Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 9."}],"pdfNotes":[{"page":2,"quote":"nominated for Airman of the Year","comment":"A nomination is not a confirmed award win; verify before weighting it. MSgt Priya Morgan flagged this for discussion."},{"page":4,"quote":"recovered 75K dollars of excess inventory","comment":"The older EPB appears stronger than the current one. MSgt Priya Morgan flagged this for discussion."}],"finalScore":"8.5","updatedAt":"2026-12-07T01:02:02.000Z"},{"id":"EFDP/04_SMSgt_Samira_Wells.pdf","name":"04_SMSgt_Samira_Wells.pdf","path":"EFDP/04_SMSgt_Samira_Wells.pdf","epbs":{"current":{"EM":{"score":"9.5","comment":"The 430-person exercise shows broad mission scope. The evidence supports 9.5 for executing the mission."},"LP":{"score":"9.5","comment":"Eighteen flight leads received scenario coaching. The evidence supports 9.5 for leading people."},"MR":{"score":"9","comment":"The 3.2M dollar risk review shows resource stewardship. The evidence supports 9 for managing resources."},"IU":{"score":"9","comment":"The action system closed 82% of issues in one quarter. The evidence supports 9 for improving the unit."},"HLR":{"score":"9.5","comment":"The senior rater recommended advanced assignments. The evidence supports 9.5 for higher level reviewer."}},"previous1":{"EM":{"score":"9","comment":"Eleven events were planned without missed tasking. The evidence supports 9 for executing the mission."},"LP":{"score":"9","comment":"Supervisor development had measurable completion. The evidence supports 9 for leading people."},"MR":{"score":"8.5","comment":"Contract monitoring corrected recurring gaps. The evidence supports 8.5 for managing resources."},"IU":{"score":"8.5","comment":"The risk dashboard aided commander decisions. The evidence supports 8.5 for improving the unit."},"HLR":{"score":"9","comment":"The previous record shows strong judgment. The evidence supports 9 for higher level reviewer."}},"previous2":{"EM":{"score":"8.5","comment":"Section operations stayed stable during transition. The evidence supports 8.5 for executing the mission."},"LP":{"score":"8.5","comment":"New officers and civilian supervisors were mentored. The evidence supports 8.5 for leading people."},"MR":{"score":"8","comment":"Accountable property passed inspection. The evidence supports 8 for managing resources."},"IU":{"score":"8","comment":"Continuity documents and training paths were refreshed. The evidence supports 8 for improving the unit."},"HLR":{"score":"8.5","comment":"The oldest record shows clear leadership potential. The evidence supports 8.5 for higher level reviewer."}}},"awards":{},"decorations":[{"name":"Meritorious Service Medal","score":"8.5","note":"Meritorious Service Medal is listed in the package. I considered its relevance and timing before assigning 8.5."},{"name":"Air and Space Commendation Medal","score":"8","note":"Air and Space Commendation Medal is listed in the package. I considered its relevance and timing before assigning 8."},{"name":"Air and Space Achievement Medal","score":"7.5","note":"Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 7.5."}],"pdfNotes":[{"page":2,"quote":"closed 82% of issues","comment":"This is a strong result, though members may differ on its weight. MSgt Priya Morgan flagged this for discussion."},{"page":1,"quote":"Meritorious Service Medal","comment":"Confirm the decoration belongs to the nominee and period under review. MSgt Priya Morgan flagged this for discussion."}],"finalScore":"8","updatedAt":"2026-12-07T01:02:03.000Z"}]},{"format":"efdp-board-desk","version":1,"boardType":"efdp","simulated":true,"exportedAt":"2026-12-07T01:03:30.000Z","grader":"TSgt Riley Brooks","packages":[{"id":"EFDP/01_MSgt_Avery_Bennett.pdf","name":"01_MSgt_Avery_Bennett.pdf","path":"EFDP/01_MSgt_Avery_Bennett.pdf","epbs":{"current":{"EM":{"score":"9.5","comment":"The 43 discrepancy reduction shows mission impact. I weighed this at 9.5 for executing the mission."},"LP":{"score":"9.5","comment":"The 96% qualification result and commander coin show leader reach. I weighed this at 9.5 for leading people."},"MR":{"score":"9","comment":"The budget shift sustained 24-hour response capability. I weighed this at 9 for managing resources."},"IU":{"score":"9.5","comment":"The checklist was adopted outside the home unit. I weighed this at 9.5 for improving the unit."},"HLR":{"score":"9","comment":"The current EPB supports broader responsibility. I weighed this at 9 for higher level reviewer."}},"previous1":{"EM":{"score":"9","comment":"Turnover redesign reduced missed actions by 31%. I weighed this at 9 for executing the mission."},"LP":{"score":"9","comment":"Six team leads received targeted mentoring. I weighed this at 9 for leading people."},"MR":{"score":"8.5","comment":"Readiness assets were tracked without loss. I weighed this at 8.5 for managing resources."},"IU":{"score":"9","comment":"The squadron-wide audit tracker created repeatable value. I weighed this at 9 for improving the unit."},"HLR":{"score":"8.5","comment":"The earlier record shows emerging leadership. I weighed this at 8.5 for higher level reviewer."}},"previous2":{"EM":{"score":"8.5","comment":"Daily airfield checks met requirements. I weighed this at 8.5 for executing the mission."},"LP":{"score":"8.5","comment":"Three junior members received reporting training. I weighed this at 8.5 for leading people."},"MR":{"score":"8","comment":"Supply logs remained accurate. I weighed this at 8 for managing resources."},"IU":{"score":"8.5","comment":"The handoff template was a useful early improvement. I weighed this at 8.5 for improving the unit."},"HLR":{"score":"8","comment":"The oldest record shows a reliable foundation. I weighed this at 8 for higher level reviewer."}}},"awards":{},"decorations":[{"name":"Air and Space Commendation Medal","score":"9.5","note":"Air and Space Commendation Medal is listed in the package. I considered its relevance and timing before assigning 9.5."},{"name":"Air and Space Achievement Medal","score":"9","note":"Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 9."}],"pdfNotes":[{"page":2,"quote":"selected as NCO of the Quarter","comment":"Recognition is supported by the current EPB narrative. TSgt Riley Brooks flagged this for discussion."},{"page":4,"quote":"Suggested a clearer handoff template","comment":"The older record helps show growth over time. TSgt Riley Brooks flagged this for discussion."}],"finalScore":"9","updatedAt":"2026-12-07T01:03:00.000Z"},{"id":"EFDP/02_TSgt_Jordan_Rivera.pdf","name":"02_TSgt_Jordan_Rivera.pdf","path":"EFDP/02_TSgt_Jordan_Rivera.pdf","epbs":{"current":{"EM":{"score":"8.5","comment":"The 118 priority incidents show sustained technical delivery. I weighed this at 8.5 for executing the mission."},"LP":{"score":"8.5","comment":"The eight-person response cell shows leadership scope. I weighed this at 8.5 for leading people."},"MR":{"score":"8","comment":"License and equipment decisions stayed within budget. I weighed this at 8 for managing resources."},"IU":{"score":"8.5","comment":"Incident handoff standards improved documentation. I weighed this at 8.5 for improving the unit."},"HLR":{"score":"8","comment":"The current record is strong and consistent. I weighed this at 8 for higher level reviewer."}},"previous1":{"EM":{"score":"8.5","comment":"The 104 incident reviews met response targets. I weighed this at 8.5 for executing the mission."},"LP":{"score":"8.5","comment":"Four analysts had development plans. I weighed this at 8.5 for leading people."},"MR":{"score":"8","comment":"Equipment inventory was accurately tracked. I weighed this at 8 for managing resources."},"IU":{"score":"8.5","comment":"Exercise lessons were added to playbooks. I weighed this at 8.5 for improving the unit."},"HLR":{"score":"8","comment":"Technical expertise remained dependable. I weighed this at 8 for higher level reviewer."}},"previous2":{"EM":{"score":"8","comment":"Ninety-six events had timely escalation. I weighed this at 8 for executing the mission."},"LP":{"score":"8","comment":"Shift lead duties supported newer analysts. I weighed this at 8 for leading people."},"MR":{"score":"7.5","comment":"Inventories and audit records were maintained. I weighed this at 7.5 for managing resources."},"IU":{"score":"8","comment":"Knowledge base work improved continuity. I weighed this at 8 for improving the unit."},"HLR":{"score":"7.5","comment":"The oldest record establishes a steady baseline. I weighed this at 7.5 for higher level reviewer."}}},"awards":{},"decorations":[],"pdfNotes":[{"page":2,"quote":"118 priority incidents","comment":"The output is strong; compare mission scope with the other packages. TSgt Riley Brooks flagged this for discussion."}],"finalScore":"8","updatedAt":"2026-12-07T01:03:01.000Z"},{"id":"EFDP/03_SrA_Morgan_Lee.pdf","name":"03_SrA_Morgan_Lee.pdf","path":"EFDP/03_SrA_Morgan_Lee.pdf","epbs":{"current":{"EM":{"score":"7.5","comment":"Two delayed reconciliations limit the latest mission rating. I weighed this at 7.5 for executing the mission."},"LP":{"score":"7.5","comment":"Planned mentoring sessions were not completed. I weighed this at 7.5 for leading people."},"MR":{"score":"7","comment":"A corrected inventory variance needs context. I weighed this at 7 for managing resources."},"IU":{"score":"7.5","comment":"The tracking pilot has not yet demonstrated sustained results. I weighed this at 7.5 for improving the unit."},"HLR":{"score":"7","comment":"The current record identifies consistency goals. I weighed this at 7 for higher level reviewer."}},"previous1":{"EM":{"score":"8","comment":"Clinical supply demand was met during a staffing gap. I weighed this at 8 for executing the mission."},"LP":{"score":"8","comment":"Two junior teammates received transition support. I weighed this at 8 for leading people."},"MR":{"score":"7.5","comment":"The 420K dollar stock account had timely checks. I weighed this at 7.5 for managing resources."},"IU":{"score":"8","comment":"Reorder guidance was simplified. I weighed this at 8 for improving the unit."},"HLR":{"score":"7.5","comment":"The middle record shows adaptability. I weighed this at 7.5 for higher level reviewer."}},"previous2":{"EM":{"score":"9","comment":"Critical stock moved during the regional exercise. I weighed this at 9 for executing the mission."},"LP":{"score":"9","comment":"Cross-training supported team resilience. I weighed this at 9 for leading people."},"MR":{"score":"8.5","comment":"Seventy-five thousand dollars of excess inventory was recovered. I weighed this at 8.5 for managing resources."},"IU":{"score":"9","comment":"The shortage dashboard improved review time. I weighed this at 9 for improving the unit."},"HLR":{"score":"8.5","comment":"The oldest record supports strong potential. I weighed this at 8.5 for higher level reviewer."}}},"awards":{},"decorations":[{"name":"Air and Space Achievement Medal","score":"7.5","note":"Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 7.5."}],"pdfNotes":[{"page":2,"quote":"nominated for Airman of the Year","comment":"A nomination is not a confirmed award win; verify before weighting it. TSgt Riley Brooks flagged this for discussion."},{"page":4,"quote":"recovered 75K dollars of excess inventory","comment":"The older EPB appears stronger than the current one. TSgt Riley Brooks flagged this for discussion."}],"finalScore":"7","updatedAt":"2026-12-07T01:03:02.000Z"},{"id":"EFDP/04_SMSgt_Samira_Wells.pdf","name":"04_SMSgt_Samira_Wells.pdf","path":"EFDP/04_SMSgt_Samira_Wells.pdf","epbs":{"current":{"EM":{"score":"10","comment":"The 430-person exercise shows broad mission scope. I weighed this at 10 for executing the mission."},"LP":{"score":"10","comment":"Eighteen flight leads received scenario coaching. I weighed this at 10 for leading people."},"MR":{"score":"9.5","comment":"The 3.2M dollar risk review shows resource stewardship. I weighed this at 9.5 for managing resources."},"IU":{"score":"10","comment":"The action system closed 82% of issues in one quarter. I weighed this at 10 for improving the unit."},"HLR":{"score":"9.5","comment":"The senior rater recommended advanced assignments. I weighed this at 9.5 for higher level reviewer."}},"previous1":{"EM":{"score":"9.5","comment":"Eleven events were planned without missed tasking. I weighed this at 9.5 for executing the mission."},"LP":{"score":"9.5","comment":"Supervisor development had measurable completion. I weighed this at 9.5 for leading people."},"MR":{"score":"9","comment":"Contract monitoring corrected recurring gaps. I weighed this at 9 for managing resources."},"IU":{"score":"9.5","comment":"The risk dashboard aided commander decisions. I weighed this at 9.5 for improving the unit."},"HLR":{"score":"9","comment":"The previous record shows strong judgment. I weighed this at 9 for higher level reviewer."}},"previous2":{"EM":{"score":"9","comment":"Section operations stayed stable during transition. I weighed this at 9 for executing the mission."},"LP":{"score":"9","comment":"New officers and civilian supervisors were mentored. I weighed this at 9 for leading people."},"MR":{"score":"8.5","comment":"Accountable property passed inspection. I weighed this at 8.5 for managing resources."},"IU":{"score":"9","comment":"Continuity documents and training paths were refreshed. I weighed this at 9 for improving the unit."},"HLR":{"score":"8.5","comment":"The oldest record shows clear leadership potential. I weighed this at 8.5 for higher level reviewer."}}},"awards":{},"decorations":[{"name":"Meritorious Service Medal","score":"10","note":"Meritorious Service Medal is listed in the package. I considered its relevance and timing before assigning 10."},{"name":"Air and Space Commendation Medal","score":"10","note":"Air and Space Commendation Medal is listed in the package. I considered its relevance and timing before assigning 10."},{"name":"Air and Space Achievement Medal","score":"9.5","note":"Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 9.5."}],"pdfNotes":[{"page":2,"quote":"closed 82% of issues","comment":"This is a strong result, though members may differ on its weight. TSgt Riley Brooks flagged this for discussion."},{"page":1,"quote":"Meritorious Service Medal","comment":"Confirm the decoration belongs to the nominee and period under review. TSgt Riley Brooks flagged this for discussion."}],"finalScore":"10","updatedAt":"2026-12-07T01:03:03.000Z"}]},{"format":"efdp-board-desk","version":1,"boardType":"efdp","simulated":true,"exportedAt":"2026-12-07T01:04:30.000Z","grader":"SMSgt Taylor Reed","packages":[{"id":"EFDP/01_MSgt_Avery_Bennett.pdf","name":"01_MSgt_Avery_Bennett.pdf","path":"EFDP/01_MSgt_Avery_Bennett.pdf","epbs":{"current":{"EM":{"score":"10","comment":"The 43 discrepancy reduction shows mission impact. I placed this at 10 for executing the mission."},"LP":{"score":"8.5","comment":"The 96% qualification result and commander coin show leader reach. I placed this at 8.5 for leading people."},"MR":{"score":"9","comment":"The budget shift sustained 24-hour response capability. I placed this at 9 for managing resources."},"IU":{"score":"9","comment":"The checklist was adopted outside the home unit. I placed this at 9 for improving the unit."},"HLR":{"score":"9.5","comment":"The current EPB supports broader responsibility. I placed this at 9.5 for higher level reviewer."}},"previous1":{"EM":{"score":"9.5","comment":"Turnover redesign reduced missed actions by 31%. I placed this at 9.5 for executing the mission."},"LP":{"score":"8","comment":"Six team leads received targeted mentoring. I placed this at 8 for leading people."},"MR":{"score":"8.5","comment":"Readiness assets were tracked without loss. I placed this at 8.5 for managing resources."},"IU":{"score":"8.5","comment":"The squadron-wide audit tracker created repeatable value. I placed this at 8.5 for improving the unit."},"HLR":{"score":"9","comment":"The earlier record shows emerging leadership. I placed this at 9 for higher level reviewer."}},"previous2":{"EM":{"score":"9","comment":"Daily airfield checks met requirements. I placed this at 9 for executing the mission."},"LP":{"score":"7.5","comment":"Three junior members received reporting training. I placed this at 7.5 for leading people."},"MR":{"score":"8","comment":"Supply logs remained accurate. I placed this at 8 for managing resources."},"IU":{"score":"8","comment":"The handoff template was a useful early improvement. I placed this at 8 for improving the unit."},"HLR":{"score":"8.5","comment":"The oldest record shows a reliable foundation. I placed this at 8.5 for higher level reviewer."}}},"awards":{},"decorations":[{"name":"Air and Space Commendation Medal","score":"9.5","note":"Air and Space Commendation Medal is listed in the package. I considered its relevance and timing before assigning 9.5."},{"name":"Air and Space Achievement Medal","score":"9","note":"Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 9."}],"pdfNotes":[{"page":2,"quote":"selected as NCO of the Quarter","comment":"Recognition is supported by the current EPB narrative. SMSgt Taylor Reed flagged this for discussion."},{"page":4,"quote":"Suggested a clearer handoff template","comment":"The older record helps show growth over time. SMSgt Taylor Reed flagged this for discussion."}],"finalScore":"9","updatedAt":"2026-12-07T01:04:00.000Z"},{"id":"EFDP/02_TSgt_Jordan_Rivera.pdf","name":"02_TSgt_Jordan_Rivera.pdf","path":"EFDP/02_TSgt_Jordan_Rivera.pdf","epbs":{"current":{"EM":{"score":"9","comment":"The 118 priority incidents show sustained technical delivery. I placed this at 9 for executing the mission."},"LP":{"score":"7.5","comment":"The eight-person response cell shows leadership scope. I placed this at 7.5 for leading people."},"MR":{"score":"8","comment":"License and equipment decisions stayed within budget. I placed this at 8 for managing resources."},"IU":{"score":"8","comment":"Incident handoff standards improved documentation. I placed this at 8 for improving the unit."},"HLR":{"score":"8.5","comment":"The current record is strong and consistent. I placed this at 8.5 for higher level reviewer."}},"previous1":{"EM":{"score":"9","comment":"The 104 incident reviews met response targets. I placed this at 9 for executing the mission."},"LP":{"score":"7.5","comment":"Four analysts had development plans. I placed this at 7.5 for leading people."},"MR":{"score":"8","comment":"Equipment inventory was accurately tracked. I placed this at 8 for managing resources."},"IU":{"score":"8","comment":"Exercise lessons were added to playbooks. I placed this at 8 for improving the unit."},"HLR":{"score":"8.5","comment":"Technical expertise remained dependable. I placed this at 8.5 for higher level reviewer."}},"previous2":{"EM":{"score":"8.5","comment":"Ninety-six events had timely escalation. I placed this at 8.5 for executing the mission."},"LP":{"score":"7","comment":"Shift lead duties supported newer analysts. I placed this at 7 for leading people."},"MR":{"score":"7.5","comment":"Inventories and audit records were maintained. I placed this at 7.5 for managing resources."},"IU":{"score":"7.5","comment":"Knowledge base work improved continuity. I placed this at 7.5 for improving the unit."},"HLR":{"score":"8","comment":"The oldest record establishes a steady baseline. I placed this at 8 for higher level reviewer."}}},"awards":{},"decorations":[],"pdfNotes":[{"page":2,"quote":"118 priority incidents","comment":"The output is strong; compare mission scope with the other packages. SMSgt Taylor Reed flagged this for discussion."}],"finalScore":"8.5","updatedAt":"2026-12-07T01:04:01.000Z"},{"id":"EFDP/03_SrA_Morgan_Lee.pdf","name":"03_SrA_Morgan_Lee.pdf","path":"EFDP/03_SrA_Morgan_Lee.pdf","epbs":{"current":{"EM":{"score":"8","comment":"Two delayed reconciliations limit the latest mission rating. I placed this at 8 for executing the mission."},"LP":{"score":"6.5","comment":"Planned mentoring sessions were not completed. I placed this at 6.5 for leading people."},"MR":{"score":"7","comment":"A corrected inventory variance needs context. I placed this at 7 for managing resources."},"IU":{"score":"7","comment":"The tracking pilot has not yet demonstrated sustained results. I placed this at 7 for improving the unit."},"HLR":{"score":"7.5","comment":"The current record identifies consistency goals. I placed this at 7.5 for higher level reviewer."}},"previous1":{"EM":{"score":"8.5","comment":"Clinical supply demand was met during a staffing gap. I placed this at 8.5 for executing the mission."},"LP":{"score":"7","comment":"Two junior teammates received transition support. I placed this at 7 for leading people."},"MR":{"score":"7.5","comment":"The 420K dollar stock account had timely checks. I placed this at 7.5 for managing resources."},"IU":{"score":"7.5","comment":"Reorder guidance was simplified. I placed this at 7.5 for improving the unit."},"HLR":{"score":"8","comment":"The middle record shows adaptability. I placed this at 8 for higher level reviewer."}},"previous2":{"EM":{"score":"9.5","comment":"Critical stock moved during the regional exercise. I placed this at 9.5 for executing the mission."},"LP":{"score":"8","comment":"Cross-training supported team resilience. I placed this at 8 for leading people."},"MR":{"score":"8.5","comment":"Seventy-five thousand dollars of excess inventory was recovered. I placed this at 8.5 for managing resources."},"IU":{"score":"8.5","comment":"The shortage dashboard improved review time. I placed this at 8.5 for improving the unit."},"HLR":{"score":"9","comment":"The oldest record supports strong potential. I placed this at 9 for higher level reviewer."}}},"awards":{},"decorations":[{"name":"Air and Space Achievement Medal","score":"8","note":"Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 8."}],"pdfNotes":[{"page":2,"quote":"nominated for Airman of the Year","comment":"A nomination is not a confirmed award win; verify before weighting it. SMSgt Taylor Reed flagged this for discussion."},{"page":4,"quote":"recovered 75K dollars of excess inventory","comment":"The older EPB appears stronger than the current one. SMSgt Taylor Reed flagged this for discussion."}],"finalScore":"7.5","updatedAt":"2026-12-07T01:04:02.000Z"},{"id":"EFDP/04_SMSgt_Samira_Wells.pdf","name":"04_SMSgt_Samira_Wells.pdf","path":"EFDP/04_SMSgt_Samira_Wells.pdf","epbs":{"current":{"EM":{"score":"10","comment":"The 430-person exercise shows broad mission scope. I placed this at 10 for executing the mission."},"LP":{"score":"9","comment":"Eighteen flight leads received scenario coaching. I placed this at 9 for leading people."},"MR":{"score":"9.5","comment":"The 3.2M dollar risk review shows resource stewardship. I placed this at 9.5 for managing resources."},"IU":{"score":"9.5","comment":"The action system closed 82% of issues in one quarter. I placed this at 9.5 for improving the unit."},"HLR":{"score":"10","comment":"The senior rater recommended advanced assignments. I placed this at 10 for higher level reviewer."}},"previous1":{"EM":{"score":"10","comment":"Eleven events were planned without missed tasking. I placed this at 10 for executing the mission."},"LP":{"score":"8.5","comment":"Supervisor development had measurable completion. I placed this at 8.5 for leading people."},"MR":{"score":"9","comment":"Contract monitoring corrected recurring gaps. I placed this at 9 for managing resources."},"IU":{"score":"9","comment":"The risk dashboard aided commander decisions. I placed this at 9 for improving the unit."},"HLR":{"score":"9.5","comment":"The previous record shows strong judgment. I placed this at 9.5 for higher level reviewer."}},"previous2":{"EM":{"score":"9.5","comment":"Section operations stayed stable during transition. I placed this at 9.5 for executing the mission."},"LP":{"score":"8","comment":"New officers and civilian supervisors were mentored. I placed this at 8 for leading people."},"MR":{"score":"8.5","comment":"Accountable property passed inspection. I placed this at 8.5 for managing resources."},"IU":{"score":"8.5","comment":"Continuity documents and training paths were refreshed. I placed this at 8.5 for improving the unit."},"HLR":{"score":"9","comment":"The oldest record shows clear leadership potential. I placed this at 9 for higher level reviewer."}}},"awards":{},"decorations":[{"name":"Meritorious Service Medal","score":"9.5","note":"Meritorious Service Medal is listed in the package. I considered its relevance and timing before assigning 9.5."},{"name":"Air and Space Commendation Medal","score":"9","note":"Air and Space Commendation Medal is listed in the package. I considered its relevance and timing before assigning 9."},{"name":"Air and Space Achievement Medal","score":"8.5","note":"Air and Space Achievement Medal is listed in the package. I considered its relevance and timing before assigning 8.5."}],"pdfNotes":[{"page":2,"quote":"closed 82% of issues","comment":"This is a strong result, though members may differ on its weight. SMSgt Taylor Reed flagged this for discussion."},{"page":1,"quote":"Meritorious Service Medal","comment":"Confirm the decoration belongs to the nominee and period under review. SMSgt Taylor Reed flagged this for discussion."}],"finalScore":"9","updatedAt":"2026-12-07T01:04:03.000Z"}]}];
+/* Fictional practice exports using the current scorecard. */
+window.BOARD_DEMO_REPORTS = [
+  {
+    "format": "efdp-board-desk",
+    "version": 2,
+    "boardType": "efdp",
+    "simulated": true,
+    "exportedAt": "2026-12-07T18:00:00.000Z",
+    "grader": "SMSgt Morgan Ellis",
+    "packages": [
+      {
+        "id": "EFDP/01_MSgt_Avery_Bennett.pdf",
+        "path": "EFDP/01_MSgt_Avery_Bennett.pdf",
+        "name": "01_MSgt_Avery_Bennett.pdf",
+        "finalScore": 8.0,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 8.5,
+              "comment": "The flight reduced repeat maintenance calls by tracking the most common faults. Clarify the baseline so readers can verify the impact."
+            },
+            "LP": {
+              "score": 8.5,
+              "comment": "Two new leads took over shift briefings after coached practice. Show how the result held up after you handed it off."
+            },
+            "MR": {
+              "score": 8,
+              "comment": "A shared inventory log reduced duplicate requests. Include who benefited and how you measured the result."
+            },
+            "IU": {
+              "score": 9,
+              "comment": "The handoff checklist was adopted across two shifts. Describe your own role and the scope of the work."
+            },
+            "HLR": {
+              "score": 9.0,
+              "comment": "The reviewer cites sustained performance across the reporting period. Add one example that connects the work to unit readiness."
+            }
+          },
+          "previous1": {
+            "narrative": "Expanded from shop execution to coordinating work across shifts. Clarify the baseline so readers can verify the impact."
+          },
+          "previous2": {
+            "narrative": "Established a record of reliable production and began coaching peers. Show how the result held up after you handed it off."
+          }
+        },
+        "decorations": [
+          {
+            "name": "Air and Space Achievement Medal",
+            "note": "The citation supports the sustained impact described in the package."
+          }
+        ],
+        "packageNote": "Strong package overall. Connect the handoff improvements to readiness."
+      },
+      {
+        "id": "EFDP/02_TSgt_Jordan_Rivera.pdf",
+        "path": "EFDP/02_TSgt_Jordan_Rivera.pdf",
+        "name": "02_TSgt_Jordan_Rivera.pdf",
+        "finalScore": 7.5,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 7.5,
+              "comment": "Training recovery restored three overdue qualifications. Clarify the baseline so readers can verify the impact."
+            },
+            "LP": {
+              "score": 7.5,
+              "comment": "Peer coaching is clear, but the record gives little detail on trainee outcomes. Show how the result held up after you handed it off."
+            },
+            "MR": {
+              "score": 9,
+              "comment": "The scheduling change cut overtime during a short staffing period. Include who benefited and how you measured the result."
+            },
+            "IU": {
+              "score": 7.5,
+              "comment": "The check-in process improved, but adoption outside the shop is unclear. Describe your own role and the scope of the work."
+            },
+            "HLR": {
+              "score": 8.5,
+              "comment": "The endorsement supports increased responsibility with more evidence of scope. Add one example that connects the work to unit readiness."
+            }
+          },
+          "previous1": {
+            "narrative": "Showed progress in scheduling and training recovery. Clarify the baseline so readers can verify the impact."
+          },
+          "previous2": {
+            "narrative": "Performed well in assigned duties and showed early initiative in training. Show how the result held up after you handed it off."
+          }
+        },
+        "decorations": [],
+        "packageNote": "Most persuasive when the impact is quantified. Build out the leadership story."
+      },
+      {
+        "id": "EFDP/03_SrA_Morgan_Lee.pdf",
+        "path": "EFDP/03_SrA_Morgan_Lee.pdf",
+        "name": "03_SrA_Morgan_Lee.pdf",
+        "finalScore": 6.5,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 6.5,
+              "comment": "Completed recurring inspections on time. Show what changed because of the work. Clarify the baseline so readers can verify the impact."
+            },
+            "LP": {
+              "score": 7,
+              "comment": "Led a small team. Identify who developed and what they can do independently now. Show how the result held up after you handed it off."
+            },
+            "MR": {
+              "score": 7.5,
+              "comment": "Tracked supplies accurately. Add the size of the account or savings. Include who benefited and how you measured the result."
+            },
+            "IU": {
+              "score": 7,
+              "comment": "Suggested a checklist. Document adoption and results. Describe your own role and the scope of the work."
+            },
+            "HLR": {
+              "score": 7.5,
+              "comment": "The reviewer describes reliable performance. Add a specific example of readiness. Add one example that connects the work to unit readiness."
+            }
+          },
+          "previous1": {
+            "narrative": "Built reliability in daily duties and began taking on team tasks. Clarify the baseline so readers can verify the impact."
+          },
+          "previous2": {
+            "narrative": "Built a solid technical foundation and met the shop standard. Show how the result held up after you handed it off."
+          }
+        },
+        "decorations": [],
+        "packageNote": "Reliable performance. The next package needs clearer evidence of initiative and results."
+      },
+      {
+        "id": "EFDP/04_SMSgt_Samira_Wells.pdf",
+        "path": "EFDP/04_SMSgt_Samira_Wells.pdf",
+        "name": "04_SMSgt_Samira_Wells.pdf",
+        "finalScore": 9.0,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 9.0,
+              "comment": "A cross-shop repair campaign returned multiple assets to service. Clarify the baseline so readers can verify the impact."
+            },
+            "LP": {
+              "score": 9.5,
+              "comment": "Developed supervisors who now lead training independently. Show how the result held up after you handed it off."
+            },
+            "MR": {
+              "score": 8.5,
+              "comment": "Balanced on-hand spares across three teams to keep work moving. Include who benefited and how you measured the result."
+            },
+            "IU": {
+              "score": 9.5,
+              "comment": "Built a recurring review that caught errors before release. Describe your own role and the scope of the work."
+            },
+            "HLR": {
+              "score": 10.0,
+              "comment": "The endorsement connects repeated results to readiness for broader responsibility. Add one example that connects the work to unit readiness."
+            }
+          },
+          "previous1": {
+            "narrative": "Sustained results while taking on work beyond the immediate shop. Clarify the baseline so readers can verify the impact."
+          },
+          "previous2": {
+            "narrative": "Demonstrated consistent technical results before expanding into leadership. Show how the result held up after you handed it off."
+          }
+        },
+        "decorations": [
+          {
+            "name": "Air and Space Achievement Medal",
+            "note": "The citation supports the sustained impact described in the package."
+          }
+        ],
+        "packageNote": "Strong record of leading across shops. Show how the changes held up over time."
+      }
+    ]
+  },
+  {
+    "format": "efdp-board-desk",
+    "version": 2,
+    "boardType": "efdp",
+    "simulated": true,
+    "exportedAt": "2026-12-07T18:00:00.000Z",
+    "grader": "MSgt Casey Monroe",
+    "packages": [
+      {
+        "id": "EFDP/01_MSgt_Avery_Bennett.pdf",
+        "path": "EFDP/01_MSgt_Avery_Bennett.pdf",
+        "name": "01_MSgt_Avery_Bennett.pdf",
+        "finalScore": 8.5,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 9,
+              "comment": "The flight reduced repeat maintenance calls by tracking the most common faults. Show how the result held up after you handed it off."
+            },
+            "LP": {
+              "score": 8.5,
+              "comment": "Two new leads took over shift briefings after coached practice. Include who benefited and how you measured the result."
+            },
+            "MR": {
+              "score": 8,
+              "comment": "A shared inventory log reduced duplicate requests. Describe your own role and the scope of the work."
+            },
+            "IU": {
+              "score": 9.5,
+              "comment": "The handoff checklist was adopted across two shifts. Add one example that connects the work to unit readiness."
+            },
+            "HLR": {
+              "score": 8.0,
+              "comment": "The reviewer cites sustained performance across the reporting period. Clarify the baseline so readers can verify the impact."
+            }
+          },
+          "previous1": {
+            "narrative": "Expanded from shop execution to coordinating work across shifts. Show how the result held up after you handed it off."
+          },
+          "previous2": {
+            "narrative": "Established a record of reliable production and began coaching peers. Include who benefited and how you measured the result."
+          }
+        },
+        "decorations": [
+          {
+            "name": "Air and Space Achievement Medal",
+            "note": "The citation supports the sustained impact described in the package."
+          }
+        ],
+        "packageNote": "Strong package overall. Connect the handoff improvements to readiness."
+      },
+      {
+        "id": "EFDP/02_TSgt_Jordan_Rivera.pdf",
+        "path": "EFDP/02_TSgt_Jordan_Rivera.pdf",
+        "name": "02_TSgt_Jordan_Rivera.pdf",
+        "finalScore": 8,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 8,
+              "comment": "Training recovery restored three overdue qualifications. Show how the result held up after you handed it off."
+            },
+            "LP": {
+              "score": 7.5,
+              "comment": "Peer coaching is clear, but the record gives little detail on trainee outcomes. Include who benefited and how you measured the result."
+            },
+            "MR": {
+              "score": 9,
+              "comment": "The scheduling change cut overtime during a short staffing period. Describe your own role and the scope of the work."
+            },
+            "IU": {
+              "score": 8.0,
+              "comment": "The check-in process improved, but adoption outside the shop is unclear. Add one example that connects the work to unit readiness."
+            },
+            "HLR": {
+              "score": 7.5,
+              "comment": "The endorsement supports increased responsibility with more evidence of scope. Clarify the baseline so readers can verify the impact."
+            }
+          },
+          "previous1": {
+            "narrative": "Showed progress in scheduling and training recovery. Show how the result held up after you handed it off."
+          },
+          "previous2": {
+            "narrative": "Performed well in assigned duties and showed early initiative in training. Include who benefited and how you measured the result."
+          }
+        },
+        "decorations": [],
+        "packageNote": "Most persuasive when the impact is quantified. Build out the leadership story."
+      },
+      {
+        "id": "EFDP/03_SrA_Morgan_Lee.pdf",
+        "path": "EFDP/03_SrA_Morgan_Lee.pdf",
+        "name": "03_SrA_Morgan_Lee.pdf",
+        "finalScore": 7,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 7,
+              "comment": "Completed recurring inspections on time. Show what changed because of the work. Show how the result held up after you handed it off."
+            },
+            "LP": {
+              "score": 7,
+              "comment": "Led a small team. Identify who developed and what they can do independently now. Include who benefited and how you measured the result."
+            },
+            "MR": {
+              "score": 7.5,
+              "comment": "Tracked supplies accurately. Add the size of the account or savings. Describe your own role and the scope of the work."
+            },
+            "IU": {
+              "score": 7.5,
+              "comment": "Suggested a checklist. Document adoption and results. Add one example that connects the work to unit readiness."
+            },
+            "HLR": {
+              "score": 6.5,
+              "comment": "The reviewer describes reliable performance. Add a specific example of readiness. Clarify the baseline so readers can verify the impact."
+            }
+          },
+          "previous1": {
+            "narrative": "Built reliability in daily duties and began taking on team tasks. Show how the result held up after you handed it off."
+          },
+          "previous2": {
+            "narrative": "Built a solid technical foundation and met the shop standard. Include who benefited and how you measured the result."
+          }
+        },
+        "decorations": [],
+        "packageNote": "Reliable performance. The next package needs clearer evidence of initiative and results."
+      },
+      {
+        "id": "EFDP/04_SMSgt_Samira_Wells.pdf",
+        "path": "EFDP/04_SMSgt_Samira_Wells.pdf",
+        "name": "04_SMSgt_Samira_Wells.pdf",
+        "finalScore": 9.5,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 9.5,
+              "comment": "A cross-shop repair campaign returned multiple assets to service. Show how the result held up after you handed it off."
+            },
+            "LP": {
+              "score": 9.5,
+              "comment": "Developed supervisors who now lead training independently. Include who benefited and how you measured the result."
+            },
+            "MR": {
+              "score": 8.5,
+              "comment": "Balanced on-hand spares across three teams to keep work moving. Describe your own role and the scope of the work."
+            },
+            "IU": {
+              "score": 10.0,
+              "comment": "Built a recurring review that caught errors before release. Add one example that connects the work to unit readiness."
+            },
+            "HLR": {
+              "score": 9.0,
+              "comment": "The endorsement connects repeated results to readiness for broader responsibility. Clarify the baseline so readers can verify the impact."
+            }
+          },
+          "previous1": {
+            "narrative": "Sustained results while taking on work beyond the immediate shop. Show how the result held up after you handed it off."
+          },
+          "previous2": {
+            "narrative": "Demonstrated consistent technical results before expanding into leadership. Include who benefited and how you measured the result."
+          }
+        },
+        "decorations": [
+          {
+            "name": "Air and Space Achievement Medal",
+            "note": "The citation supports the sustained impact described in the package."
+          }
+        ],
+        "packageNote": "Strong record of leading across shops. Show how the changes held up over time."
+      }
+    ]
+  },
+  {
+    "format": "efdp-board-desk",
+    "version": 2,
+    "boardType": "efdp",
+    "simulated": true,
+    "exportedAt": "2026-12-07T18:00:00.000Z",
+    "grader": "MSgt Taylor Vaughn",
+    "packages": [
+      {
+        "id": "EFDP/01_MSgt_Avery_Bennett.pdf",
+        "path": "EFDP/01_MSgt_Avery_Bennett.pdf",
+        "name": "01_MSgt_Avery_Bennett.pdf",
+        "finalScore": 8.5,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 9,
+              "comment": "The flight reduced repeat maintenance calls by tracking the most common faults. Include who benefited and how you measured the result."
+            },
+            "LP": {
+              "score": 8.5,
+              "comment": "Two new leads took over shift briefings after coached practice. Describe your own role and the scope of the work."
+            },
+            "MR": {
+              "score": 8.5,
+              "comment": "A shared inventory log reduced duplicate requests. Add one example that connects the work to unit readiness."
+            },
+            "IU": {
+              "score": 8.5,
+              "comment": "The handoff checklist was adopted across two shifts. Clarify the baseline so readers can verify the impact."
+            },
+            "HLR": {
+              "score": 8.5,
+              "comment": "The reviewer cites sustained performance across the reporting period. Show how the result held up after you handed it off."
+            }
+          },
+          "previous1": {
+            "narrative": "Expanded from shop execution to coordinating work across shifts. Include who benefited and how you measured the result."
+          },
+          "previous2": {
+            "narrative": "Established a record of reliable production and began coaching peers. Describe your own role and the scope of the work."
+          }
+        },
+        "decorations": [
+          {
+            "name": "Air and Space Achievement Medal",
+            "note": "The citation supports the sustained impact described in the package."
+          }
+        ],
+        "packageNote": "Strong package overall. Connect the handoff improvements to readiness."
+      },
+      {
+        "id": "EFDP/02_TSgt_Jordan_Rivera.pdf",
+        "path": "EFDP/02_TSgt_Jordan_Rivera.pdf",
+        "name": "02_TSgt_Jordan_Rivera.pdf",
+        "finalScore": 8,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 8,
+              "comment": "Training recovery restored three overdue qualifications. Include who benefited and how you measured the result."
+            },
+            "LP": {
+              "score": 7.5,
+              "comment": "Peer coaching is clear, but the record gives little detail on trainee outcomes. Describe your own role and the scope of the work."
+            },
+            "MR": {
+              "score": 9.5,
+              "comment": "The scheduling change cut overtime during a short staffing period. Add one example that connects the work to unit readiness."
+            },
+            "IU": {
+              "score": 7.0,
+              "comment": "The check-in process improved, but adoption outside the shop is unclear. Clarify the baseline so readers can verify the impact."
+            },
+            "HLR": {
+              "score": 8,
+              "comment": "The endorsement supports increased responsibility with more evidence of scope. Show how the result held up after you handed it off."
+            }
+          },
+          "previous1": {
+            "narrative": "Showed progress in scheduling and training recovery. Include who benefited and how you measured the result."
+          },
+          "previous2": {
+            "narrative": "Performed well in assigned duties and showed early initiative in training. Describe your own role and the scope of the work."
+          }
+        },
+        "decorations": [],
+        "packageNote": "Most persuasive when the impact is quantified. Build out the leadership story."
+      },
+      {
+        "id": "EFDP/03_SrA_Morgan_Lee.pdf",
+        "path": "EFDP/03_SrA_Morgan_Lee.pdf",
+        "name": "03_SrA_Morgan_Lee.pdf",
+        "finalScore": 7,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 7,
+              "comment": "Completed recurring inspections on time. Show what changed because of the work. Include who benefited and how you measured the result."
+            },
+            "LP": {
+              "score": 7,
+              "comment": "Led a small team. Identify who developed and what they can do independently now. Describe your own role and the scope of the work."
+            },
+            "MR": {
+              "score": 8.0,
+              "comment": "Tracked supplies accurately. Add the size of the account or savings. Add one example that connects the work to unit readiness."
+            },
+            "IU": {
+              "score": 6.5,
+              "comment": "Suggested a checklist. Document adoption and results. Clarify the baseline so readers can verify the impact."
+            },
+            "HLR": {
+              "score": 7,
+              "comment": "The reviewer describes reliable performance. Add a specific example of readiness. Show how the result held up after you handed it off."
+            }
+          },
+          "previous1": {
+            "narrative": "Built reliability in daily duties and began taking on team tasks. Include who benefited and how you measured the result."
+          },
+          "previous2": {
+            "narrative": "Built a solid technical foundation and met the shop standard. Describe your own role and the scope of the work."
+          }
+        },
+        "decorations": [],
+        "packageNote": "Reliable performance. The next package needs clearer evidence of initiative and results."
+      },
+      {
+        "id": "EFDP/04_SMSgt_Samira_Wells.pdf",
+        "path": "EFDP/04_SMSgt_Samira_Wells.pdf",
+        "name": "04_SMSgt_Samira_Wells.pdf",
+        "finalScore": 9.5,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 9.5,
+              "comment": "A cross-shop repair campaign returned multiple assets to service. Include who benefited and how you measured the result."
+            },
+            "LP": {
+              "score": 9.5,
+              "comment": "Developed supervisors who now lead training independently. Describe your own role and the scope of the work."
+            },
+            "MR": {
+              "score": 9.0,
+              "comment": "Balanced on-hand spares across three teams to keep work moving. Add one example that connects the work to unit readiness."
+            },
+            "IU": {
+              "score": 9.0,
+              "comment": "Built a recurring review that caught errors before release. Clarify the baseline so readers can verify the impact."
+            },
+            "HLR": {
+              "score": 9.5,
+              "comment": "The endorsement connects repeated results to readiness for broader responsibility. Show how the result held up after you handed it off."
+            }
+          },
+          "previous1": {
+            "narrative": "Sustained results while taking on work beyond the immediate shop. Include who benefited and how you measured the result."
+          },
+          "previous2": {
+            "narrative": "Demonstrated consistent technical results before expanding into leadership. Describe your own role and the scope of the work."
+          }
+        },
+        "decorations": [
+          {
+            "name": "Air and Space Achievement Medal",
+            "note": "The citation supports the sustained impact described in the package."
+          }
+        ],
+        "packageNote": "Strong record of leading across shops. Show how the changes held up over time."
+      }
+    ]
+  },
+  {
+    "format": "efdp-board-desk",
+    "version": 2,
+    "boardType": "efdp",
+    "simulated": true,
+    "exportedAt": "2026-12-07T18:00:00.000Z",
+    "grader": "MSgt Devon Riley",
+    "packages": [
+      {
+        "id": "EFDP/01_MSgt_Avery_Bennett.pdf",
+        "path": "EFDP/01_MSgt_Avery_Bennett.pdf",
+        "name": "01_MSgt_Avery_Bennett.pdf",
+        "finalScore": 8.5,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 9,
+              "comment": "The flight reduced repeat maintenance calls by tracking the most common faults. Describe your own role and the scope of the work."
+            },
+            "LP": {
+              "score": 9.0,
+              "comment": "Two new leads took over shift briefings after coached practice. Add one example that connects the work to unit readiness."
+            },
+            "MR": {
+              "score": 7.5,
+              "comment": "A shared inventory log reduced duplicate requests. Clarify the baseline so readers can verify the impact."
+            },
+            "IU": {
+              "score": 9,
+              "comment": "The handoff checklist was adopted across two shifts. Show how the result held up after you handed it off."
+            },
+            "HLR": {
+              "score": 8.5,
+              "comment": "The reviewer cites sustained performance across the reporting period. Include who benefited and how you measured the result."
+            }
+          },
+          "previous1": {
+            "narrative": "Expanded from shop execution to coordinating work across shifts. Describe your own role and the scope of the work."
+          },
+          "previous2": {
+            "narrative": "Established a record of reliable production and began coaching peers. Add one example that connects the work to unit readiness."
+          }
+        },
+        "decorations": [
+          {
+            "name": "Air and Space Achievement Medal",
+            "note": "The citation supports the sustained impact described in the package."
+          }
+        ],
+        "packageNote": "Strong package overall. Connect the handoff improvements to readiness."
+      },
+      {
+        "id": "EFDP/02_TSgt_Jordan_Rivera.pdf",
+        "path": "EFDP/02_TSgt_Jordan_Rivera.pdf",
+        "name": "02_TSgt_Jordan_Rivera.pdf",
+        "finalScore": 8,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 8,
+              "comment": "Training recovery restored three overdue qualifications. Describe your own role and the scope of the work."
+            },
+            "LP": {
+              "score": 8.0,
+              "comment": "Peer coaching is clear, but the record gives little detail on trainee outcomes. Add one example that connects the work to unit readiness."
+            },
+            "MR": {
+              "score": 8.5,
+              "comment": "The scheduling change cut overtime during a short staffing period. Clarify the baseline so readers can verify the impact."
+            },
+            "IU": {
+              "score": 7.5,
+              "comment": "The check-in process improved, but adoption outside the shop is unclear. Show how the result held up after you handed it off."
+            },
+            "HLR": {
+              "score": 8,
+              "comment": "The endorsement supports increased responsibility with more evidence of scope. Include who benefited and how you measured the result."
+            }
+          },
+          "previous1": {
+            "narrative": "Showed progress in scheduling and training recovery. Describe your own role and the scope of the work."
+          },
+          "previous2": {
+            "narrative": "Performed well in assigned duties and showed early initiative in training. Add one example that connects the work to unit readiness."
+          }
+        },
+        "decorations": [],
+        "packageNote": "Most persuasive when the impact is quantified. Build out the leadership story."
+      },
+      {
+        "id": "EFDP/03_SrA_Morgan_Lee.pdf",
+        "path": "EFDP/03_SrA_Morgan_Lee.pdf",
+        "name": "03_SrA_Morgan_Lee.pdf",
+        "finalScore": 7,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 7,
+              "comment": "Completed recurring inspections on time. Show what changed because of the work. Describe your own role and the scope of the work."
+            },
+            "LP": {
+              "score": 7.5,
+              "comment": "Led a small team. Identify who developed and what they can do independently now. Add one example that connects the work to unit readiness."
+            },
+            "MR": {
+              "score": 7.0,
+              "comment": "Tracked supplies accurately. Add the size of the account or savings. Clarify the baseline so readers can verify the impact."
+            },
+            "IU": {
+              "score": 7,
+              "comment": "Suggested a checklist. Document adoption and results. Show how the result held up after you handed it off."
+            },
+            "HLR": {
+              "score": 7,
+              "comment": "The reviewer describes reliable performance. Add a specific example of readiness. Include who benefited and how you measured the result."
+            }
+          },
+          "previous1": {
+            "narrative": "Built reliability in daily duties and began taking on team tasks. Describe your own role and the scope of the work."
+          },
+          "previous2": {
+            "narrative": "Built a solid technical foundation and met the shop standard. Add one example that connects the work to unit readiness."
+          }
+        },
+        "decorations": [],
+        "packageNote": "Reliable performance. The next package needs clearer evidence of initiative and results."
+      },
+      {
+        "id": "EFDP/04_SMSgt_Samira_Wells.pdf",
+        "path": "EFDP/04_SMSgt_Samira_Wells.pdf",
+        "name": "04_SMSgt_Samira_Wells.pdf",
+        "finalScore": 9.5,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 9.5,
+              "comment": "A cross-shop repair campaign returned multiple assets to service. Describe your own role and the scope of the work."
+            },
+            "LP": {
+              "score": 10.0,
+              "comment": "Developed supervisors who now lead training independently. Add one example that connects the work to unit readiness."
+            },
+            "MR": {
+              "score": 8.0,
+              "comment": "Balanced on-hand spares across three teams to keep work moving. Clarify the baseline so readers can verify the impact."
+            },
+            "IU": {
+              "score": 9.5,
+              "comment": "Built a recurring review that caught errors before release. Show how the result held up after you handed it off."
+            },
+            "HLR": {
+              "score": 9.5,
+              "comment": "The endorsement connects repeated results to readiness for broader responsibility. Include who benefited and how you measured the result."
+            }
+          },
+          "previous1": {
+            "narrative": "Sustained results while taking on work beyond the immediate shop. Describe your own role and the scope of the work."
+          },
+          "previous2": {
+            "narrative": "Demonstrated consistent technical results before expanding into leadership. Add one example that connects the work to unit readiness."
+          }
+        },
+        "decorations": [
+          {
+            "name": "Air and Space Achievement Medal",
+            "note": "The citation supports the sustained impact described in the package."
+          }
+        ],
+        "packageNote": "Strong record of leading across shops. Show how the changes held up over time."
+      }
+    ]
+  },
+  {
+    "format": "efdp-board-desk",
+    "version": 2,
+    "boardType": "efdp",
+    "simulated": true,
+    "exportedAt": "2026-12-07T18:00:00.000Z",
+    "grader": "TSgt Jordan Lane",
+    "packages": [
+      {
+        "id": "EFDP/01_MSgt_Avery_Bennett.pdf",
+        "path": "EFDP/01_MSgt_Avery_Bennett.pdf",
+        "name": "01_MSgt_Avery_Bennett.pdf",
+        "finalScore": 9.0,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 9.5,
+              "comment": "The flight reduced repeat maintenance calls by tracking the most common faults. Add one example that connects the work to unit readiness."
+            },
+            "LP": {
+              "score": 8.0,
+              "comment": "Two new leads took over shift briefings after coached practice. Clarify the baseline so readers can verify the impact."
+            },
+            "MR": {
+              "score": 8,
+              "comment": "A shared inventory log reduced duplicate requests. Show how the result held up after you handed it off."
+            },
+            "IU": {
+              "score": 9,
+              "comment": "The handoff checklist was adopted across two shifts. Include who benefited and how you measured the result."
+            },
+            "HLR": {
+              "score": 8.5,
+              "comment": "The reviewer cites sustained performance across the reporting period. Describe your own role and the scope of the work."
+            }
+          },
+          "previous1": {
+            "narrative": "Expanded from shop execution to coordinating work across shifts. Add one example that connects the work to unit readiness."
+          },
+          "previous2": {
+            "narrative": "Established a record of reliable production and began coaching peers. Clarify the baseline so readers can verify the impact."
+          }
+        },
+        "decorations": [
+          {
+            "name": "Air and Space Achievement Medal",
+            "note": "The citation supports the sustained impact described in the package."
+          }
+        ],
+        "packageNote": "Strong package overall. Connect the handoff improvements to readiness."
+      },
+      {
+        "id": "EFDP/02_TSgt_Jordan_Rivera.pdf",
+        "path": "EFDP/02_TSgt_Jordan_Rivera.pdf",
+        "name": "02_TSgt_Jordan_Rivera.pdf",
+        "finalScore": 8.5,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 8.5,
+              "comment": "Training recovery restored three overdue qualifications. Add one example that connects the work to unit readiness."
+            },
+            "LP": {
+              "score": 7.0,
+              "comment": "Peer coaching is clear, but the record gives little detail on trainee outcomes. Clarify the baseline so readers can verify the impact."
+            },
+            "MR": {
+              "score": 9,
+              "comment": "The scheduling change cut overtime during a short staffing period. Show how the result held up after you handed it off."
+            },
+            "IU": {
+              "score": 7.5,
+              "comment": "The check-in process improved, but adoption outside the shop is unclear. Include who benefited and how you measured the result."
+            },
+            "HLR": {
+              "score": 8,
+              "comment": "The endorsement supports increased responsibility with more evidence of scope. Describe your own role and the scope of the work."
+            }
+          },
+          "previous1": {
+            "narrative": "Showed progress in scheduling and training recovery. Add one example that connects the work to unit readiness."
+          },
+          "previous2": {
+            "narrative": "Performed well in assigned duties and showed early initiative in training. Clarify the baseline so readers can verify the impact."
+          }
+        },
+        "decorations": [],
+        "packageNote": "Most persuasive when the impact is quantified. Build out the leadership story."
+      },
+      {
+        "id": "EFDP/03_SrA_Morgan_Lee.pdf",
+        "path": "EFDP/03_SrA_Morgan_Lee.pdf",
+        "name": "03_SrA_Morgan_Lee.pdf",
+        "finalScore": 7.5,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 7.5,
+              "comment": "Completed recurring inspections on time. Show what changed because of the work. Add one example that connects the work to unit readiness."
+            },
+            "LP": {
+              "score": 6.5,
+              "comment": "Led a small team. Identify who developed and what they can do independently now. Clarify the baseline so readers can verify the impact."
+            },
+            "MR": {
+              "score": 7.5,
+              "comment": "Tracked supplies accurately. Add the size of the account or savings. Show how the result held up after you handed it off."
+            },
+            "IU": {
+              "score": 7,
+              "comment": "Suggested a checklist. Document adoption and results. Include who benefited and how you measured the result."
+            },
+            "HLR": {
+              "score": 7,
+              "comment": "The reviewer describes reliable performance. Add a specific example of readiness. Describe your own role and the scope of the work."
+            }
+          },
+          "previous1": {
+            "narrative": "Built reliability in daily duties and began taking on team tasks. Add one example that connects the work to unit readiness."
+          },
+          "previous2": {
+            "narrative": "Built a solid technical foundation and met the shop standard. Clarify the baseline so readers can verify the impact."
+          }
+        },
+        "decorations": [],
+        "packageNote": "Reliable performance. The next package needs clearer evidence of initiative and results."
+      },
+      {
+        "id": "EFDP/04_SMSgt_Samira_Wells.pdf",
+        "path": "EFDP/04_SMSgt_Samira_Wells.pdf",
+        "name": "04_SMSgt_Samira_Wells.pdf",
+        "finalScore": 10.0,
+        "epbs": {
+          "current": {
+            "EM": {
+              "score": 10.0,
+              "comment": "A cross-shop repair campaign returned multiple assets to service. Add one example that connects the work to unit readiness."
+            },
+            "LP": {
+              "score": 9.0,
+              "comment": "Developed supervisors who now lead training independently. Clarify the baseline so readers can verify the impact."
+            },
+            "MR": {
+              "score": 8.5,
+              "comment": "Balanced on-hand spares across three teams to keep work moving. Show how the result held up after you handed it off."
+            },
+            "IU": {
+              "score": 9.5,
+              "comment": "Built a recurring review that caught errors before release. Include who benefited and how you measured the result."
+            },
+            "HLR": {
+              "score": 9.5,
+              "comment": "The endorsement connects repeated results to readiness for broader responsibility. Describe your own role and the scope of the work."
+            }
+          },
+          "previous1": {
+            "narrative": "Sustained results while taking on work beyond the immediate shop. Add one example that connects the work to unit readiness."
+          },
+          "previous2": {
+            "narrative": "Demonstrated consistent technical results before expanding into leadership. Clarify the baseline so readers can verify the impact."
+          }
+        },
+        "decorations": [
+          {
+            "name": "Air and Space Achievement Medal",
+            "note": "The citation supports the sustained impact described in the package."
+          }
+        ],
+        "packageNote": "Strong record of leading across shops. Show how the changes held up over time."
+      }
+    ]
+  }
+];
+window.BOARD_DEMO_FEEDBACK = {
+  "01_msgt_avery_bennett.pdf": {
+    "Chief": "Strong cross-shift coordination. Show who took ownership after the process was established.",
+    "Commander": "The record connects shop work to mission outcomes. Quantify the sustained gains."
+  },
+  "02_tsgt_jordan_rivera.pdf": {
+    "Chief": "Resource planning stands out. Document how you developed the next team lead.",
+    "Commander": "Continue taking on training problems across shops and show the outcome for each team."
+  },
+  "03_sra_morgan_lee.pdf": {
+    "Chief": "Technically reliable. Take ownership of one recurring problem and document the change.",
+    "Commander": "Show measurable impact beyond completing assigned tasks. A clear baseline and result would help."
+  },
+  "04_smsgt_samira_wells.pdf": {
+    "Chief": "Strong example of growing supervisors. Document how many now lead independently.",
+    "Commander": "The cross-shop impact stands out. Keep showing how improvements hold up after turnover."
+  }
+};
