@@ -35,6 +35,11 @@
 [data-theme="dark"] .current-progress span,[data-theme="dark"] .current-progress strong,[data-theme="dark"] .summary-strip strong,[data-theme="dark"] .metric strong{color:#9de2db}
 [data-theme="dark"] .pdf-frame,[data-theme="dark"] .scanned-page canvas{color-scheme:light}
 .settings-row #appearance{width:auto}
+.save-file-unavailable{position:relative;flex:none}
+.save-file-unavailable button{opacity:.55;cursor:not-allowed}
+.save-file-help{position:absolute;right:0;bottom:calc(100% + 8px);z-index:1;width:min(270px,65vw);padding:8px 10px;border-radius:6px;background:#24393e;color:#fff;font-size:12px;visibility:hidden}
+.save-file-unavailable:hover .save-file-help,.save-file-unavailable:focus-within .save-file-help{visibility:visible}
+
 .settings-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .settings-tools a{text-decoration:none}
 .export-missing{padding-left:20px}
