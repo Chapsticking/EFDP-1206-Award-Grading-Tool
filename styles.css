@@ -101,3 +101,6 @@
 .unsaved-final p{margin:4px 0 8px}
 .unsaved-final-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
 [data-theme="dark"] .unsaved-final{background:#47341e;color:#ffe3bc;border-color:#ad7e48}
+.start-fresh{margin:16px 0}
+.start-fresh summary{cursor:pointer;font-weight:750;color:#087b80}
+[data-theme="dark"] .start-fresh summary{color:#a7ceca}

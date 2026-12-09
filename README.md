@@ -52,9 +52,9 @@ The award categories are a starting template, not a claim that every board uses 
 
 Automatic saving is on by default. Scores, notes, selected PDFs, grader name, and the last open package are stored locally in the browser's IndexedDB. **Save progress** is always available. Clearing browser site data removes the local copy, so export scores for backup.
 
-If your browser clears local data when it closes, use **Settings → Choose save file** to autosave the grader session to a JSON file. Wait for **Saved to file** before closing. Next time, use **Resume autosave file** and select the same file. Browser permission is required to keep writing. The file includes the PDFs and should stay on approved storage. Use **Download session backup** and **Restore session backup** if your browser blocks direct file access.
+At startup, choose **Start fresh session** or **Resume previous session**. For a fresh session, select **Autosave to a chosen file** if your browser supports it, or **Download checkpoints manually**. Browser cache is temporary and may disappear when the browser closes.
 
-Hover over **Saved locally** for the browser storage location, or click it to open Settings. **Download session backup** saves the grader's PDFs, scores, notes, and setup in a JSON file. Keep it on approved storage away from the device. On another computer, open the grader and choose **Restore session backup** from setup. Restoring over an existing grader session requires confirmation. The president's board room has its own **Export board record**.
+File mode verifies a write and read-back at connection. Run **Settings → Check file health** to repeat the check. Wait for **Saved to file** before closing, or download a checkpoint. Resume by selecting your session JSON. A supporting browser can remember the last picker folder. The file includes the PDFs, scores, notes, and setup, so keep it on approved storage. New session files and checkpoints default to `Session_EFDP_YYYY-MM-DD.json` or `Session_1206_YYYY-MM-DD.json`.
 
 **Export scores** downloads a JSON file with scores and notes, but no PDFs. The president can open the separate `board-room/index.html` page and import each EFDP grader's JSON file. A revised export from the same grader replaces the current scores while preserving an import event in the board history.
 
