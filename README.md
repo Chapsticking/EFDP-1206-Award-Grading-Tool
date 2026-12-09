@@ -1,104 +1,81 @@
-# Teal Line — Offline EFDP Board Desk
+# Teal Line
 
-A local, offline board grading workspace built with plain HTML, CSS, and JavaScript. PDF rendering, packet assembly, and English OCR assets are bundled locally. No account, server, CDN connection, or build step is needed.
+**An offline workspace for Air Force promotion and awards boards.** Read packages, record consistent scores and useful comments, reconcile board votes, and turn the results into a command briefing and individual feedback.
 
-## Beginner continuity guides
+Teal Line addresses three recurring problems: grading across PDFs and spreadsheets, reconstructing how a recommendation changed during deliberations, and getting specific feedback back to the Airman. The grader and President’s board room are separate tools that exchange score files.
 
-- `guides/Grader-Continuity.docx` walks a grader through setup, five current EPB ratings, earlier narratives, notes, final decisions, export, and printing.
-- `guides/Board-President-Continuity.docx` walks the president through allocations, imports, table review, earlier narratives, split resolution, patterns, history, and the Colonel briefing.
+![Grader workspace with a fictional EFDP package, PDF viewer, and structured scorecard](guides/screenshots/grader-workspace.png)
 
-Both use screenshots from fictional practice data and are included in the email ZIP.
+*Screenshots throughout this README use fictional practice data.*
 
-## Six-file compiled edition
+## Get started offline
 
-Run `node tools/build.mjs` (or `npm run build`) from the project folder. It creates exactly six files in `dist/`:
+1. Download and extract [Teal-Line-offline-six-files.zip](Teal-Line-offline-six-files.zip). Keep all six files in the same folder.
+2. Open **grader.html** to grade packages or **admin.html** to consolidate EFDP results. You can also open the President’s board room from the grader header.
+3. To try the grader, select one of the [fictional PDF folders](sample-packages/). To see a completed board immediately, choose **Preview fictional feedback** in the board room. To practice the actual import flow, use the [five current-format fictional exports](simulation/current-board-import/).
 
-| Grader | President / Colonel board room |
+The compiled edition runs directly from the extracted files. It needs no terminal, sign-in, hosting, or runtime network connection. PDF packages are selected separately.
+
+## Grader workspace
+
+| Feature | What it does |
 | --- | --- |
-| `grader.html` | `admin.html` |
-| `grader.js` | `admin.js` |
-| `grader.css` | `admin.css` |
+| Setup and recovery | Enter your rank and name, choose EFDP or Standard award board, and select a folder of PDFs. Start fresh or resume from a session file. |
+| EFDP scorecard | Score the current EPB in EM, LP, MR, IU, and HLR. Write one narrative for each of the two earlier EPBs. Add optional decoration names and notes. |
+| AF 1206 scorecard | Score duty performance, leadership, results and impact, and whole person. The categories are a starter rubric for practice and local review. |
+| Notes and final review | Add optional comments to scored areas and a required overall package note. Review the entries and choose a final package score after the required fields are complete. Scores use half-point increments from 6 to 10 with descriptions in the scoring guide. |
+| Reading and progress | Read PDFs in an independent scroll pane, rotate sideways pages, resize the scorecard, and track completion in the package list. Optional PDF following aligns the EFDP scorecard with the section you’re reading. |
+| PDF signals and OCR | Display the pages first, then look for phrases such as award wins, nominations, coins, decorations, other recognition, and measured impact. Search embedded text where available and run bundled English OCR on image-only pages. OCR shows progress and caches results by PDF page for reuse. |
+| Export and printing | **Export Results** checks completion and points to outstanding work before downloading the grader’s JSON for the recorder. **Print meeting packet** combines review sheets and source PDFs into one locally generated PDF. |
 
-Copy the six files together to use either app offline. Open the HTML file directly. The grader JS contains the local PDF libraries, OCR engine, English model, workers, and license texts, so the compiled edition does not need `vendor/`. PDF packages remain separate and are selected in the grader setup.
+Signals help reviewers find passages worth reading. They leave the source PDF and scores untouched. Verify each match in context, especially on scanned pages. The phrases are configurable in [scan-rules.js](scan-rules.js).
 
-`Teal-Line-offline-six-files.zip` contains only these six files for email transfer. The full project ZIP also includes source code, sample packages, and guides, so it is larger.
+### Know where your work is saved
 
-Browser storage is tied to the browser profile and app location. Export existing scores before switching from the source pages to the compiled edition, then keep using the compiled files from the same location.
+| What you see | What it means |
+| --- | --- |
+| **File save verified** | The grader wrote the session JSON to the chosen file and read it back successfully. Settings shows the filename and last verified write time. The browser shares the filename only. |
+| **File save failed** | The most recent write could not be verified. Use **Check file health** or **Download checkpoint** before closing. |
+| **Manual checkpoints** | Download a checkpoint to save your work. If the browser or organization prevents direct writes, **Choose save file** is disabled. Browser storage may be cleared on exit. |
 
-Run `node tools/build.mjs --watch` (or `npm run watch`) while editing; refresh the compiled page after a rebuild. `--out DIR` writes the six files to another directory. `--help` lists the options. The source pages below still work without running the compiler.
+Session files include PDFs, grades, notes, setup, and your last open package. They default to `Session_EFDP_YYYY-MM-DD.json` or `Session_1206_YYYY-MM-DD.json`. To recover, choose **Resume previous session** and open that JSON. The separate **Export Results** JSON contains the scores and notes for board consolidation and excludes PDFs.
 
-## Open the app
+## President’s board room
 
-1. Unzip the project folder.
-2. Open `index.html` in Firefox or Chrome.
-3. Enter your rank and name, choose **EFDP** or **Standard award board**, then select a folder of PDFs.
-4. To see code changes, refresh the page. Use the same browser profile and app location to reopen saved work.
+![Ranked packages with vote coverage, scoring snapshot, and allocation cut lines](guides/screenshots/ranked-packages.png)
 
-The browser will ask you to confirm access to the selected folder. It copies those PDF files into browser storage so the session can reopen without selecting the folder again. Browsers do not expose an absolute folder path to web pages.
+1. **Review scores.** Set Promote Now and Must Promote allocation counts, then import grader exports. Imports suggest voter names and package filenames. Confirm them against the expected voters and Master Eligibility Listing (MEL). The ranking shows averages, vote coverage, score spread, projected placements, and cut lines. Missing final votes identify the affected candidate and grader.
+2. **Resolve issues and record the recommendation.** Open a row to see individual votes, current EPB scores, narratives, and notes. Use the editable regrade table to enter multiple agreed changes together, with a reason for each changed score. A gap of two points or more flags a split, including splits created during a regrade. Clear missing votes, open splits, and cut-line ties before recording the board recommendation. The briefing can be printed for leadership.
+3. **Record the Commander decision.** Chief and Commander scores and comments are recorded separately from board averages. The Commander can retain the board order or move candidates using the **Commander FD rank** menus. The FD order determines Promote Now and Must Promote in the app. Below those cut lines, the promotion recommendation can be set to **Promote** or **Not Ready Now**. The printable final order includes the cut lines.
 
-## Scorecards
+![In-page member review containing individual votes and the regrade action](guides/screenshots/member-review.png)
 
-- **EFDP:** Score EM, LP, MR, IU, and HLR on the current EPB. Write one required narrative for each of the two earlier EPBs. Add decoration names and comments as optional context.
-- **Standard award board:** AF 1206 narrative review for duty performance, leadership, results and impact, and whole person.
-- Every score, including the final package score, uses 6 to 10 in half point steps. Select **View scoring guide** for the descriptions behind each value.
-- A final score requires all five current EPB ratings and both earlier narratives (or all four award ratings). Comments on scored areas are optional. Final scores can be revised.
-- The queue and scorecard show progress for every package. Changing a rating or earlier EPB narrative after finalizing clears that final decision until you review it again.
-- The PDF sits in its own bounded scroll window, with a separate scorecard scroll window beside it. **Following PDF** is off by default. Turn it on to align the scorecard with the current, previous, or oldest EPB section as you scroll searchable pages.
-- **Package note**, required at the bottom of the scorecard, is one freeform space for overall observations about a member. It is separate from ALQ, HLR, decoration comments, and earlier EPB narratives. It appears in the score export, president review, regrade table, and printed meeting packet.
+![Commander decision table with separate leadership entries, FD rank menus, and promotion recommendations](guides/screenshots/commander-review.png)
 
-The award categories are a starting template, not a claim that every board uses an identical rubric. Adjust them to your board's governing guidance before operational use.
+**Analytics** contains grader patterns, score history, and member feedback. Grader patterns compare scoring tendencies on shared packages and are intended as a discussion aid. Score history preserves imported scores and records subsequent revisions, reasons, and board actions. **Export board record** downloads the board data and history as an archive JSON.
 
-## Saving and board consolidation
+## Member feedback
 
-Automatic saving is on by default. Scores, notes, selected PDFs, grader name, and the last open package are stored locally in the browser's IndexedDB. **Save progress** is always available. Clearing browser site data removes the local copy, so export scores for backup.
+After recording the board recommendation, open **Analytics → Member feedback**. The report places anonymous board comments next to fitted cohort curves for each current EPB ALQ and HLR. Only the recipient is marked on the curves. Reports omit exact board rank and placement. Chief and Commander comments have their own sections once a leadership decision is recorded.
 
-At startup, choose **Start fresh session** or **Resume previous session**. For a fresh session, select **Autosave to a chosen file** if your browser supports it, or **Download checkpoints manually**. Browser cache is temporary and may disappear when the browser closes.
+Review the comments for identifying details before distribution. Print one report or all reports and choose **Save as PDF** in the browser. The member feedback print layout defaults to landscape.
 
-File mode verifies a write and read-back at connection. Run **Settings → Check file health** to repeat the check. Wait for **Saved to file** before closing, or download a checkpoint. Resume by selecting your session JSON. A supporting browser can remember the last picker folder. The file includes the PDFs, scores, notes, and setup, so keep it on approved storage. New session files and checkpoints default to `Session_EFDP_YYYY-MM-DD.json` or `Session_1206_YYYY-MM-DD.json`.
+![Fictional member feedback report with a score overview and separate Chief and Commander comments](guides/screenshots/member-feedback.png)
 
-**Export scores** downloads a JSON file with scores and notes, but no PDFs. The president can open the separate `board-room/index.html` page and import each EFDP grader's JSON file. A revised export from the same grader replaces the current scores while preserving an import event in the board history.
+![Anonymous board comments alongside the fitted curves for individual EPB categories](guides/screenshots/category-feedback.png)
 
-## President's board room
+## Scope and goals
 
-Open `board-room/index.html` directly, or use **President's board room** from the grader page. This is a separate offline workspace with separate browser storage. Set the Promote Now and Must Promote allocation counts before importing results. The ranked table shows cut lines, each grader's final score, the raw average, spread, current EPB average, and projected placement. Select a candidate to open an in-page review with every voter’s score, comments, earlier EPB narratives, decorations, and package notes.
+- **Reduce duplicate entry.** A grader’s export carries the scores and notes into deliberations. The board room currently consolidates EFDP exports. Standard award boards are supported in the grader.
+- **Keep deliberations traceable.** The board recommendation, individual vote revisions, and Commander decision remain visible for review. The app records the names entered by users and does not authenticate them.
+- **Make feedback specific.** Preserve observations from the people who reviewed the package and give the Airman concrete topics to work on for the next cycle.
+- **Keep records local.** HTML, CSS, and JavaScript run on the user’s machine. PDF.js, pdf-lib, Tesseract.js, and the English OCR data are bundled. OCR and PDF processing run locally.
+- **Leave room for local rubrics.** Reusable, editable templates are a possible next step for tailored EFDP and awards scorecards. They are not part of the current setup.
 
-Set the allocations, then import score files to fill the voter names and candidate PDF filenames automatically. Review both lists against the expected voters and the MEL before recording the recommendation. Each voter has a column. Partial exports load valid final scores and leave missing or invalid scores flagged at the affected candidate and voter. The recommendation can be recorded only once both rosters are set and every required final vote is present.
+Teal Line supports local board work. Official eligibility, evaluation, signing, and personnel updates remain in the applicable Air Force processes.
 
-After recording the recommendation, open **Commander review**. Enter Chief and Commander scores separately from the board average, then accept the board order or move candidates using their position menus. Enter the Commander name and record the final force distribution order. The board record retains both the recommendation and the decision. The name field records who the decision is attributed to, and the offline tool has no sign-in.
+## Guides and development
 
-Use **Member feedback** after recording the recommendation. Select one candidate or print all reports, then choose **Save as PDF** in the browser print dialog. Reports group anonymous board comments by topic and include leadership feedback once the final order is recorded. The fitted curve uses the whole board cohort, with only the selected candidate marked. Review the free text for identifying details before sharing a report.
-
-Select a package and choose **Open editable table** to regrade or resolve splits in a separate window. The table shows every board member's current final score, an editable score, and a reason field. Only changed scores need reasons; all changes save together. Orange rows identify graders whose selected scores differ by at least two points, and the split count updates while editing. Regrades may create splits, which keep the board order provisional until resolved. The imported scores remain in the record, and each change appears in score history. A later revised grader export supersedes a meeting revision when that grader's exported final score changes. The page records the operator's confirmation that the named graders agreed to their revised votes, but cannot verify identity.
-
-The **Grader patterns** view compares each grader to the other graders on the same packages; it is a discussion aid, especially with small boards. **Score history** records imports, revised imports, allocation changes, meeting revisions, and their reversals from the time they enter this workspace. It cannot reconstruct edits made in a grader's browser before an export.
-
-The **Briefing view** provides a printable board order and grader revision summary. It stays provisional while there are open two-point splits, cut-line ties, missing grader coverage, or more allocations than packages. Once those are cleared, **Record board order** captures the current order; a later change reopens it. **Export board record** saves the board room's data and history as an archive JSON file. The board room currently supports EFDP exports; the standard award board still uses the grader workspace.
-
-## PDF reading, signals, and notes
-
-The middle pane renders each PDF locally. The app scans searchable text and adds color overlays to phrases that may indicate an award win, coin, decoration, other recognition, measured impact, or nomination. The **Signals** tab lists every match with its page and nearby text. Select **Go to page** to find it.
-
-The bottom of the scorecard provides one required freeform note for the entire member package. Existing page-linked notes from an older saved session are folded into that field when the app opens; new exports contain only the package note. The source PDF remains unchanged. Scans are attention aids; they do not verify who received an award or affect scores. Image-only pages are recognized locally with bundled English Tesseract OCR. Recognized text and word positions are cached per PDF page in this browser’s IndexedDB, so reopening the same PDF reuses the result. A changed PDF has a different fingerprint and is scanned again. OCR is imperfect; verify every flagged phrase against the page. If PDF rendering fails, the browser's native PDF viewer remains available.
-
-The rule buckets are in `scan-rules.js` so they can be adjusted to board guidance. They were informed by [AFPC's AF Form 1206 performance statement guidance](https://www.afpc.af.mil/Career-Management/Awards/), an [official public AF Form 1206 example](https://static.e-publishing.af.mil/production/1/afrc/publication/afrci36-2858/afrci36-2858.pdf), and [Air Force descriptions of commander coin recognition](https://www.hurlburt.af.mil/News/Features/Display/Article/495593/gotta-catch-em-all-commanders-coins/). A nomination is deliberately flagged separately from an actual win.
-
-## Print the meeting packet
-
-Choose **Print meeting packet**. The app assembles one PDF locally: a cover, each package's review sheets with scores, comments and the package note, then that package's original PDF pages. Open it and print it in one job, or download it. PDFs are not changed by the colored on-screen scan overlays. The packet includes draft packages so reviewers can see what still needs scoring.
-
-The bundled `pdf-lib`, PDF.js, Tesseract.js, English model, and license texts are under `vendor/`. OCR has no CDN dependency at runtime and no PDF content is sent to a service. OCR caches and PDF copies remain in the browser profile; score exports exclude both.
-
-## Practice PDFs
-
-- `sample-packages/EFDP/` has four fictional four-page packages with different performance trends and decoration counts.
-- `sample-packages/Awards AF1206/` has three fictional three-page AF 1206-style packages.
-
-These are flat, fictional training documents, clearly marked as samples. They contain no real member data and are not official forms.
-
-If you selected an earlier version of the sample folder, use **Replace PDF folder** to copy the updated examples into browser storage.
-
-## Five-grader simulation
-
-Choose **Preview fictional feedback** in the board room to open the completed current-format example. It uses separate local browser storage. To practice importing current exports, select the five JSON files under `simulation/current-board-import/`. The original reports under `simulation/board-import/` and `simulation/graders/` are legacy examples.
-
-Use **How to use this section** in the grader or board room for instructions where you need them.
+- [Grader continuity guide](guides/Grader-Continuity.docx) and [Board President continuity guide](guides/Board-President-Continuity.docx) offer illustrated walkthroughs. The app also has **How to use this section** guidance alongside the current controls.
+- Open `index.html` or `board-room/index.html` to run the source version. Refresh after editing.
+- Run `npm run build` to produce `grader.html`, `grader.js`, `grader.css`, `admin.html`, `admin.js`, and `admin.css` under `dist/`. Run `npm run watch` to rebuild on edits. The build tool accepts `--out DIR` for a different destination.
