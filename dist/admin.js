@@ -1177,7 +1177,19 @@ window.BOARD_DEMO_FEEDBACK = {
     if (!row || !dialog) return;
     selected = key;
     dialog.innerHTML = detail(row);
-    if (!dialog.open) dialog.showModal();
+    if (dialog.open) return;
+    const isBackdrop = event => {
+      if (event.target !== dialog) return false;
+      const { left, right, top, bottom } = dialog.getBoundingClientRect();
+      return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom;
+    };
+    let pressedBackdrop = false;
+    dialog.onpointerdown = event => { pressedBackdrop = isBackdrop(event); };
+    dialog.onclick = event => {
+      if (pressedBackdrop && isBackdrop(event)) dialog.close();
+      pressedBackdrop = false;
+    };
+    dialog.showModal();
     dialog.addEventListener('close', () => {
       const closedKey = selected;
       selected = null;
