@@ -60,7 +60,7 @@ File mode verifies a write and read-back at connection. Run **Settings → Check
 
 ## President's board room
 
-Open `board-room/index.html` directly, or use **President's board room** from the grader page. This is a separate offline workspace with separate browser storage. Set the Promote Now and Must Promote allocation counts before importing results. The ranked table shows cut lines, each grader's final score, the raw average, spread, current EPB average, and projected placement. Hover a row for a quick comment preview; select it to review all graders' current EPB scores and comments, earlier EPB narratives, decorations, and package notes.
+Open `board-room/index.html` directly, or use **President's board room** from the grader page. This is a separate offline workspace with separate browser storage. Set the Promote Now and Must Promote allocation counts before importing results. The ranked table shows cut lines, each grader's final score, the raw average, spread, current EPB average, and projected placement. Select a candidate to open an in-page review with every voter’s score, comments, earlier EPB narratives, decorations, and package notes.
 
 Set the allocations, then import score files to fill the voter names and candidate PDF filenames automatically. Review both lists against the expected voters and the MEL before recording the recommendation. Each voter has a column. Partial exports load valid final scores and leave missing or invalid scores flagged at the affected candidate and voter. The recommendation can be recorded only once both rosters are set and every required final vote is present.
 

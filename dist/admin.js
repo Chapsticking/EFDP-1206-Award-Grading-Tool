@@ -1019,7 +1019,7 @@ window.BOARD_DEMO_FEEDBACK = {
   const practice = new URLSearchParams(location.search).get('demo') === 'feedback';
   const DB = practice ? 'efdp-board-room-practice' : 'efdp-board-room';
   const initial = () => ({ config: null, imports: {}, revisions: {}, history: [], locked: null });
-  let state = initial(), tab = 'ranking', selected = null, hovered = null, notice = '', regradeWindow = null, importErrors = [];
+  let state = initial(), tab = 'ranking', selected = null, notice = '', regradeWindow = null, importErrors = [];
 
   function db() {
     return new Promise((resolve, reject) => {
@@ -1144,28 +1144,41 @@ window.BOARD_DEMO_FEEDBACK = {
     if (!state.config) return setup();
     const rows = M.rows(state), s = stats(rows);
     if (selected && !rows.some(r => r.key === selected)) selected = null;
-    app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>${practice ? 'Fictional practice board' : 'President’s workspace'}</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions"><span class="saved">Saved on this device</span><button data-action="export" class="ghost">Export board record</button><button data-action="briefing" class="primary">Colonel briefing</button></div></header><div class="subbar"><a href="grader.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports · ${rows.length} packages</span><button data-action="settings">Board setup · ${state.config.pn} PN / ${state.config.mp} MP</button></div><main class="main"><section class="headline"><div><span class="eyebrow">BOARD DECISION WORKSPACE</span><h1>See the whole board.</h1><p>Compare final scores, read each grader’s rationale, and record package regrades or split resolutions.</p></div><div class="headline-actions"><button data-action="import" class="primary">Import score files</button>${practice ? '' : practiceLink}</div></section>${importErrors.length ? `<section class="board-next import-errors" role="alert"><div><h2>Some files could not be imported</h2><ul>${importErrors.map(error => `<li>${esc(error)}</li>`).join('')}</ul></div><button class="secondary" data-action="dismiss-import-errors">Dismiss</button></section>` : ''}<div class="metrics"><div class="metric"><span>Packages</span><strong>${rows.length}</strong></div><div class="metric"><span>Open splits</span><strong>${s.splits}</strong></div><div class="metric"><span>Cut-line ties</span><strong>${s.ties}</strong></div><div class="metric"><span>Board order</span><strong class="metric-status">${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</strong></div></div>${workflow(s)}${boardGuide(tab)}${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : tab === 'command' ? commanderReview(rows) : tab === 'feedback' ? feedbackView(rows, s) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><div id="hover-preview" class="hover-preview" hidden></div></div>`;
+    app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>${practice ? 'Fictional practice board' : 'President’s workspace'}</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions"><span class="saved">Saved on this device</span><button data-action="export" class="ghost">Export board record</button><button data-action="briefing" class="primary">Colonel briefing</button></div></header><div class="subbar"><a href="grader.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports · ${rows.length} packages</span><button data-action="settings">Board setup · ${state.config.pn} PN / ${state.config.mp} MP</button></div><main class="main"><section class="headline"><div><span class="eyebrow">BOARD DECISION WORKSPACE</span><h1>See the whole board.</h1><p>Compare final scores, read each grader’s rationale, and record package regrades or split resolutions.</p></div><div class="headline-actions"><button data-action="import" class="primary">Import score files</button>${practice ? '' : practiceLink}</div></section>${importErrors.length ? `<section class="board-next import-errors" role="alert"><div><h2>Some files could not be imported</h2><ul>${importErrors.map(error => `<li>${esc(error)}</li>`).join('')}</ul></div><button class="secondary" data-action="dismiss-import-errors">Dismiss</button></section>` : ''}<div class="metrics"><div class="metric"><span>Packages</span><strong>${rows.length}</strong></div><div class="metric"><span>Open splits</span><strong>${s.splits}</strong></div><div class="metric"><span>Cut-line ties</span><strong>${s.ties}</strong></div><div class="metric"><span>Board order</span><strong class="metric-status">${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</strong></div></div>${workflow(s)}${boardGuide(tab)}${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : tab === 'command' ? commanderReview(rows) : tab === 'feedback' ? feedbackView(rows, s) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><dialog id="member-review" aria-labelledby="member-review-title"></dialog></div>`;
+    if (tab === 'ranking' && selected) showMemberReview(selected);
   }
 
   function ranking(rows, s) {
     if (!rows.length) return `<section class="empty"><div class="empty-icon">▤</div><h2>Bring in the grader exports</h2><p>Import the board members’ JSON score files, or open the fictional feedback preview. Your ${state.config.pn} Promote Now and ${state.config.mp} Must Promote cut lines are already set.</p></section>`;
     const pn = Number(state.config.pn), mp = Number(state.config.mp);
     const names = voters();
-    const columns = names.length + 7;
-    const head = `<thead><tr><th>Order</th><th>Member / package</th><th>Board average</th>${names.map(name => `<th>${esc(name)}</th>`).join('')}<th>Spread</th><th>Current EPB avg</th><th>Projected placement</th><th>Status</th></tr></thead>`;
-    let body = '';
-    rows.forEach((r, i) => {
-      if (i === pn && pn > 0) body += `<tr class="cut"><td colspan="${columns}"><span>Promote Now cut line</span><em>Top ${pn} allocation${pn === 1 ? '' : 's'}</em></td></tr>`;
-      if (i === pn + mp && mp > 0) body += `<tr class="cut mp"><td colspan="${columns}"><span>Must Promote cut line</span><em>Next ${mp} allocation${mp === 1 ? '' : 's'}</em></td></tr>`;
-      const status = r.openSplit ? '<span class="tag warn">Split in discussion</span>' : r.cutTie ? '<span class="tag warn">Cut-line tie</span>' : r.entries.some(e => e.revision) ? '<span class="tag good">Revised votes</span>' : '<span class="tag quiet">Aligned</span>';
-      body += `<tr class="member-row ${selected === r.key ? 'selected' : ''}" data-member="${esc(r.key)}" tabindex="0" aria-label="Review ${esc(r.name)}"><td class="rank">${r.rank.toString().padStart(2,'0')}</td><td><strong>${esc(r.name.replace(/\.pdf$/i,'').replace(/^[0-9]+_/, '').replace(/_/g,' '))}</strong><small>${esc(r.name)}</small></td><td><strong>${fmt(r.rankingScore)}</strong><small>${'Grader final-score average'}</small></td>${names.map(name => {
-        const vote = r.entries.find(entry => entry.grader === name);
-        return vote ? `<td>${vote.score}</td>` : `<td class="missing-vote" aria-label="Missing score from ${esc(name)}">Missing score</td>`;
-      }).join('')}<td>${fmt(r.spread)}</td><td>${fmt(r.currentAverage)}</td><td><span class="placement ${r.placement === 'Promote Now' ? 'pn' : r.placement === 'Must Promote' ? 'mp' : ''}">${r.placement}</span></td><td>${status}${r.cutTie && r.openSplit ? '<span class="tag warn">Cut-line tie</span>' : ''}</td></tr>`;
-    });
-    if (pn >= rows.length) body += `<tr class="cut"><td colspan="${columns}"><span>Promote Now cut line</span><em>Below current list</em></td></tr>`;
-    if (pn + mp >= rows.length && mp > 0) body += `<tr class="cut mp"><td colspan="${columns}"><span>Must Promote cut line</span><em>Below current list</em></td></tr>`;
-    return `<div class="workgrid"><section class="table-card"><div class="section-head"><div><h2>Ranked packages</h2><p>${s.missing ? `<strong class="missing-vote">${s.missing} missing scores</strong> · ` : ''}${s.rosterReady ? 'Select a member to review all comments.' : 'Confirm the voter and MEL lists in board setup.'}</p></div><span class="table-count">${rows.length} members</span></div><div class="table-scroll"><table>${head}<tbody>${body}</tbody></table></div><div class="table-foot">Projected placement follows the average of current grader votes. Open splits and ties remain visible.</div></section><aside class="detail" id="detail">${selected ? detail(rows.find(r => r.key === selected)) : `<div class="detail-empty"><div>↗</div><h2>Select a member</h2><p>Review every grader’s comments and settle score differences here.</p></div>`}</aside></div>`;
+    const cut = (label, modifier = '') => `<tr class="cut ${modifier}"><td colspan="3">${label}</td></tr>`;
+    const body = rows.map((row, index) => {
+      const missing = names.length - row.entries.length;
+      const alerts = [
+        missing ? `<span class="tag warn">${missing} missing ${missing === 1 ? 'vote' : 'votes'}</span>` : '',
+        row.openSplit ? '<span class="tag warn">Open split</span>' : '',
+        row.cutTie ? '<span class="tag warn">Cut-line tie</span>' : '',
+      ].filter(Boolean);
+      const status = alerts.length ? alerts.join(' ') : row.entries.some(entry => entry.revision) ? '<span class="tag good">Revised votes</span>' : '';
+      return `<tr class="member-row ${alerts.length ? 'ranking-attention' : ''}" data-member="${esc(row.key)}" tabindex="0" aria-label="Review ${esc(row.name)}"><td class="rank">${row.rank}</td><td><strong>${esc(memberName(row.name))}</strong>${status ? `<div class="ranking-flags">${status}</div>` : ''}</td><td><strong>${fmt(row.rankingScore)}</strong><small>${row.entries.length}/${names.length} votes</small></td></tr>
+        ${pn > 0 && index + 1 === Math.min(pn, rows.length) ? cut('Promote Now cut line') : ''}${mp > 0 && index + 1 === Math.min(pn + mp, rows.length) ? cut('Must Promote cut line', 'mp') : ''}`;
+    }).join('');
+    return `<section class="table-card ranking-card"><div class="section-head"><div><h2>Ranked packages</h2><p>Select a candidate to see individual votes, comments, and regrade options.</p></div><span class="table-count">${rows.length} members</span></div><table class="ranking-table"><thead><tr><th scope="col">Rank</th><th scope="col">Candidate</th><th scope="col">Board average</th></tr></thead><tbody>${body}</tbody></table></section>`;
+  }
+
+  function showMemberReview(key) {
+    const row = M.rows(state).find(item => item.key === key);
+    const dialog = document.getElementById('member-review');
+    if (!row || !dialog) return;
+    selected = key;
+    dialog.innerHTML = detail(row);
+    if (!dialog.open) dialog.showModal();
+    dialog.addEventListener('close', () => {
+      const closedKey = selected;
+      selected = null;
+      [...app.querySelectorAll('[data-member]')].find(item => item.dataset.member === closedKey)?.focus({ preventScroll: true });
+    }, { once: true });
   }
 
   function graderCard(e) {
@@ -1272,9 +1285,13 @@ window.BOARD_DEMO_FEEDBACK = {
       ? `<p class="split-warning">${r.splitPairs.length} split pair${r.splitPairs.length === 1 ? '' : 's'} open · ${fmt(r.spread)} point spread</p><div class="split-pairs">${r.splitPairs.map(pair => `<div><strong>${esc(pair.a.grader)} · ${pair.a.score}</strong><span>↔</span><strong>${esc(pair.b.grader)} · ${pair.b.score}</strong></div>`).join('')}</div>`
       : '<p class="split-clear">No open split on this package.</p>';
     const revisions = r.entries.some(e => e.revision) ? `<section class="revision-history"><h3>Meeting revisions</h3>${r.entries.filter(e => e.revision).map(e => `<div><strong>${esc(e.grader)} · ${e.originalScore} → ${e.score}</strong><p>${esc(e.revision.reason)}</p><button type="button" class="text-button" data-action="undo-revision" data-grader="${esc(e.grader)}">Undo revision</button></div>`).join('')}</section>` : '';
-    return `<div class="detail-head"><span class="eyebrow">MEMBER REVIEW</span><h2>${esc(member)}</h2><small>${esc(r.name)}</small></div>
+    return `<div class="detail-head"><span class="eyebrow">MEMBER REVIEW</span><h2 id="member-review-title">${esc(member)}</h2><small>${esc(r.name)}</small><button type="button" class="secondary review-close" data-action="close-member" autofocus>Close</button></div>
       <div class="detail-metrics"><div><span>Average</span><strong>${fmt(r.average)}</strong></div><div><span>Spread</span><strong>${fmt(r.spread)}</strong></div><div><span>Current EPB avg</span><strong>${fmt(r.currentAverage)}</strong></div></div>
       <div class="trend"><span>Earlier EPBs: ${r.priorCoverage}/${r.entries.length * 2} narratives available</span></div>
+      <section class="grader-list"><h3>Final votes</h3><ul class="review-votes">${voters().map(name => {
+        const vote = r.entries.find(entry => entry.grader === name);
+        return `<li><span>${esc(name)}</span><strong class="${vote ? '' : 'missing-vote'}">${vote ? vote.score : 'Missing score'}</strong></li>`;
+      }).join('')}</ul></section>
       <section class="decision regrade"><h3>Regrade & resolve splits</h3><p>Open one table to review every grader's final score, change votes, and record a reason for each change. Orange rows show splits as you work.</p><button type="button" class="primary" data-action="regrade" ${r.entries.length ? '' : 'disabled'}>Open editable table ↗</button>${splitSummary}</section>
       ${revisions}<section class="grader-list"><h3>All graders’ full reviews</h3><p>Open a grader to review current EPB scores, both earlier narratives, decorations, and package notes.</p>${r.entries.map(graderCard).join('')}</section>`;
   }
@@ -1546,11 +1563,12 @@ window.BOARD_DEMO_FEEDBACK = {
 
   app.addEventListener('click', async e => {
     const tabButton = e.target.closest('[data-tab]');
-    if (tabButton) { tab = tabButton.dataset.tab; render(); app.querySelector(`[data-tab="${tab}"]`)?.focus(); return; }
+    if (tabButton) { selected = null; tab = tabButton.dataset.tab; render(); app.querySelector(`[data-tab="${tab}"]`)?.focus(); return; }
     const row = e.target.closest('[data-member]');
-    if (row) { selected = row.dataset.member; render(); return; }
+    if (row) { showMemberReview(row.dataset.member); return; }
     const action = e.target.closest('[data-action]')?.dataset.action;
     if (!action) return;
+    if (action === 'close-member') { document.getElementById('member-review').close(); return; }
     if (action === 'regrade' && selected) {
       const packageRow = M.rows(state).find(item => item.key === selected);
       if (packageRow) openRegradeWindow(packageRow);
@@ -1604,9 +1622,7 @@ window.BOARD_DEMO_FEEDBACK = {
     if (!e.target.matches('[data-member]')) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      selected = e.target.dataset.member;
-      render();
-      app.querySelector('[data-action="regrade"]')?.focus();
+      showMemberReview(e.target.dataset.member);
       return;
     }
     if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
@@ -1617,17 +1633,6 @@ window.BOARD_DEMO_FEEDBACK = {
       Math.max(0, Math.min(rows.length - 1, index + (e.key === 'ArrowDown' ? 1 : -1)));
     rows[next].focus();
   });
-  app.addEventListener('mouseover', e => {
-    const tr = e.target.closest('[data-member]'); if (!tr || hovered === tr.dataset.member) return;
-    hovered = tr.dataset.member;
-    const r = M.rows(state).find(x => x.key === hovered), preview = document.getElementById('hover-preview');
-    if (!r || !preview) return;
-    const visible = r.entries;
-    preview.innerHTML = `<strong>${esc(r.name.replace(/\.pdf$/i,'').replace(/^[0-9]+_/, '').replace(/_/g,' '))}</strong><small>Grader final scores and first comments</small>${visible.map(x => `<p><b>${esc(x.grader)} · ${x.score}</b><br>${esc(x.package.epbs?.current?.EM?.comment || 'No current EPB comment')}</p>`).join('')}<em>Click to see the full reviews</em>`;
-    preview.hidden = false;
-    const rect = tr.getBoundingClientRect(); preview.style.top = `${Math.min(rect.top, innerHeight - 350)}px`; preview.style.left = `${Math.min(rect.right + 8, innerWidth - 340)}px`;
-  });
-  app.addEventListener('mouseout', e => { if (e.target.closest('[data-member]') && !e.relatedTarget?.closest?.('[data-member]')) { hovered = null; const p = document.getElementById('hover-preview'); if (p) p.hidden = true; } });
   input.addEventListener('change', async () => {
     const reports = [], errors = [];
     for (const file of input.files) {
