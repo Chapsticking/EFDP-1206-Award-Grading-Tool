@@ -41,7 +41,8 @@
 .save-file-unavailable:hover .save-file-help,.save-file-unavailable:focus-within .save-file-help{visibility:visible}
 
 .settings-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.settings-tools a{text-decoration:none}
+.workspace-nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
+.workspace-nav a{font-size:12px;text-underline-offset:3px}
 .export-missing{padding-left:20px}
 .export-missing li{margin-bottom:12px;overflow-wrap:anywhere}
 .export-missing button{text-align:left}
