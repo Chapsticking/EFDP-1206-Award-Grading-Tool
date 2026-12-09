@@ -1152,7 +1152,7 @@ window.BOARD_DEMO_FEEDBACK = {
     if (!rows.length) return `<section class="empty"><div class="empty-icon">▤</div><h2>Bring in the grader exports</h2><p>Import the board members’ JSON score files, or open the fictional feedback preview. Your ${state.config.pn} Promote Now and ${state.config.mp} Must Promote cut lines are already set.</p></section>`;
     const pn = Number(state.config.pn), mp = Number(state.config.mp);
     const names = voters();
-    const cut = (label, modifier = '') => `<tr class="cut ${modifier}"><td colspan="3">${label}</td></tr>`;
+    const cut = (label, modifier = '') => `<tr class="cut ${modifier}"><td colspan="4">${label}</td></tr>`;
     const body = rows.map((row, index) => {
       const missing = names.length - row.entries.length;
       const alerts = [
@@ -1161,10 +1161,14 @@ window.BOARD_DEMO_FEEDBACK = {
         row.cutTie ? '<span class="tag warn">Cut-line tie</span>' : '',
       ].filter(Boolean);
       const status = alerts.length ? alerts.join(' ') : row.entries.some(entry => entry.revision) ? '<span class="tag good">Revised votes</span>' : '';
-      return `<tr class="member-row ${alerts.length ? 'ranking-attention' : ''}" data-member="${esc(row.key)}" tabindex="0" aria-label="Review ${esc(row.name)}"><td class="rank">${row.rank}</td><td><strong>${esc(memberName(row.name))}</strong>${status ? `<div class="ranking-flags">${status}</div>` : ''}</td><td><strong>${fmt(row.rankingScore)}</strong><small>${row.entries.length}/${names.length} votes</small></td></tr>
+      return `<tr class="member-row ${alerts.length ? 'ranking-attention' : ''}" data-member="${esc(row.key)}" tabindex="0" aria-label="Review ${esc(row.name)}"><td class="rank">${row.rank}</td><td><strong>${esc(memberName(row.name))}</strong>${status ? `<div class="ranking-flags">${status}</div>` : ''}</td><td><strong>${fmt(row.rankingScore)}</strong><small>${row.entries.length}/${names.length} votes received</small></td><td><dl class="ranking-snapshot">
+        <div><dt>Vote spread</dt><dd class="${row.openSplit ? 'ranking-spread-warning' : ''}">${row.entries.length > 1 ? fmt(row.spread) : '—'}</dd></div>
+        <div><dt>Current EPB avg</dt><dd>${fmt(row.currentAverage)}</dd></div>
+        <div><dt>Projected placement</dt><dd>${missing ? 'Pending votes' : esc(row.placement)}</dd></div>
+      </dl></td></tr>
         ${pn > 0 && index + 1 === Math.min(pn, rows.length) ? cut('Promote Now cut line') : ''}${mp > 0 && index + 1 === Math.min(pn + mp, rows.length) ? cut('Must Promote cut line', 'mp') : ''}`;
     }).join('');
-    return `<section class="table-card ranking-card"><div class="section-head"><div><h2>Ranked packages</h2><p>Select a candidate to see individual votes, comments, and regrade options.</p></div><span class="table-count">${rows.length} members</span></div><table class="ranking-table"><thead><tr><th scope="col">Rank</th><th scope="col">Candidate</th><th scope="col">Board average</th></tr></thead><tbody>${body}</tbody></table></section>`;
+    return `<section class="table-card ranking-card"><div class="section-head"><div><h2>Ranked packages</h2><p>Select a candidate for individual votes and comments. Vote spread is the gap between the highest and lowest final votes.</p></div><span class="table-count">${rows.length} members</span></div><table class="ranking-table"><thead><tr><th scope="col">Rank</th><th scope="col">Candidate</th><th scope="col">Board average</th><th scope="col">Scoring snapshot</th></tr></thead><tbody>${body}</tbody></table></section>`;
   }
 
   function showMemberReview(key) {

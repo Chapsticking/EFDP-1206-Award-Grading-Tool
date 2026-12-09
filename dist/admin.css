@@ -185,3 +185,12 @@
 .review-votes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:6px 14px}
 .review-votes li{display:flex;justify-content:space-between;gap:8px;padding:8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 @media print{#member-review{display:none}}
+
+.ranking-table th:nth-child(3){width:clamp(5.25rem,17vw,11rem)}
+.ranking-table th:last-child{width:clamp(7.25rem,34vw,29rem)}
+.ranking-snapshot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 14px;margin:0}
+.ranking-snapshot dt{font-size:11px;color:var(--muted);line-height:1.2}
+.ranking-snapshot dd{margin:3px 0 0;font-weight:750;font-variant-numeric:tabular-nums}
+.ranking-snapshot .ranking-spread-warning{color:#a12d24}
+@media screen and (prefers-color-scheme:dark){.ranking-snapshot .ranking-spread-warning{color:#ffd6a4}}
+@media(max-width:730px){.ranking-snapshot{grid-template-columns:1fr;gap:6px}.ranking-table th,.ranking-table td{padding-inline:7px}}
