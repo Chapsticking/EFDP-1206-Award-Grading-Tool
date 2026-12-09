@@ -88,11 +88,50 @@
     const complete = rosterReady && rows.length > 0 && !splits && !ties && !overAllocated && !missing;
     return { splits, ties, overAllocated, missing, rosterReady, complete };
   }
+  const analyticsTabs = [['patterns', 'Grader patterns'], ['history', 'Score history'], ['feedback', 'Member feedback']];
+
+  function workflow(status) {
+    const issues = [
+      !Object.keys(state.imports).length && 'Import grader score files',
+      !status.rosterReady && 'Confirm the voter and candidate rosters',
+      status.missing && `Collect ${status.missing} missing scores`,
+      status.splits && `Resolve ${status.splits} score splits`,
+      status.ties && `Resolve ${status.ties} cut-line ties`,
+      status.overAllocated && 'Correct the allocation counts',
+    ].filter(Boolean);
+    const recommendation = state.locked && status.complete;
+    const steps = [
+      { id: 'ranking', name: '1. Review scores', state: status.complete ? 'done' : 'todo',
+        help: issues.length ? issues.join('. ') + '.' : 'All scores are ready. Review the board recommendation.' },
+      { id: 'briefing', name: '2. Board recommendation', state: recommendation ? 'done' : status.complete ? 'todo' : 'locked',
+        help: recommendation ? 'The board recommendation is recorded.' : status.complete ? 'Review the proposed order and record the recommendation.' : 'Finish reviewing scores before recording the recommendation.' },
+      { id: 'command', name: '3. Commander decision', state: recommendation ? (state.commander ? 'done' : 'todo') : 'locked',
+        help: recommendation ? (state.commander ? 'The final Commander order is recorded.' : 'Enter leadership feedback and record the Commander’s final order.') : 'Record the board recommendation before entering a Commander decision.' },
+    ];
+    const analytics = analyticsTabs.some(([id]) => id === tab);
+    const symbols = { done: '✓', todo: '!', locked: '›' };
+    const statusNames = { done: 'Complete', todo: 'Action needed', locked: 'Waiting' };
+    const badge = step => `<span class="workflow-badge ${step.state}" aria-hidden="true">${symbols[step.state]}</span>`;
+    const active = steps.find(step => step.id === tab);
+    const button = step => `<button type="button" data-tab="${step.id}" class="${tab === step.id ? 'active' : ''}" aria-current="${tab === step.id ? 'step' : 'false'}" title="${esc(step.help)}">${badge(step)}<span>${step.name}<small>${statusNames[step.state]}</small></span></button>`;
+    return `<nav class="tabs workflow-tabs" aria-label="Board workflow">${steps.map(button).join('')}<button type="button" data-tab="patterns" class="analytics-tab ${analytics ? 'active' : ''}" aria-current="${analytics ? 'true' : 'false'}">Analytics</button></nav>
+      ${analytics ? `<nav class="tabs analytics-tabs" aria-label="Analytics">${analyticsTabs.map(([id, name]) => `<button type="button" data-tab="${id}" class="${tab === id ? 'active' : ''}" aria-current="${tab === id ? 'page' : 'false'}">${name}</button>`).join('')}</nav>` : ''}
+      ${active ? `<section class="workflow-step"><span class="workflow-status" tabindex="0" title="${esc(active.help)}">${badge(active)} <strong>${statusNames[active.state]}</strong></span><p>${esc(active.help)}</p>${tab === 'ranking' ? rankingNext(status) : ''}</section>` : ''}`;
+  }
+
+  function rankingNext(status) {
+    if (!Object.keys(state.imports).length) return '<button class="primary" data-action="import">Import score files</button>';
+    if (!status.rosterReady) return '<button class="primary" data-action="confirm-rosters">Review rosters</button>';
+    if (status.overAllocated) return '<button class="primary" data-action="settings">Edit allocations</button>';
+    if (status.complete) return '<button class="primary" data-tab="briefing">Review recommendation →</button>';
+    return '<span>Use the ranking table below to find the affected candidates.</span>';
+  }
+
   function render() {
     if (!state.config) return setup();
     const rows = M.rows(state), s = stats(rows);
     if (selected && !rows.some(r => r.key === selected)) selected = null;
-    app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>${practice ? 'Fictional practice board' : 'President’s workspace'}</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions"><span class="saved">Saved on this device</span><button data-action="export" class="ghost">Export board record</button><button data-action="briefing" class="primary">Colonel briefing</button></div></header><div class="subbar"><a href="../index.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports · ${rows.length} packages</span><button data-action="settings">Board setup · ${state.config.pn} PN / ${state.config.mp} MP</button></div><main class="main"><section class="headline"><div><span class="eyebrow">BOARD DECISION WORKSPACE</span><h1>See the whole board.</h1><p>Compare final scores, read each grader’s rationale, and record package regrades or split resolutions.</p></div><div class="headline-actions"><button data-action="import" class="primary">Import score files</button>${practice ? '' : practiceLink}</div></section>${importErrors.length ? `<section class="board-next import-errors" role="alert"><div><h2>Some files could not be imported</h2><ul>${importErrors.map(error => `<li>${esc(error)}</li>`).join('')}</ul></div><button class="secondary" data-action="dismiss-import-errors">Dismiss</button></section>` : ''}<div class="metrics"><div class="metric"><span>Packages</span><strong>${rows.length}</strong></div><div class="metric"><span>Open splits</span><strong>${s.splits}</strong></div><div class="metric"><span>Cut-line ties</span><strong>${s.ties}</strong></div><div class="metric"><span>Board order</span><strong class="metric-status">${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</strong></div></div><nav class="tabs" aria-label="Board room views">${[['ranking','Ranking table'],['patterns','Grader patterns'],['history','Score history'],['briefing','Briefing view'],['command','Commander review'],['feedback','Member feedback']].map(([id,name]) => `<button data-tab="${id}" class="${tab === id ? 'active' : ''}" aria-current="${tab === id ? 'page' : 'false'}">${name}</button>`).join('')}</nav>${boardGuide(tab)}${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : tab === 'command' ? commanderReview(rows) : tab === 'feedback' ? feedbackView(rows, s) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><div id="hover-preview" class="hover-preview" hidden></div></div>`;
+    app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>${practice ? 'Fictional practice board' : 'President’s workspace'}</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions"><span class="saved">Saved on this device</span><button data-action="export" class="ghost">Export board record</button><button data-action="briefing" class="primary">Colonel briefing</button></div></header><div class="subbar"><a href="../index.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports · ${rows.length} packages</span><button data-action="settings">Board setup · ${state.config.pn} PN / ${state.config.mp} MP</button></div><main class="main"><section class="headline"><div><span class="eyebrow">BOARD DECISION WORKSPACE</span><h1>See the whole board.</h1><p>Compare final scores, read each grader’s rationale, and record package regrades or split resolutions.</p></div><div class="headline-actions"><button data-action="import" class="primary">Import score files</button>${practice ? '' : practiceLink}</div></section>${importErrors.length ? `<section class="board-next import-errors" role="alert"><div><h2>Some files could not be imported</h2><ul>${importErrors.map(error => `<li>${esc(error)}</li>`).join('')}</ul></div><button class="secondary" data-action="dismiss-import-errors">Dismiss</button></section>` : ''}<div class="metrics"><div class="metric"><span>Packages</span><strong>${rows.length}</strong></div><div class="metric"><span>Open splits</span><strong>${s.splits}</strong></div><div class="metric"><span>Cut-line ties</span><strong>${s.ties}</strong></div><div class="metric"><span>Board order</span><strong class="metric-status">${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</strong></div></div>${workflow(s)}${boardGuide(tab)}${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : tab === 'command' ? commanderReview(rows) : tab === 'feedback' ? feedbackView(rows, s) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><div id="hover-preview" class="hover-preview" hidden></div></div>`;
   }
 
   function ranking(rows, s) {

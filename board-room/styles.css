@@ -157,3 +157,16 @@
   .feedback-topic li{margin-bottom:3pt}
   .feedback-package{margin-top:14pt}
 }
+
+.workflow-tabs{gap:8px}
+.workflow-tabs button{display:flex;align-items:center;gap:8px;padding-inline:12px;text-align:left}
+.workflow-tabs button small{display:block;font-size:10px;color:var(--muted);margin-top:2px}
+.workflow-badge{display:inline-grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;font-weight:800;flex:none;background:#e6edef;color:#29474c}
+.workflow-badge.todo{background:#ffedce;color:#794700}
+.workflow-badge.done{background:#d8f0e3;color:#19583e}
+.workflow-tabs .analytics-tab{margin-left:auto}
+.analytics-tabs{padding-left:12px;margin-top:-8px}
+.workflow-step{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:10px 12px;margin:0 0 14px;border:1px solid var(--line);border-radius:8px;background:var(--white)}
+.workflow-status{cursor:help;display:flex;align-items:center;gap:6px}
+.workflow-step p{margin:0;flex:1;min-width:14em;color:var(--muted)}
+@media print{.workflow-step{display:none}}
