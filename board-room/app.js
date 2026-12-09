@@ -321,26 +321,30 @@
       .sort((a, b) => b.length - a.length)
       .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     const redact = value => identities.length ? value.replace(new RegExp(identities.join('|'), 'gi'), '[name removed]') : value;
-    const commentList = comments => comments.length
-      ? `<ul>${comments.map(redact).sort((a, b) => a.localeCompare(b)).map(comment => `<li>${esc(comment)}</li>`).join('')}</ul>`
-      : '<p>No written feedback for this area.</p>';
+    const commentList = comments => {
+      const unique = [...new Set(comments.map(redact))].sort((a, b) => a.localeCompare(b));
+      return unique.length
+        ? `<ul>${unique.map(comment => `<li>${esc(comment)}</li>`).join('')}</ul>`
+        : '<p class="feedback-summary">No written feedback recorded.</p>';
+    };
+    const leaderCard = role => `<section class="feedback-leader">
+      <div class="feedback-role"><h4>${role} feedback</h4>${ownDecision?.[role] ? `<span>Score ${esc(ownDecision[role])}</span>` : ''}</div>
+      ${leadership?.[role]?.trim() ? `<p class="feedback-quote">${esc(redact(leadership[role].trim()))}</p>` : '<p class="feedback-summary">No written feedback recorded.</p>'}
+    </section>`;
     return `<article class="feedback-report">
-      <header><p class="eyebrow">${esc(state.config.title)} · Member feedback</p><h2>${esc(memberName(row.name))}</h2><p>Board recommendation recorded ${esc(date(state.locked.at))}</p></header>
-      <div class="feedback-columns">
-        <section><h3>Where your score landed</h3>
-          <dl class="feedback-stats"><div><dt>Board average</dt><dd>${fmt(ownScore)}</dd></div>${ownDecision?.Chief ? `<div><dt>Chief score</dt><dd>${esc(ownDecision.Chief)}</dd></div>` : ''}${ownDecision?.Commander ? `<div><dt>Commander score</dt><dd>${esc(ownDecision.Commander)}</dd></div>` : ''}</dl>
-          ${distribution(scores, ownScore)}
-        </section>
-        <section><h3>Overall package feedback</h3>
-          ${groups.size ? [...groups].map(([topic, comments]) => `<div class="feedback-topic"><h4>${esc(topic)}</h4><ul>${comments.map(redact).sort((a, b) => a.localeCompare(b)).map(comment => `<li>${esc(comment)}</li>`).join('')}</ul></div>`).join('') : '<p>No written feedback was submitted for this package.</p>'}
-        </section>
-      </div>
-      <section class="feedback-leadership">
-        <h3>Feedback from leadership</h3>
-        <div class="feedback-columns">${['Chief', 'Commander'].map(role => `<div class="feedback-topic"><h4>${role}</h4>${leadership?.[role]?.trim() ? commentList([leadership[role]]) : '<p>No feedback recorded.</p>'}</div>`).join('')}</div>
+      <header><p class="feedback-kicker">Member development report</p><h2>${esc(memberName(row.name))}</h2><p>${esc(state.config.title)} · ${esc(new Date(state.locked.at).toLocaleDateString())}</p></header>
+      <section class="feedback-overview">
+        <div class="feedback-section-head"><h3>Score overview</h3><p>Your final board average, compared with the group’s scores.</p></div>
+        <div class="feedback-overview-score"><strong>${fmt(ownScore)}</strong><span>Board average</span></div>
+        <div>${distribution(scores, ownScore)}</div>
       </section>
-      <h3 class="feedback-area-title">Current EPB · ALQs and HLR</h3>
-      <p class="feedback-summary">Each curve is fitted to the group’s average scores for that area.</p>
+      <section class="feedback-leadership">
+        <div class="feedback-section-head"><h3>Leadership feedback</h3><p>Comments from the Chief and Commander on your package.</p></div>
+        <div class="feedback-leaders">${leaderCard('Chief')}${leaderCard('Commander')}</div>
+      </section>
+      <section class="feedback-next"><h3>Use this in your next feedback conversation</h3><p>Pick one strength to build on and one area to improve. Ask your supervisor what a stronger result would look like and how you can document it on your next EPB.</p></section>
+      <section class="feedback-board">
+      <div class="feedback-section-head"><p class="feedback-kicker">${esc(memberName(row.name))}</p><h3>Anonymous board member feedback</h3><p>Current EPB feedback by area. Each curve is fitted to group scores for that area.</p></div>
       ${M.areas.map(area => {
         const averages = areaAverages[area];
         const cohort = [...averages.values()].filter(score => score != null);
@@ -349,9 +353,12 @@
         return `<section class="feedback-area" data-feedback-area="${area}">
           <h4>${area} · ${esc(label(area))}</h4>
           <div class="feedback-columns"><div>${distribution(cohort, averages.get(row.key), 'Area average')}</div>
-          <div class="feedback-topic"><h5>Anonymous grader comments</h5>${commentList(comments)}</div></div>
+          <div class="feedback-topic">${commentList(comments)}</div></div>
         </section>`;
-      }).join('')}</article>`;
+      }).join('')}
+      <section class="feedback-package"><div class="feedback-section-head"><h3>Package and earlier EPB feedback</h3></div>
+        ${groups.size ? [...groups].map(([topic, comments]) => `<div class="feedback-topic"><h4>${esc(topic)}</h4>${commentList(comments)}</div>`).join('') : '<p class="feedback-summary">No additional written feedback recorded.</p>'}
+      </section></section></article>`;
   }
 
   const feedbackOrder = rows => [...rows].sort((a, b) => memberName(a.name).localeCompare(memberName(b.name)));
