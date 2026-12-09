@@ -1078,7 +1078,7 @@ window.BOARD_DEMO_FEEDBACK = {
     patterns: 'Compare each grader with peers on the same packages. Consistent differences can prompt a discussion. Review the supporting comments before drawing conclusions.',
     history: 'Open a candidate timeline to see imported scores, meeting changes, and their reasons. Export the board record if you need a local copy.',
     briefing: 'Follow the next action at the top. Confirm the rosters, collect every vote, and settle splits and cut-line ties. Record the board recommendation before the Commander reviews it.',
-    command: 'Enter optional Chief and Commander scores and comments for each candidate. Only board votes count toward the board average. The Commander can accept the recommendation or move candidates with the Commander FD rank menus.',
+    command: 'Enter optional Chief and Commander scores and comments for each candidate. Only board votes count toward the board average. Use Commander FD rank to move candidates across the cut lines. Below both allocation tiers, choose Promote or Not Ready Now.',
     feedback: 'Select a candidate and read each area’s comments beside its score curve. Review the text for identifying details. Print one member or all members and choose Save as PDF in the print dialog.',
   };
   const boardGuide = section => `<details class="section-guide"><summary>How to use this section</summary><p>${boardGuides[section]}</p></details>`;
@@ -1467,6 +1467,8 @@ window.BOARD_DEMO_FEEDBACK = {
     document.getElementById('feedback-member')?.focus();
   });
 
+  const nonAllocatedRecommendations = ['Promote', 'Not Ready Now'];
+
   function commanderReview(rows) {
     const readiness = stats(rows);
     if (!state.locked || !readiness.complete) return nextBoardStep(rows, readiness);
@@ -1476,6 +1478,12 @@ window.BOARD_DEMO_FEEDBACK = {
     const order = decision?.order || draft.order;
     const { pn, mp } = decision?.allocations || (decision ? state.locked.allocations : null) || state.config;
     const placement = index => index < pn ? 'Promote Now' : index < pn + mp ? 'Must Promote' : 'Promote';
+    const recommendationField = (key, name, index) => {
+      if (index < pn + mp) return placement(index);
+      const recommendation = (decision || draft).recommendations?.[key] === 'Not Ready Now' ? 'Not Ready Now' : 'Promote';
+      if (decision) return recommendation;
+      return `<select name="${esc('recommendation:' + key)}" aria-label="${esc('Promotion recommendation for ' + name)}">${nonAllocatedRecommendations.map(option => `<option ${option === recommendation ? 'selected' : ''}>${option}</option>`).join('')}</select>`;
+    };
     const cutLine = rank => {
       if (pn > 0 && rank === pn) return '<tr class="cut"><td colspan="7">Promote Now cut line</td></tr>';
       if (mp > 0 && rank === pn + mp) return '<tr class="cut mp"><td colspan="7">Must Promote cut line</td></tr>';
@@ -1487,14 +1495,14 @@ window.BOARD_DEMO_FEEDBACK = {
       if (decision) return comment ? `<p class="command-comment">${esc(comment)}</p>` : '';
       return `<textarea class="command-comment" rows="2" name="${esc(role + '-comment:' + key)}" aria-label="${esc(role + ' comment for ' + name)}" placeholder="What went well? What should improve?">${esc(comment)}</textarea>`;
     };
-    return `<section class="table-card command-review${decision ? ' final-order' : ''}"><div class="section-head"><div>${decision ? `<p class="eyebrow">${esc(state.config.title)} · Commander decision</p>` : ''}<h2>${decision ? 'Final force distribution' : 'Commander review'}</h2><p>${decision ? `Recorded for ${esc(decision.name)} · ${esc(date(decision.at))} · ${pn} Promote Now / ${mp} Must Promote` : 'Commander: Use your FD rank dropdown to move any candidate to any position. The other candidates shift automatically. Chief and Commander scores stay separate from the board average.'}</p></div></div>
-      <form id="command-form"><div class="table-scroll"><table><thead><tr><th>Member</th><th>Board rank</th><th>Board average</th><th>Chief score &amp; comment</th><th>Commander score &amp; comment</th><th>${decision ? 'Final FD rank' : 'Commander FD rank'}</th><th>Placement</th></tr></thead><tbody>${order.map((key, index) => {
+    return `<section class="table-card command-review${decision ? ' final-order' : ''}"><div class="section-head"><div>${decision ? `<p class="eyebrow">${esc(state.config.title)} · Commander decision</p>` : ''}<h2>${decision ? 'Final force distribution' : 'Commander review'}</h2><p>${decision ? `Recorded for ${esc(decision.name)} · ${esc(date(decision.at))} · ${pn} Promote Now / ${mp} Must Promote` : 'Commander: Use your FD rank dropdown to move any candidate to any position. The other candidates shift automatically. Promote Now and Must Promote follow FD rank. Below the allocation cut lines, choose Promote or Not Ready Now.'}</p></div></div>
+      <form id="command-form"><div class="table-scroll"><table><thead><tr><th>Member</th><th>Board rank</th><th>Board average</th><th>Chief score &amp; comment</th><th>Commander score &amp; comment</th><th>${decision ? 'Final FD rank' : 'Commander FD rank'}</th><th>Promotion recommendation</th></tr></thead><tbody>${order.map((key, index) => {
         const boardIndex = board.findIndex(row => row.key === key);
         const name = rows.find(row => row.key === key)?.name || key;
         const scores = (decision || draft).scores[key] || {};
-        return `<tr><td><strong>${esc(name)}</strong></td><td>${boardIndex + 1}</td><td>${fmt(board[boardIndex].score)}</td><td>${scoreInput(key, 'Chief', scores.Chief)}${commentField(key, name, 'Chief')}</td><td>${scoreInput(key, 'Commander', scores.Commander)}${commentField(key, name, 'Commander')}</td><td>${decision ? index + 1 : `<select data-move="${esc(key)}" aria-label="Commander FD rank for ${esc(name)}">${order.map((_, position) => `<option value="${position}" ${position === index ? 'selected' : ''}>${position + 1}</option>`).join('')}</select>`}</td><td>${placement(index)}</td></tr>${cutLine(index + 1)}`;
+        return `<tr><td><strong>${esc(name)}</strong></td><td>${boardIndex + 1}</td><td>${fmt(board[boardIndex].score)}</td><td>${scoreInput(key, 'Chief', scores.Chief)}${commentField(key, name, 'Chief')}</td><td>${scoreInput(key, 'Commander', scores.Commander)}${commentField(key, name, 'Commander')}</td><td>${decision ? index + 1 : `<select data-move="${esc(key)}" aria-label="Commander FD rank for ${esc(name)}">${order.map((_, position) => `<option value="${position}" ${position === index ? 'selected' : ''}>${position + 1}</option>`).join('')}</select>`}</td><td>${recommendationField(key, name, index)}</td></tr>${cutLine(index + 1)}`;
       }).join('')}</tbody></table></div>
-      <div class="command-controls">${decision ? `${decision.note ? `<p>Previous decision note: ${esc(decision.note)}</p>` : ''}<button type="button" class="secondary" data-action="print">Print final order</button><button type="button" class="secondary" data-action="edit-command">Revise decision</button>` : `<label>Commander name<input name="commander-name" value="${esc(draft.name)}" required></label>${draft.note ? `<p>Previous decision note: ${esc(draft.note)}</p>` : ''}<button type="submit" class="primary">${order.every((key, i) => key === board[i].key) ? 'Accept board order' : 'Record final FD order'}</button>`}</div></form></section>`;
+      <div class="command-controls">${decision ? `${decision.note ? `<p>Previous decision note: ${esc(decision.note)}</p>` : ''}<button type="button" class="secondary" data-action="print">Print final order</button><button type="button" class="secondary" data-action="edit-command">Revise decision</button>` : `<label>Commander name<input name="commander-name" value="${esc(draft.name)}" required></label>${draft.note ? `<p>Previous decision note: ${esc(draft.note)}</p>` : ''}<button type="submit" class="primary">${order.every((key, i) => key === board[i].key) && !Object.keys(draft.recommendations || {}).length ? 'Accept board order' : 'Record final FD order'}</button>`}</div></form></section>`;
   }
 
   function captureCommand(form) {
@@ -1508,7 +1516,11 @@ window.BOARD_DEMO_FEEDBACK = {
       Chief: String(fields.get('Chief-comment:' + key) || '').trim(),
       Commander: String(fields.get('Commander-comment:' + key) || '').trim(),
     }]));
-    return { order, scores, comments, name: String(fields.get('commander-name') || '').trim(), note: state.commandDraft?.note || '' };
+    const { pn, mp } = state.config;
+    const recommendations = Object.fromEntries(order.slice(pn + mp)
+      .filter(key => fields.get('recommendation:' + key) === 'Not Ready Now')
+      .map(key => [key, 'Not Ready Now']));
+    return { order, scores, comments, recommendations, name: String(fields.get('commander-name') || '').trim(), note: state.commandDraft?.note || '' };
   }
 
   app.addEventListener('change', async e => {
@@ -1519,6 +1531,8 @@ window.BOARD_DEMO_FEEDBACK = {
       const key = e.target.dataset.move;
       draft.order.splice(draft.order.indexOf(key), 1);
       draft.order.splice(Number(e.target.value), 0, key);
+      const { pn, mp } = state.config;
+      for (const allocated of draft.order.slice(0, pn + mp)) delete draft.recommendations[allocated];
       state.commandDraft = draft;
       render();
       [...app.querySelectorAll('[data-move]')].find(control => control.dataset.move === key)?.focus();
