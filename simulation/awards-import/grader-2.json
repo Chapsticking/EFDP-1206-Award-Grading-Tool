@@ -1,0 +1,97 @@
+{
+  "format": "efdp-board-desk",
+  "version": 2,
+  "boardType": "awards",
+  "grader": "TSgt Fictional Blake",
+  "awardTemplate": {
+    "name": "Quarterly AF 1206",
+    "cycle": "Fictional quarterly board · All nominees",
+    "noteRequired": true,
+    "groups": [
+      {
+        "name": "Work performance",
+        "keys": [
+          "g1s1",
+          "g1s2",
+          "g1s3",
+          "g1s4"
+        ]
+      }
+    ]
+  },
+  "exportedAt": "2026-12-09T12:00:00Z",
+  "packages": [
+    {
+      "name": "01_TSgt_Kai_Brooks_AF1206.pdf",
+      "path": "01_TSgt_Kai_Brooks_AF1206.pdf",
+      "finalScore": 9,
+      "awards": {
+        "g1s1": {
+          "score": 9,
+          "comment": "Clarify which result you personally led."
+        },
+        "g1s2": {
+          "score": 8.5,
+          "comment": "Explain how the result helped the next shift."
+        },
+        "g1s3": {
+          "score": 8.5,
+          "comment": "Name the measure you used to verify the improvement."
+        },
+        "g1s4": {
+          "score": 9,
+          "comment": "State the baseline so the reader can see what changed."
+        }
+      },
+      "packageNote": "Describe what changed and the size of the team that benefited."
+    },
+    {
+      "name": "02_Capt_Elena_Quinn_AF1206.pdf",
+      "path": "02_Capt_Elena_Quinn_AF1206.pdf",
+      "finalScore": 9,
+      "awards": {
+        "g1s1": {
+          "score": 8.5,
+          "comment": "Explain how the result helped the next shift."
+        },
+        "g1s2": {
+          "score": 8.5,
+          "comment": "Name the measure you used to verify the improvement."
+        },
+        "g1s3": {
+          "score": 9,
+          "comment": "State the baseline so the reader can see what changed."
+        },
+        "g1s4": {
+          "score": 9,
+          "comment": "Clarify which result you personally led."
+        }
+      },
+      "packageNote": "Describe what changed and the size of the team that benefited."
+    },
+    {
+      "name": "03_SrA_Noah_Park_AF1206.pdf",
+      "path": "03_SrA_Noah_Park_AF1206.pdf",
+      "finalScore": 9,
+      "awards": {
+        "g1s1": {
+          "score": 8.5,
+          "comment": "Name the measure you used to verify the improvement."
+        },
+        "g1s2": {
+          "score": 9,
+          "comment": "State the baseline so the reader can see what changed."
+        },
+        "g1s3": {
+          "score": 9,
+          "comment": "Clarify which result you personally led."
+        },
+        "g1s4": {
+          "score": 8.5,
+          "comment": "Explain how the result helped the next shift."
+        }
+      },
+      "packageNote": "Describe what changed and the size of the team that benefited."
+    }
+  ]
+}

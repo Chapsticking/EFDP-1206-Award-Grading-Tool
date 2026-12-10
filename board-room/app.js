@@ -5,7 +5,7 @@
   const input = document.getElementById('imports');
   const archiveInput = document.getElementById('board-archive');
   const archiveButton = '<button type="button" class="secondary" data-action="open-archive" title="Open a JSON file from Export board record in a read-only view. Your active board stays in place.">Open board archive</button>';
-  let activeBoard;
+  let activeBoard, pendingFirstImport;
   const practice = new URLSearchParams(location.search).get('demo') === 'feedback';
   const DB = practice ? 'efdp-board-room-practice' : 'efdp-board-room';
   const initial = () => ({ config: null, imports: {}, revisions: {}, history: [], locked: null });
@@ -77,7 +77,10 @@
   const practiceLink = '<a class="secondary practice-link" title="Open a fictional board in a separate tab to explore the workflow and feedback reports." href="?demo=feedback" target="_blank" rel="noopener">Preview fictional feedback ↗</a>';
 
   function setup() {
-    app.innerHTML = `<main class="setup"><div class="setup-mark">✦ EFDP BOARD ROOM</div><h1>Set the board before importing scores.</h1><p>Enter the available allocations first. The ranking table will show both cut lines as soon as results are loaded. Your work stays in this browser.</p>${boardGuide('setup')}${practiceLink} ${archiveButton}<form id="setup-form" class="setup-card"><label>Board title<input name="title" required maxlength="100" value="${esc(state.config?.title || 'EFDP Board')}"></label><div class="setup-grid"><label>Promote Now allocations<input name="pn" type="number" min="0" max="999" required value="${state.config?.pn ?? 1}"></label><label>Must Promote allocations<input name="mp" type="number" min="0" max="999" required value="${state.config?.mp ?? 1}"></label></div>${rosterFields()}<p class="hint">These are planning inputs. The board must still settle open splits and cut-line ties before recording its order.</p><button class="primary" type="submit">Create board room</button></form><a class="back" href="../index.html">← Grader workspace</a><div id="notice" class="notice" role="status">${esc(notice)}</div></main>`;
+    app.innerHTML = `<main class="setup"><div class="setup-mark">✦ TEAL LINE</div><h1>Board room</h1><p>Import EFDP or awards scorecards, or reopen a saved board record.</p>
+      <div class="board-entry-actions"><button type="button" class="primary" data-action="import">Import scorecards</button>${archiveButton}</div>
+      <details class="board-entry-practice"><summary>Practice with fictional data</summary><div class="board-entry-actions"><a class="secondary practice-link" href="?demo=feedback" target="_blank" rel="noopener" title="Opens in a new tab">Try fictional EFDP board</a><button type="button" class="secondary" data-action="awards-demo">Try fictional awards board</button></div></details>
+      ${pendingFirstImport ? `${boardGuide('setup')}<form id="setup-form" class="setup-card"><h2>Set up your EFDP board</h2><p class="hint">EFDP scorecards detected. Enter the allocations to finish importing them.</p><label>Board title<input name="title" required maxlength="100" value="${esc(state.config?.title || 'EFDP Board')}"></label><div class="setup-grid"><label>Promote Now allocations<input name="pn" type="number" min="0" max="999" required value="${state.config?.pn ?? 1}"></label><label>Must Promote allocations<input name="mp" type="number" min="0" max="999" required value="${state.config?.mp ?? 1}"></label></div>${rosterFields()}<p class="hint">These are planning inputs. The board must still settle open splits and cut-line ties before recording its order.</p><button class="primary" type="submit">Create board room</button></form>` : ''}<a class="back" href="../index.html">← Grader workspace</a><div id="notice" class="notice" role="status">${esc(notice)}</div></main>`;
   }
 
   function stats(rows) {
@@ -142,7 +145,7 @@
     if (selected && !rows.some(r => r.key === selected)) selected = null;
     app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>${activeBoard ? 'Board archive · Read only' : practice ? 'Fictional practice board' : 'President’s workspace'}</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions">${activeBoard ? '<button data-action="close-archive" class="primary" title="Close this read-only archive and return to your current board.">Return to active board</button>' : '<span class="saved">Saved on this device</span><button data-action="export" class="ghost" title="Download a JSON snapshot of this board. Revisit its scores, decisions, and history later with Open board archive.">Export board record</button><button data-action="briefing" class="primary" title="Open the printable board recommendation with the ranked order, allocation cut lines, and score revisions.">Colonel briefing</button>'}</div></header><div class="subbar"><a href="../index.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports</span>${activeBoard ? `<span>Exported ${esc(date(state.exportedAt))} · ${esc(activeBoard.filename)}</span>` : `<button data-action="settings" title="Review or change the Promote Now and Must Promote allocations and confirm the voter and candidate rosters.">Board setup · ${state.config.pn} PN / ${state.config.mp} MP</button>`}</div><main class="main"><section class="board-toolbar" aria-label="Board status and actions"><dl class="board-status">
       <div><dt>Packages</dt><dd>${rows.length}</dd></div><div><dt>Open splits</dt><dd class="${s.splits ? 'status-attention' : ''}">${s.splits}</dd></div><div><dt>Cut-line ties</dt><dd class="${s.ties ? 'status-attention' : ''}">${s.ties}</dd></div><div><dt>Board order</dt><dd>${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</dd></div>
-      </dl><div class="board-toolbar-actions">${activeBoard ? '' : '<button data-action="import" class="primary" title="Load individual grader score exports into the active EFDP board.">Import score files</button>'}${archiveButton}${practice || activeBoard ? '' : practiceLink}</div></section>${importErrors.length ? `<section class="board-next import-errors" role="alert"><div><h2>Some files could not be imported</h2><ul>${importErrors.map(error => `<li>${esc(error)}</li>`).join('')}</ul></div><button class="secondary" data-action="dismiss-import-errors">Dismiss</button></section>` : ''}${workflow(s)}${activeBoard ? '' : boardGuide(tab)}${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : tab === 'command' ? commanderReview(rows) : tab === 'feedback' ? feedbackView(rows, s) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><dialog id="member-review" aria-labelledby="member-review-title"></dialog></div>`;
+      </dl><div class="board-toolbar-actions">${activeBoard ? '' : '<button data-action="import" class="primary" title="Load individual grader score exports into the active EFDP board.">Import score files</button>'}${archiveButton}${practice || activeBoard ? '' : practiceLink}${activeBoard ? '' : '<button class="secondary" data-action="awards-board">Awards board</button>'}</div></section>${importErrors.length ? `<section class="board-next import-errors" role="alert"><div><h2>Some files could not be imported</h2><ul>${importErrors.map(error => `<li>${esc(error)}</li>`).join('')}</ul></div><button class="secondary" data-action="dismiss-import-errors">Dismiss</button></section>` : ''}${workflow(s)}${activeBoard ? '' : boardGuide(tab)}${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : tab === 'command' ? commanderReview(rows) : tab === 'feedback' ? feedbackView(rows, s) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><dialog id="member-review" aria-labelledby="member-review-title"></dialog></div>`;
     if (tab === 'ranking' && selected) showMemberReview(selected);
   }
 
@@ -616,7 +619,13 @@
       e.preventDefault(); const f = new FormData(e.target);
       state.config = { title: String(f.get('title')).trim(), pn: Number(f.get('pn')), mp: Number(f.get('mp')), voters: [], candidates: [] };
       event('Board configured', { reason: `${state.config.pn} Promote Now; ${state.config.mp} Must Promote` });
-      await save(); render(); return;
+      await save();
+      if (pendingFirstImport) {
+        const { reports, errors } = pendingFirstImport;
+        pendingFirstImport = null;
+        await importReports(reports, errors);
+      } else render();
+      return;
     }
     if (e.target.id === 'settings-form') {
       e.preventDefault(); const f = new FormData(e.target);
@@ -653,6 +662,8 @@
       return;
     }
     if (action === 'import') input.click();
+    if (action === 'awards-board') window.AwardsBoard.open();
+    if (action === 'awards-demo') window.AwardsBoard.open(window.AWARD_DEMO_REPORTS, true);
     if (action === 'dismiss-import-errors') { importErrors = []; render(); }
     if (action === 'briefing') { tab = 'briefing'; render(); }
     if (action === 'settings' || action === 'confirm-rosters') {
@@ -769,7 +780,42 @@
       catch { errors.push(`${file.name}: Could not read the file as JSON. Choose the original score export.`); }
     }
     input.value = '';
-    await importReports(reports, errors);
+    const awards = [], promotions = [];
+    for (const item of reports) {
+      if (item.raw?.format === 'efdp-board-desk' && item.raw.boardType === 'awards') {
+        awards.push(item);
+        continue;
+      }
+      try { promotions.push({ ...item, raw: M.validate(item.raw) }); }
+      catch (error) { errors.push(`${item.source}: ${error.message}`); }
+    }
+    const openPromotions = () => {
+      if (state.config) return importReports(promotions, errors);
+      if (!promotions.length) return toast(errors.join(' ') || 'Choose an EFDP or awards scorecard.');
+      pendingFirstImport = { reports: promotions, errors };
+      notice = '';
+      render();
+      app.querySelector('#setup-form input')?.focus();
+    };
+    if (awards.length) {
+      if (promotions.length || errors.length) {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'board-import-choice';
+        dialog.innerHTML = `<div class="pad"><h2>Choose a board to open</h2><p>This selection includes ${awards.length} award file(s) and ${promotions.length} EFDP file(s). Each workspace imports its own scorecards.</p>${errors.length ? `<ul>${errors.map(error => `<li>${esc(error)}</li>`).join('')}</ul>` : ''}<div class="board-toolbar-actions"><button class="primary" data-choice="awards">Open awards</button>${promotions.length ? '<button class="secondary" data-choice="efdp">Continue with EFDP files</button>' : ''}<button class="secondary" data-choice="cancel">Cancel</button></div></div>`;
+        app.append(dialog);
+        dialog.addEventListener('close', () => dialog.remove(), { once: true });
+        dialog.addEventListener('click', event => {
+          const choice = event.target.closest('[data-choice]')?.dataset.choice;
+          if (!choice) return;
+          dialog.close();
+          if (choice === 'awards') window.AwardsBoard.open(awards.map(item => item.raw));
+          if (choice === 'efdp') openPromotions();
+        });
+        dialog.showModal();
+      } else window.AwardsBoard.open(awards.map(item => item.raw));
+      return;
+    }
+    await openPromotions();
   });
   (async () => {
     try {

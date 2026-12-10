@@ -1,0 +1,16 @@
+{
+  "name": "Quarterly AF 1206",
+  "cycle": "Fictional quarterly board · All nominees",
+  "noteRequired": true,
+  "groups": [
+    {
+      "name": "Work performance",
+      "keys": [
+        "g1s1",
+        "g1s2",
+        "g1s3",
+        "g1s4"
+      ]
+    }
+  ]
+}

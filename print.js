@@ -2,40 +2,45 @@
 window.EFDPPrint = (() => {
   const EPB_AREAS = [['EM','Executing the Mission'],['LP','Leading People'],['MR','Managing Resources'],['IU','Improving the Unit'],['HLR','Higher Level Reviewer']];
   const PERIODS = [['current','Current EPB'],['previous1','Previous EPB'],['previous2','Two EPBs ago']];
-  const AWARD_AREAS = [['performance','Duty performance'],['leadership','Leadership'],['impact','Results and impact'],['wholePerson','Whole person']];
+  const awardTemplate = config => config.awardTemplate || window.AwardTemplate.legacy;
+  const awardAreas = config => window.AwardTemplate.entries(awardTemplate(config));
+  const awardComplete = (entry, config) => !!entry.finalScore &&
+    (!awardTemplate(config).noteRequired || Boolean(entry.packageNote?.trim())) &&
+    awardAreas(config).every(([key, , commentRequired]) => Number(entry.awards?.[key]?.score) >= 6 &&
+      (!commentRequired || entry.awards?.[key]?.comment?.trim()));
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
   const score = value => value === '' || value == null ? '—' : esc(value);
   const row = (label, value, comment = '') => `<tr><td>${esc(label)}</td><td class="score">${score(value)}</td><td>${comment ? esc(comment) : '<span class="quiet">No comment entered</span>'}</td></tr>`;
 
-  function sheet(pkg, entry, type, grader) {
+  function sheet(pkg, entry, type, config) {
     entry ||= {};
-    const required = type === 'awards' ? AWARD_AREAS.length : EPB_AREAS.length + 2;
+    const required = type === 'awards' ? awardAreas(config).length : EPB_AREAS.length + 2;
     const scored = type === 'awards'
-      ? AWARD_AREAS.filter(([key]) => Number(entry.awards?.[key]?.score) >= 6).length
+      ? awardAreas(config).filter(([key]) => Number(entry.awards?.[key]?.score) >= 6).length
       : EPB_AREAS.filter(([key]) => Number(entry.epbs?.current?.[key]?.score) >= 6).length + ['previous1', 'previous2'].filter(period => entry.epbs?.[period]?.narrative?.trim()).length;
     const decorations = type === 'efdp' ? (entry.decorations || []).filter(item => item.name?.trim() || item.note?.trim()) : [];
-    const complete = !!entry.finalScore && Boolean(entry.packageNote?.trim()) && scored === required;
+    const complete = type === 'awards' ? awardComplete(entry, config) : !!entry.finalScore && Boolean(entry.packageNote?.trim()) && scored === required;
     const sections = type === 'awards'
-      ? `<section><h3>AF 1206 scorecard</h3><table><thead><tr><th>Area</th><th>Score</th><th>Feedback</th></tr></thead><tbody>${AWARD_AREAS.map(([key, label]) => row(label, entry.awards?.[key]?.score, entry.awards?.[key]?.comment)).join('')}</tbody></table></section>`
+      ? `<section><h3>AF 1206 scorecard</h3><table><thead><tr><th>Area</th><th>Score</th><th>Feedback</th></tr></thead><tbody>${awardAreas(config).map(([key, label]) => row(label, entry.awards?.[key]?.score, entry.awards?.[key]?.comment)).join('')}</tbody></table></section>`
       : `<section><h3>Current EPB</h3><table><thead><tr><th>Area</th><th>Score</th><th>Feedback</th></tr></thead><tbody>${EPB_AREAS.map(([key, label]) => row(`${key} · ${label}`, entry.epbs?.current?.[key]?.score, entry.epbs?.current?.[key]?.comment)).join('')}</tbody></table></section>` + PERIODS.slice(1).map(([period, title]) => `<section><h3>${title} · narrative</h3><p>${esc(entry.epbs?.[period]?.narrative || 'No narrative entered')}</p></section>`).join('');
     const decorationSection = decorations.length ? `<section><h3>Decorations</h3>${decorations.map(item => `<p><strong>${esc(item.name || 'Unnamed decoration')}</strong>${item.note ? `<br>${esc(item.note)}` : ''}</p>`).join('')}</section>` : '';
     const packageNoteSection = entry.packageNote?.trim() ? `<section><h3>Package note</h3><p class="package-note">${esc(entry.packageNote.trim())}</p></section>` : '';
-    return `<article class="package"><div class="package-top"><div><span class="kicker">${type === 'awards' ? 'AWARD BOARD · AF 1206' : 'EFDP BOARD'} · ${complete ? 'COMPLETE' : 'DRAFT'}</span><h2>${esc(pkg.name)}</h2><p>Grader: ${esc(grader)} · ${scored + Number(Boolean(entry.packageNote?.trim()))}/${required + 1} required entries complete</p></div><div class="final">FINAL SCORE<strong>${score(complete ? entry.finalScore : null)}</strong></div></div>${sections}${decorationSection}${packageNoteSection}<div class="source-note">Source PDF: ${esc(pkg.name)}. Scores and notes are stored separately from the document.</div></article>`;
+    return `<article class="package"><div class="package-top"><div><span class="kicker">${type === 'awards' ? 'AWARD BOARD · AF 1206' : 'EFDP BOARD'} · ${complete ? 'COMPLETE' : 'DRAFT'}</span><h2>${esc(pkg.name)}</h2><p>Grader: ${esc(config.name)} · ${scored + Number(Boolean(entry.packageNote?.trim()))}/${required + 1} required entries complete</p></div><div class="final">FINAL SCORE<strong>${score(complete ? entry.finalScore : null)}</strong></div></div>${sections}${decorationSection}${packageNoteSection}<div class="source-note">Source PDF: ${esc(pkg.name)}. Scores and notes are stored separately from the document.</div></article>`;
   }
 
   function open({ config, packages, grades }) {
     const type = config.type || 'efdp';
     const completed = packages.filter(pkg => {
       const entry = grades[`${type}:${pkg.id}`] || {};
-      const required = type === 'awards' ? AWARD_AREAS.length : EPB_AREAS.length + 2;
-      const scored = type === 'awards' ? AWARD_AREAS.filter(([key]) => Number(entry.awards?.[key]?.score) >= 6).length : EPB_AREAS.filter(([key]) => Number(entry.epbs?.current?.[key]?.score) >= 6).length + ['previous1', 'previous2'].filter(period => entry.epbs?.[period]?.narrative?.trim()).length;
-      return !!entry.finalScore && Boolean(entry.packageNote?.trim()) && scored === required;
+      const required = type === 'awards' ? awardAreas(config).length : EPB_AREAS.length + 2;
+      const scored = type === 'awards' ? awardAreas(config).filter(([key]) => Number(entry.awards?.[key]?.score) >= 6).length : EPB_AREAS.filter(([key]) => Number(entry.epbs?.current?.[key]?.score) >= 6).length + ['previous1', 'previous2'].filter(period => entry.epbs?.[period]?.narrative?.trim()).length;
+      return type === 'awards' ? awardComplete(entry, config) : !!entry.finalScore && Boolean(entry.packageNote?.trim()) && scored === required;
     }).length;
     const windowRef = window.open('', '_blank');
     if (!windowRef) return false;
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(type.toUpperCase())} review packet</title><style>
       *{box-sizing:border-box}body{font:12px/1.45 Arial,sans-serif;color:#173a3c;margin:0;background:#f4f8f7}.toolbar{position:sticky;top:0;background:#0c5055;color:#fff;padding:12px 22px;display:flex;justify-content:space-between;align-items:center;z-index:1}.toolbar button{background:#fff;color:#075b61;border:0;border-radius:6px;padding:9px 16px;font-weight:bold;cursor:pointer}.packet{width:8.5in;margin:20px auto;background:#fff;padding:.65in;box-shadow:0 4px 24px #1333}.cover{min-height:8.5in;display:flex;flex-direction:column;justify-content:center}.kicker{color:#087b80;font-size:10px;font-weight:bold;letter-spacing:.13em}.cover h1{font-size:35px;margin:12px 0;color:#103c42}.cover p{font-size:14px;color:#516a6b}.cover-box{border-top:4px solid #087b80;background:#eaf7f5;padding:22px;margin-top:22px}.cover-box strong{display:block;font-size:25px}.package{break-before:page;page-break-before:always}.package-top{display:flex;justify-content:space-between;border-bottom:3px solid #087b80;padding-bottom:13px;gap:20px}.package h2{font-size:22px;margin:7px 0}.package-top p{margin:0;color:#526c6d}.final{min-width:105px;text-align:center;background:#eaf7f5;padding:12px;color:#537b7e;font-size:10px;font-weight:bold}.final strong{display:block;color:#087b80;font-size:24px;margin-top:3px}section{margin-top:21px;break-inside:avoid-page}h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#087b80;margin:0 0 7px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border-bottom:1px solid #dbe9e7;padding:7px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{font-size:10px;color:#637b7b;background:#f1f8f7;text-transform:uppercase}th:first-child,td:first-child{width:31%}th:nth-child(2),td:nth-child(2){width:9%;text-align:center}.score{font-weight:bold;color:#087b80}.quiet{color:#a0aeae}.package-note{white-space:pre-wrap}.source-note{margin-top:20px;padding-top:9px;border-top:1px solid #dbe9e7;color:#718486;font-size:10px}@page{size:letter;margin:.55in}@media print{body{background:#fff}.toolbar{display:none}.packet{width:auto;margin:0;padding:0;box-shadow:none}.cover{min-height:9in}.package{break-before:page;page-break-before:always}}
-    </style></head><body><div class="toolbar"><span>Review packet · ${packages.length} packages</span><button onclick="window.print()">Print all review sheets</button></div><main class="packet"><div class="cover"><span class="kicker">EFDP BOARD DESK · LOCAL REVIEW</span><h1>${type === 'awards' ? 'Award board review packet' : 'EFDP review packet'}</h1><p>Prepared by ${esc(config.name)} on ${esc(new Date().toLocaleDateString())}.</p><div class="cover-box"><strong>${completed} of ${packages.length} complete</strong><span>${packages.length - completed} draft package${packages.length - completed === 1 ? '' : 's'} included for review</span></div><p>This view contains scores, feedback, and package notes. Use the combined PDF meeting packet to print these sheets with all source PDFs in one job.</p></div>${packages.map(pkg => sheet(pkg, grades[`${type}:${pkg.id}`], type, config.name)).join('')}</main></body></html>`;
+    </style></head><body><div class="toolbar"><span>Review packet · ${packages.length} packages</span><button onclick="window.print()">Print all review sheets</button></div><main class="packet"><div class="cover"><span class="kicker">EFDP BOARD DESK · LOCAL REVIEW</span><h1>${type === 'awards' ? 'Award board review packet' : 'EFDP review packet'}</h1><p>Prepared by ${esc(config.name)} on ${esc(new Date().toLocaleDateString())}.</p><div class="cover-box"><strong>${completed} of ${packages.length} complete</strong><span>${packages.length - completed} draft package${packages.length - completed === 1 ? '' : 's'} included for review</span></div><p>This view contains scores, feedback, and package notes. Use the combined PDF meeting packet to print these sheets with all source PDFs in one job.</p></div>${packages.map(pkg => sheet(pkg, grades[`${type}:${pkg.id}`], type, config)).join('')}</main></body></html>`;
     windowRef.document.open(); windowRef.document.write(html); windowRef.document.close();
     return true;
   }
@@ -116,10 +121,10 @@ window.EFDPPrint = (() => {
       currentName = pkg.name;
       newPage(`${index + 1}. ${pkg.name}`);
       wrapped(`${type === 'awards' ? 'AWARD BOARD - AF 1206' : 'EFDP BOARD'}  |  Grader: ${config.name}`, { size: 9, color: teal, step: 16 });
-      wrapped(`Final package score: ${entry.packageNote?.trim() && entry.finalScore ? entry.finalScore : 'Not finalized'}`, { size: 12, font: bold, step: 20 });
+      wrapped(`Final package score: ${(type === 'awards' ? awardComplete(entry, config) : entry.packageNote?.trim() && entry.finalScore) ? entry.finalScore : 'Not finalized'}`, { size: 12, font: bold, step: 20 });
       if (type === 'awards') {
         section('AF 1206 scorecard');
-        for (const [key, label] of AWARD_AREAS) scoreRow(label, entry.awards?.[key]?.score, entry.awards?.[key]?.comment);
+        for (const [key, label] of awardAreas(config)) scoreRow(label, entry.awards?.[key]?.score, entry.awards?.[key]?.comment);
       } else {
         section('Current EPB');
         for (const [key, label] of EPB_AREAS) scoreRow(`${key} - ${label}`, entry.epbs?.current?.[key]?.score, entry.epbs?.current?.[key]?.comment);

@@ -6,12 +6,17 @@
   <meta name="color-scheme" content="light dark">
   <title>Teal Line · Board Room</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="../award-template.js" defer></script>
   <script src="model.js" defer></script>
   <script src="demo.js" defer></script>
+  <script src="awards.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
   <div id="app"></div>
+  <div id="awards-board" hidden></div>
+  <div id="awards-print" hidden></div>
+  <input id="awards-import" type="file" accept=".json,application/json" multiple hidden>
   <input id="imports" type="file" accept=".json,application/json" multiple hidden>
   <input id="board-archive" type="file" accept=".json,application/json" hidden>
 </body>

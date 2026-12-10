@@ -113,3 +113,8 @@
 
 .scanned-page-slot{position:relative}
 .scanned-page-slot .rotated-page-body{position:absolute;top:50%;left:50%;transform-origin:center}
+
+#award-template{border:1px solid #789799;border-radius:8px;padding:12px;display:grid;gap:10px}
+#award-template[hidden]{display:none}
+.award-template-group{display:grid;grid-template-columns:minmax(0,2fr) minmax(80px,1fr);gap:8px;align-items:end;margin-bottom:10px}
+.award-score-group>summary{cursor:pointer;font-weight:750;padding-bottom:6px}

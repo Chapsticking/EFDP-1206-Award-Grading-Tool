@@ -10,10 +10,10 @@
     ['HLR', 'Higher Level Reviewer']
   ];
   const PERIODS = [['current', 'Current EPB'], ['previous1', 'Previous EPB'], ['previous2', 'Two EPBs ago']];
-  const AWARD_CATEGORIES = [
-    ['performance', 'Duty performance'], ['leadership', 'Leadership'],
-    ['impact', 'Results and impact'], ['wholePerson', 'Whole person']
-  ];
+  const Awards = window.AwardTemplate;
+  const awardTemplate = () => state.config?.awardTemplate || Awards.legacy;
+  const awardCategories = () => Awards.entries(awardTemplate());
+  const noteRequired = () => state.config?.type !== 'awards' || awardTemplate().noteRequired;
   const SCORE_MEANINGS = [
     [6, 'Lowest', 'Below average'], [6.5, 'Well below average', 'Below average'],
     [7, 'Slightly below average', 'Below average'], [7.5, 'Average', 'Average'],
@@ -35,10 +35,10 @@
 
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const gradeKey = id => `${state.config?.type || 'efdp'}:${id}`;
-  const requiredCount = () => state.config?.type === 'awards' ? AWARD_CATEGORIES.length : CATEGORIES.length + 2;
+  const requiredCount = () => state.config?.type === 'awards' ? awardCategories().length : CATEGORIES.length + 2;
   const hasPackageNote = entry => Boolean(entry?.packageNote?.trim());
-  const progress = entry => ({ done: requiredScoreCount(entry) + Number(hasPackageNote(entry)) + (entry?.finalScore ? 1 : 0), total: requiredCount() + 2 });
-  const complete = entry => !!entry?.finalScore && hasPackageNote(entry) && requiredScoreCount(entry) === requiredCount();
+  const progress = entry => ({ done: requiredScoreCount(entry) + Number(noteRequired() && hasPackageNote(entry)) + (entry?.finalScore ? 1 : 0), total: requiredCount() + 1 + Number(noteRequired()) });
+  const complete = entry => !!entry?.finalScore && (!noteRequired() || hasPackageNote(entry)) && requiredScoreCount(entry) === requiredCount();
   const decorationNotes = entry => (entry?.decorations || [])
     .map(({ name, note }) => ({ name: (name || '').trim(), note: (note || '').trim() }))
     .filter(item => item.name || item.note);
@@ -46,12 +46,12 @@
   const selected = () => state.packages.find(item => item.id === state.currentId);
   const grade = () => state.grades[gradeKey(state.currentId)] || (state.grades[gradeKey(state.currentId)] = { epbs: {}, awards: {}, decorations: [], packageNote: '', finalScore: '', updatedAt: '' });
   const allScores = entry => {
-    if (state.config?.type === 'awards') return AWARD_CATEGORIES.map(([key]) => Number(entry?.awards?.[key]?.score)).filter(n => n >= 6 && n <= 10);
+    if (state.config?.type === 'awards') return awardCategories().map(([key]) => Number(entry?.awards?.[key]?.score)).filter(n => n >= 6 && n <= 10);
     const epbs = entry?.epbs || {};
     return CATEGORIES.map(([key]) => Number(epbs.current?.[key]?.score)).filter(n => n >= 6 && n <= 10);
   };
   const requiredScoreCount = entry => state.config?.type === 'awards'
-    ? AWARD_CATEGORIES.filter(([key]) => Number(entry?.awards?.[key]?.score) >= 6 && Number(entry?.awards?.[key]?.score) <= 10).length
+    ? awardCategories().filter(([key, , commentRequired]) => Number(entry?.awards?.[key]?.score) >= 6 && Number(entry?.awards?.[key]?.score) <= 10 && (!commentRequired || entry?.awards?.[key]?.comment?.trim())).length
     : CATEGORIES.filter(([key]) => Number(entry?.epbs?.current?.[key]?.score) >= 6 && Number(entry?.epbs?.current?.[key]?.score) <= 10).length
       + ['previous1', 'previous2'].filter(period => entry?.epbs?.[period]?.narrative?.trim()).length;
   const average = values => values.length ? (values.reduce((a, b) => a + b, 0) / values.length).toFixed(2) : '—';
@@ -159,6 +159,58 @@
 
   const guide = text => `<details class="section-guide"><summary>How to use this section</summary><p>${text}</p></details>`;
 
+  function awardGroupFields(group = { name: '', keys: ['new'] }) {
+    return `<div class="award-template-group" data-keys="${esc(group.keys.join(','))}"><label>Group name <input class="text-input" data-group-name value="${esc(group.name)}" maxlength="80"></label><label>Statements <input class="text-input" data-group-count type="number" min="1" max="100" value="${group.keys.length}"></label><label><input type="checkbox" data-group-required ${group.commentRequired ? 'checked' : ''}> Require comments</label><button class="text-link" type="button" data-remove-award-group>Remove</button></div>`;
+  }
+
+  function renderAwardTemplate(template) {
+    return `<fieldset id="award-template" ${state.config?.type === 'awards' ? '' : 'hidden disabled'}><legend>AF 1206 scorecard</legend>
+      <div class="settings-tools"><button type="button" class="btn btn-secondary" data-award-preset>Load four-statement preset</button><button type="button" class="btn btn-secondary" data-add-award-group>Add group</button><button type="button" class="btn btn-secondary" data-import-award-template>Import template</button><button type="button" class="btn btn-secondary" data-download-award-template>Download template</button></div>
+      <label>Template name <input class="text-input" id="award-template-name" value="${esc(template.name)}" maxlength="80"></label>
+      <label>Award cycle and category <input class="text-input" id="award-cycle" value="${esc(template.cycle)}" maxlength="100"></label>
+      <div id="award-groups">${template.groups.map(awardGroupFields).join('')}</div>
+      <label><input id="award-note-required" type="checkbox" ${template.noteRequired ? 'checked' : ''}> Require overall package note</label>
+      <p class="field-note">Each statement requires a score. Share the downloaded template with all graders for this award cycle.</p>
+    </fieldset>`;
+  }
+
+  function readAwardTemplate() {
+    const groups = [...document.querySelectorAll('.award-template-group')];
+    const reserved = new Set(groups.flatMap(row => row.dataset.keys === 'new' ? [] : row.dataset.keys.split(',')));
+    return Awards.validate({
+      name: document.getElementById('award-template-name').value,
+      cycle: document.getElementById('award-cycle').value,
+      noteRequired: document.getElementById('award-note-required').checked,
+      groups: groups.map((row, index) => {
+        const count = Number(row.querySelector('[data-group-count]').value);
+        if (!Number.isInteger(count) || count < 1 || count > 100) throw Error('Enter 1 to 100 statements per group.');
+        const keys = row.dataset.keys === 'new' ? [] : row.dataset.keys.split(',').slice(0, count);
+        for (let statement = 1; keys.length < count; statement++) {
+          const key = `g${index + 1}s${statement}`;
+          if (!reserved.has(key)) { keys.push(key); reserved.add(key); }
+        }
+        return { name: row.querySelector('[data-group-name]').value, commentRequired: row.querySelector('[data-group-required]').checked, keys };
+      }),
+    });
+  }
+
+  const templateInput = document.createElement('input');
+  templateInput.type = 'file';
+  templateInput.accept = '.json,application/json';
+  templateInput.addEventListener('change', async () => {
+    const file = templateInput.files[0];
+    templateInput.value = '';
+    if (!file) return;
+    try {
+      const template = Awards.validate(JSON.parse(await file.text()));
+      const fieldset = document.getElementById('award-template');
+      if (!fieldset || fieldset.disabled) return;
+      fieldset.outerHTML = renderAwardTemplate(template);
+      const updated = document.getElementById('award-template');
+      updated.hidden = updated.disabled = false;
+    } catch (error) { notify(errorMessage(error)); }
+  });
+
   function renderSetup() {
     gradeResizeObserver?.disconnect();
     closeObjectUrl();
@@ -170,6 +222,7 @@
         ${guide('Enter your rank and name as it should appear in the board room. Pick the correct board type, then choose the folder containing the approved package PDFs.')}<div class="settings-tools"><button type="button" class="btn btn-primary" data-open-session>Resume previous session</button></div><p class="field-note">Choose your autosave file or last downloaded checkpoint.</p><details class="start-fresh" ${state.config ? 'open' : ''}><summary>Start fresh session</summary><form id="setup-form" class="form-grid">
           <div><label class="field-label" for="grader-name">Rank and name</label><input class="text-input" id="grader-name" type="text" required maxlength="100" placeholder="MSgt Alex Example" value="${esc(state.config?.name || '')}"><p class="field-note">This name appears on every exported package score.</p></div>
           <div><label class="field-label" for="board-type">Board type</label><select class="select-input" id="board-type"><option value="efdp" ${state.config?.type !== 'awards' ? 'selected' : ''}>EFDP · EPB package review</option><option value="awards" ${state.config?.type === 'awards' ? 'selected' : ''}>Standard award board · AF 1206</option></select><p class="field-note">Choose the scorecard that matches the selected PDF folder.</p></div>
+          ${renderAwardTemplate(state.config?.awardTemplate || (state.config?.type === 'awards' ? Awards.legacy : Awards.quarterly))}
           <div><span class="field-label">Package folder</span><div class="folder-picker"><div><strong id="folder-name">${esc(state.folderName || (state.packages.length ? state.config?.folderName : 'No folder selected'))}</strong><small id="folder-count">${state.selectedFiles.length || state.packages.length ? `${state.selectedFiles.length || state.packages.length} PDF${(state.selectedFiles.length || state.packages.length) === 1 ? '' : 's'} ready` : 'Choose a folder containing PDF packages'}</small></div><button type="button" class="btn btn-secondary" id="choose-folder">Choose folder</button></div><p class="field-note">Browsers do not expose the full file path. Selected PDFs are copied into local browser storage for next time.</p></div>
           <div><label class="field-label" for="save-mode">Save method</label><select class="select-input" id="save-mode"><option value="checkpoint">Download checkpoints manually</option>${directFileSave ? `<option value="file" ${sessionFile ? 'selected' : ''}>Autosave to a chosen file</option>` : ''}</select><p class="field-note">${directFileSave ? 'File autosave checks write and read access before confirming the file. In checkpoint mode, download a checkpoint before closing.' : 'This browser does not offer direct file saving. Download a checkpoint before closing. The browser cache may be cleared on exit.'}</p></div>
           <div><p class="error hidden" id="setup-error"></p><div class="setup-actions"><span class="fine-print">Your data is stored on this device only.</span><button class="btn btn-primary" type="submit">Enter workspace →</button></div></div>
@@ -184,7 +237,7 @@
   }
   function feedbackCount(entry) {
     if (!entry) return 0;
-    if (state.config.type === 'awards') return AWARD_CATEGORIES.filter(([key]) => entry.awards?.[key]?.comment?.trim()).length;
+    if (state.config.type === 'awards') return awardCategories().filter(([key]) => entry.awards?.[key]?.comment?.trim()).length;
     return CATEGORIES.filter(([key]) => entry.epbs?.current?.[key]?.comment?.trim()).length + (entry.decorations || []).filter(item => item.note?.trim()).length;
   }
   const readyToExport = () => state.packages.length > 0 && count() === state.packages.length;
@@ -230,9 +283,12 @@
     const notes = feedbackCount(entry);
     setText(feedback, `${notes} feedback note${notes === 1 ? '' : 's'} · optional, encouraged`);
     const noteStatus = document.getElementById('package-note-status');
-    setText(noteStatus, hasPackageNote(entry) ? 'Entered' : 'Required');
+    setText(noteStatus, hasPackageNote(entry) ? 'Entered' : noteRequired() ? 'Required' : 'Optional');
     const award = document.getElementById('award-progress');
-    setText(award, `${requiredScoreCount(entry)}/${requiredCount()} scored`);
+    if (award) {
+      setText(award, `${requiredScoreCount(entry)}/${requiredCount()} complete`);
+      awardTemplate().groups.forEach((group, index) => setText(document.querySelector(`[data-award-group-progress="${index}"]`), awardGroupProgress(group, entry)));
+    }
     for (const [period] of PERIODS) {
       const label = document.querySelector(`[data-period-progress="${period}"]`);
       setText(label, period === 'current'
@@ -307,11 +363,28 @@
       saveWidth();
     });
   }
+  function awardGroupProgress(group, entry) {
+    const complete = group.keys.filter(key => {
+      const cell = entry.awards?.[key];
+      return Number(cell?.score) >= 6 && Number(cell?.score) <= 10 && (!group.commentRequired || cell.comment?.trim());
+    }).length;
+    return `${complete}/${group.keys.length} complete`;
+  }
+
   function renderGrade() {
     const entry = grade();
     if (state.gradeTab === 'signals') { renderSignalsPanel(); return; }
     if (state.config.type === 'awards') {
-      document.getElementById('grade-scroll').innerHTML = guide('Use the scoring guide for the half-point scale. Enter every required rating. Write overall feedback in the required package note at the bottom.') + `<section class="grade-section"><div class="epb-header"><span class="epb-title">AF 1206 review</span><span class="epb-pill" id="award-progress">${requiredScoreCount(entry)}/${requiredCount()} scored</span></div><p class="muted" style="font-size:12px">Assess the submitted narrative in each area. Comments are optional and help members grow.</p>${AWARD_CATEGORIES.map(([key, label]) => { const cell = entry.awards?.[key] || {}; return `<div class="score-row"><div class="score-row-top"><label class="score-label" for="award-${key}">${label}</label><select class="score-select" id="award-${key}" data-award-key="${key}" data-award-field="score" aria-label="${label} score">${scoreOptions(cell.score)}</select></div><div class="score-meaning" data-score-meaning>${esc(scoreMeaning(cell.score))}</div><textarea class="comment-input" rows="2" data-award-key="${key}" data-award-field="comment" placeholder="Add evidence and feedback…" aria-label="${label} comment">${esc(cell.comment || '')}</textarea></div>`; }).join('')}</section><div class="summary-strip"><span style="font-size:12px;color:#64816e">Entered score average</span><strong id="live-average">${average(allScores(entry))}</strong></div>${packageNoteField(entry)}`;
+      const template = awardTemplate();
+      const groups = template.groups.map((group, groupIndex) => {
+        const statements = Awards.entries({ groups: [group] });
+        const body = statements.map(([key, label, commentRequired]) => {
+          const cell = entry.awards?.[key] || {};
+          return `<div class="score-row"><div class="score-row-top"><label class="score-label" for="award-${key}">${esc(group.keys.length === 1 ? label : `Statement ${group.keys.indexOf(key) + 1}`)}</label><select class="score-select" id="award-${key}" data-award-key="${key}" data-award-field="score" aria-label="${esc(label)} score">${scoreOptions(cell.score || '')}</select></div><div class="score-meaning" data-score-meaning>${esc(scoreMeaning(cell.score))}</div><textarea class="comment-input" rows="2" data-award-key="${key}" data-award-field="comment" placeholder="${commentRequired ? 'Required comment' : 'Optional comment'}" aria-label="${esc(label)} comment" ${commentRequired ? 'required' : ''}>${esc(cell.comment || '')}</textarea></div>`;
+        }).join('');
+        return `<details class="grade-section award-score-group" ${groupIndex === 0 || template.groups.length <= 4 && awardCategories().length <= 6 ? 'open' : ''}><summary>${esc(group.name)} · <span data-award-group-progress="${groupIndex}">${awardGroupProgress(group, entry)}</span></summary>${body}</details>`;
+      }).join('');
+      document.getElementById('grade-scroll').innerHTML = guide('Score each performance statement. Check which comments are required by the template.') + `<section class="grade-section"><div class="epb-header"><span class="epb-title">${esc(template.name)}</span><span class="epb-pill" id="award-progress">${requiredScoreCount(entry)}/${requiredCount()} complete</span></div><small>${esc(template.cycle)}</small></section>${groups}<div class="summary-strip"><span>Entered score average</span><strong id="live-average">${average(allScores(entry))}</strong></div>${packageNoteField(entry)}`;
       return;
     }
     document.getElementById('grade-scroll').innerHTML = guide('Rate the five areas on the current EPB. Write one narrative for each earlier EPB. Write a package note at the bottom, then open Review & final score. Decoration and category comments are optional.') + `<section class="grade-section" data-score-section="current"><div class="epb-header"><span class="epb-title">Current EPB</span><span class="epb-pill" data-period-progress="current">${CATEGORIES.filter(([key]) => Number(entry.epbs?.current?.[key]?.score) >= 6).length}/5 scored</span></div>${CATEGORIES.map(([key, label]) => { const cell = entry.epbs?.current?.[key] || {}; return `<div class="score-row"><div class="score-row-top"><label class="score-label" for="score-current-${key}">${key} <span style="font-weight:400;color:#819187">· ${label}</span></label><select class="score-select" id="score-current-${key}" data-period="current" data-key="${key}" data-field="score" aria-label="Current EPB ${label} score">${scoreOptions(cell.score)}</select></div><div class="score-meaning" data-score-meaning>${esc(scoreMeaning(cell.score))}</div><textarea class="comment-input" rows="1" data-period="current" data-key="${key}" data-field="comment" placeholder="Add feedback for the member…" aria-label="Current EPB ${label} comment">${esc(cell.comment || '')}</textarea></div>`; }).join('')}</section>
@@ -346,9 +419,9 @@
   }
   function packageNoteField(entry) {
     return `<section class="grade-section package-note-section">
-      <div class="epb-header"><label class="epb-title" for="package-note">Package note</label><span class="epb-pill" id="package-note-status">${hasPackageNote(entry) ? 'Entered' : 'Required'}</span></div>
+      <div class="epb-header"><label class="epb-title" for="package-note">Package note</label><span class="epb-pill" id="package-note-status">${hasPackageNote(entry) ? 'Entered' : noteRequired() ? 'Required' : 'Optional'}</span></div>
       <p class="muted" id="package-note-help">Summarize what stood out and what the member could improve. This note is included in your export and meeting packet.</p>
-      <textarea class="textarea" id="package-note" rows="5" required aria-describedby="package-note-help" placeholder="Add your overall feedback…">${esc(entry.packageNote || '')}</textarea>
+      <textarea class="textarea" id="package-note" rows="5" ${noteRequired() ? 'required' : ''} aria-describedby="package-note-help" placeholder="Add your overall feedback…">${esc(entry.packageNote || '')}</textarea>
     </section>`;
   }
   function renderSignalsPanel() {
@@ -492,7 +565,7 @@
     const { awardKey, awardField } = target.dataset;
     entry.awards ||= {};
     entry.awards[awardKey] ||= { score: '', comment: '' };
-    if (awardField === 'score' && entry.awards[awardKey].score !== target.value) entry.finalScore = '';
+    if ((awardField === 'score' || awardCategories().some(([key, , required]) => key === awardKey && required)) && entry.awards[awardKey][awardField] !== target.value) entry.finalScore = '';
     entry.awards[awardKey][awardField] = target.value;
     entry.updatedAt = new Date().toISOString();
     if (awardField === 'score') target.closest('.score-row')?.querySelector('[data-score-meaning]')?.replaceChildren(document.createTextNode(scoreMeaning(target.value)));
@@ -511,7 +584,7 @@
     const entry = grade(); const t = trend(entry);
     state.modal = 'review';
     if (state.config.type === 'awards') {
-      document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Review award score"><div class="modal-head"><div><div class="section-kicker">Final decision · award board</div><h2>Review this AF 1206</h2><div class="muted" style="font-size:12px">${esc(selected().name)} · ${esc(state.config.name)}</div></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div>${guide('Review the entered scores and notes, then select your final package score. The average is a reference. Save your final score before exporting results.')}<div class="review-grid"><div class="metric"><small>Entered average</small><strong>${average(allScores(entry))}</strong><span>${allScores(entry).length} of ${AWARD_CATEGORIES.length} areas scored</span></div><div class="metric"><small>Highest area</small><strong>${allScores(entry).length ? Math.max(...allScores(entry)) : '—'}</strong><span>Evidence to consider</span></div><div class="metric"><small>Lowest area</small><strong>${allScores(entry).length ? Math.min(...allScores(entry)) : '—'}</strong><span>Opportunity for feedback</span></div></div><div class="insight">Review each area and its notes before making a final package judgment. The average is a reference, not an automatic final score.</div><div class="review-section"><h3>AF 1206 scorecard</h3>${AWARD_CATEGORIES.map(([key, label]) => { const cell = entry.awards?.[key] || {}; return `<div class="review-line"><span>${label}</span><b>${esc(cell.score || '—')}</b></div>${cell.comment ? `<div class="review-note">${esc(cell.comment)}</div>` : ''}`; }).join('')}</div>${reviewPackageNote(entry)}<div class="review-section"><label class="field-label" for="final-score">Final package score · 6–10 in half points</label><select class="select-input final-score" id="final-score">${scoreOptions(entry.finalScore)}</select><div class="score-meaning" id="final-score-meaning">${esc(scoreMeaning(entry.finalScore))}</div><p class="field-note">Complete all four ratings and the package note before finalizing.</p><p class="error hidden" id="review-error"></p></div><div class="review-actions"><button class="btn btn-secondary" data-close-modal>Back to grading</button><button class="btn btn-primary" id="finalize-button">Save final score</button></div></div></div>`;
+      document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Review award score"><div class="modal-head"><div><div class="section-kicker">Final decision · award board</div><h2>Review this AF 1206</h2><div class="muted" style="font-size:12px">${esc(selected().name)} · ${esc(state.config.name)}</div></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div>${guide('Review the entered scores and notes, then select your final package score. The average is a reference. Save your final score before exporting results.')}<div class="review-grid"><div class="metric"><small>Entered average</small><strong>${average(allScores(entry))}</strong><span>${allScores(entry).length} of ${awardCategories().length} areas scored</span></div><div class="metric"><small>Highest area</small><strong>${allScores(entry).length ? Math.max(...allScores(entry)) : '—'}</strong><span>Evidence to consider</span></div><div class="metric"><small>Lowest area</small><strong>${allScores(entry).length ? Math.min(...allScores(entry)) : '—'}</strong><span>Opportunity for feedback</span></div></div><div class="insight">Review each area and its notes before making a final package judgment. The average is a reference, not an automatic final score.</div><div class="review-section"><h3>AF 1206 scorecard</h3>${awardCategories().map(([key, label, commentRequired]) => { const cell = entry.awards?.[key] || {}; return `<div class="review-line"><span>${esc(label)}</span><b>${esc(cell.score || '—')}</b></div>${cell.comment ? `<div class="review-note">${esc(cell.comment)}</div>` : ''}`; }).join('')}</div>${reviewPackageNote(entry)}<div class="review-section"><label class="field-label" for="final-score">Final package score · 6–10 in half points</label><select class="select-input final-score" id="final-score">${scoreOptions(entry.finalScore)}</select><div class="score-meaning" id="final-score-meaning">${esc(scoreMeaning(entry.finalScore))}</div><p class="field-note">Complete all ratings and any required comments before finalizing.</p><p class="error hidden" id="review-error"></p></div><div class="review-actions"><button class="btn btn-secondary" data-close-modal>Back to grading</button><button class="btn btn-primary" id="finalize-button">Save final score</button></div></div></div>`;
       return;
     }
     document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Review package score"><div class="modal-head"><div><div class="section-kicker">Final decision</div><h2>Review this package</h2><div class="muted" style="font-size:12px">${esc(selected().name)} · ${esc(state.config.name)}</div></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div>
@@ -699,7 +772,7 @@
       const entry = state.grades[gradeKey(pkg.id)];
       const remaining = [];
       if (requiredScoreCount(entry) < requiredCount()) remaining.push('Required scorecard entries');
-      if (!hasPackageNote(entry)) remaining.push('Package note');
+      if (noteRequired() && !hasPackageNote(entry)) remaining.push('Package note');
       if (!entry?.finalScore) remaining.push('Final score');
       return `<li><button type="button" class="text-link" data-export-package="${esc(pkg.id)}">${esc(pkg.name)}</button><small>${remaining.join(' · ')}</small></li>`;
     }).join('');
@@ -707,7 +780,7 @@
   }
 
   function exportScores() {
-    const payload = { format: 'efdp-board-desk', version: 2, boardType: state.config.type, exportedAt: new Date().toISOString(), grader: state.config.name, packages: state.packages.map(pkg => {
+    const payload = { format: 'efdp-board-desk', version: 2, boardType: state.config.type, ...(state.config.type === 'awards' ? { awardTemplate: Awards.validate(awardTemplate()) } : {}), exportedAt: new Date().toISOString(), grader: state.config.name, packages: state.packages.map(pkg => {
       const entry = state.grades[gradeKey(pkg.id)] || { epbs: {}, awards: {}, decorations: [], packageNote: '', finalScore: '' };
       const { pdfNotes: legacyPdfNotes, ...exportEntry } = entry;
       return { id: pkg.id, name: pkg.name, path: pkg.path, ...exportEntry, finalScore: complete(entry) ? entry.finalScore : '', decorations: decorationNotes(entry), epbs: state.config.type === 'efdp' ? {
@@ -865,6 +938,17 @@
     const name = document.getElementById('grader-name').value.trim().replace(/\s+/g, ' ');
     const error = document.getElementById('setup-error');
     if (!name || (!state.selectedFiles.length && !state.packages.length)) { error.textContent = !name ? 'Enter your rank and name.' : 'Choose a folder containing at least one PDF.'; error.classList.remove('hidden'); return; }
+    const type = document.getElementById('board-type').value;
+    let template;
+    if (type === 'awards') {
+      try {
+        template = readAwardTemplate();
+        if (Object.keys(state.grades).some(key => key.startsWith('awards:')) &&
+            JSON.stringify(Awards.validate(awardTemplate())) !== JSON.stringify(template)) {
+          throw Error('An awards scorecard already has grades in this session. Keep its template or start a separate grading session for the new rubric.');
+        }
+      } catch (failure) { error.textContent = failure.message; error.classList.remove('hidden'); return; }
+    }
     const mode = document.getElementById('save-mode').value;
     if (mode === 'file' && !sessionFile) {
       try { sessionFile = await window.showSaveFilePicker({ id: sessionPickerId, suggestedName: sessionFilename(document.getElementById('board-type').value), types: sessionFileTypes }); }
@@ -881,7 +965,7 @@
       sessionFile = null;
     }
     markUnsaved();
-    state.config = { ...state.config, name, type: document.getElementById('board-type').value, folderName: state.folderName || state.config?.folderName || 'Selected folder' };
+    state.config = { ...state.config, name, type, ...(template ? { awardTemplate: template } : {}), folderName: state.folderName || state.config?.folderName || 'Selected folder' };
     if (state.selectedFiles.length) await replaceFolder();
     else { await persist(true); renderWorkspace(); }
   });
@@ -906,6 +990,10 @@
     }
   });
   root.addEventListener('change', event => {
+    if (event.target.id === 'board-type') {
+      const fieldset = document.getElementById('award-template');
+      fieldset.hidden = fieldset.disabled = event.target.value !== 'awards';
+    }
     if (event.target.id === 'appearance') {
       state.config.theme = event.target.value;
       markUnsaved();
@@ -919,6 +1007,24 @@
   });
   root.addEventListener('click', async event => {
     const target = event.target;
+    if (target.closest('[data-award-preset]')) {
+      document.getElementById('award-groups').innerHTML = Awards.quarterly.groups.map(awardGroupFields).join('');
+      document.getElementById('award-template-name').value = Awards.quarterly.name;
+      return;
+    }
+    if (target.closest('[data-add-award-group]')) { document.getElementById('award-groups').insertAdjacentHTML('beforeend', awardGroupFields()); return; }
+    if (target.closest('[data-remove-award-group]')) { target.closest('.award-template-group').remove(); return; }
+    if (target.closest('[data-import-award-template]')) { templateInput.click(); return; }
+    if (target.closest('[data-download-award-template]')) {
+      try {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(readAwardTemplate(), null, 2)], { type: 'application/json' }));
+        link.download = 'Award-template.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      } catch (error) { notify(errorMessage(error)); }
+      return;
+    }
     if (target.closest('#choose-folder,#add-folder,#settings-replace-folder')) { folderInput.click(); return; }
     let packageButton = target.closest('[data-package]');
     if (target.closest('#next-package')) {
@@ -965,9 +1071,9 @@
     if (target.closest('#finalize-button')) {
       const score = document.getElementById('final-score').value;
       const required = requiredCount();
-      if (!score || !hasPackageNote(grade()) || requiredScoreCount(grade()) < required) {
+      if (!score || (noteRequired() && !hasPackageNote(grade())) || requiredScoreCount(grade()) < required) {
         const error = document.getElementById('review-error');
-        error.textContent = !score ? 'Select a final score from 6 to 10.' : !hasPackageNote(grade()) ? 'Add a package note at the bottom of the scorecard before saving your final score.' : `Complete all ${required} required ratings and narratives before finalizing.`;
+        error.textContent = !score ? 'Select a final score from 6 to 10.' : noteRequired() && !hasPackageNote(grade()) ? 'Add a package note at the bottom of the scorecard before saving your final score.' : `Complete all ${required} required scorecard entries before finalizing.`;
         error.classList.remove('hidden');
         return;
       }

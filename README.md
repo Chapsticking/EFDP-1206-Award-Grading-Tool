@@ -22,7 +22,7 @@ The compiled edition runs directly from the extracted files. It needs no termina
 | --- | --- |
 | Setup and recovery | Enter your rank and name, choose EFDP or Standard award board, and select a folder of PDFs. Start fresh or resume from a session file. |
 | EFDP scorecard | Score the current EPB in EM, LP, MR, IU, and HLR. Write one narrative for each of the two earlier EPBs. Add optional decoration names and notes. |
-| AF 1206 scorecard | Score duty performance, leadership, results and impact, and whole person. The categories are a starter rubric for practice and local review. |
+| AF 1206 scorecard | Score every individual statement in the selected template. Use the four-statement preset or specify your own groups, statement counts, and required comments. |
 | Notes and final review | Add optional comments to scored areas and a required overall package note. Review the entries and choose a final package score after the required fields are complete. Scores use half-point increments from 6 to 10 with descriptions in the scoring guide. |
 | Reading and progress | Read PDFs in an independent scroll pane, rotate sideways pages, resize the scorecard, and track completion in the package list. Optional PDF following aligns the EFDP scorecard with the section you’re reading. |
 | PDF signals and OCR | Display the pages first, then look for phrases such as award wins, nominations, coins, decorations, other recognition, and measured impact. Search embedded text where available and run bundled English OCR on image-only pages. OCR shows progress and caches results by PDF page for reuse. |
@@ -66,13 +66,23 @@ Review the comments for identifying details before distribution. Print one repor
 
 ![Anonymous board comments alongside the fitted curves for individual EPB categories](guides/screenshots/category-feedback.png)
 
+## Try the awards pilot
+
+- Open the admin workspace, expand **Practice with fictional data**, and select **Try fictional awards board**. If an EFDP board is already open, select **Awards board** first. The practice board starts with three fictional nominees, three graders, one split, and one tie.
+- Select **Noah Park**, revise the 7 to 7.5 with a reason, then save a Board President feedback note. Preview or print his individual report from the same dialog.
+- Return to the ranking and resolve the 9.00 tie. Enter the president’s name and the rationale, then record and print the award recommendation.
+- To test import routing instead, choose **Import scorecards** and select the three `grader-*.json` files in [the awards simulation](simulation/awards-import/). Set **Expected graders** to 3. The template file in that folder is for **Import template** in the grader.
+- For a fresh scorecard, select **Standard award board · AF 1206** in the grader and pick [the fictional award PDFs](sample-packages/Awards%20AF1206/). Edit the statement groups in setup or share a downloaded template with the other graders.
+
+This pilot ranks nominees by average final numerical vote. President tie decisions order tied nominees while preserving the underlying totals. The recommendation printout includes a signature line for use if required. The awards workspace stores its active board in local browser storage and can download a JSON record. Opening saved award records and ranking by summed ordinal votes are outside this pilot.
+
 ## Scope and goals
 
-- **Reduce duplicate entry.** A grader’s export carries the scores and notes into deliberations. The board room currently consolidates EFDP exports. Standard award boards are supported in the grader.
+- **Reduce duplicate entry.** A grader’s export carries the scores and notes into deliberations. The board room routes EFDP and AF 1206 exports to their own workspaces.
 - **Keep deliberations traceable.** The board recommendation, individual vote revisions, and Commander decision remain visible for review. The app records the names entered by users and does not authenticate them.
 - **Make feedback specific.** Preserve observations from the people who reviewed the package and give the Airman concrete topics to work on for the next cycle.
 - **Keep records local.** HTML, CSS, and JavaScript run on the user’s machine. PDF.js, pdf-lib, Tesseract.js, and the English OCR data are bundled. OCR and PDF processing run locally.
-- **Leave room for local rubrics.** Reusable, editable templates are a possible next step for tailored EFDP and awards scorecards. They are not part of the current setup.
+- **Leave room for local rubrics.** Editable AF 1206 templates let the recorder define statement groups and required comments. EFDP uses its existing scorecard.
 
 Teal Line supports local board work. Official eligibility, evaluation, signing, and personnel updates remain in the applicable Air Force processes.
 

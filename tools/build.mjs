@@ -7,19 +7,19 @@ import { spawnSync } from 'node:child_process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sources = [
-  'index.html', 'styles.css', 'store.js', 'vendor/pdf-lib.min.js',
+  'index.html', 'styles.css', 'award-template.js', 'store.js', 'vendor/pdf-lib.min.js',
   'vendor/pdf.min.js', 'vendor/pdf.worker.min.js', 'vendor/pdf-lib-LICENSE.md',
   'vendor/pdfjs-LICENSE.txt', 'vendor/tesseract.min.js', 'vendor/ocr-bundle.js',
   'vendor/ocr-LICENSE.md', 'ocr.js', 'scan-rules.js', 'pdf-viewer.js', 'print.js', 'app.js',
   'board-room/index.html', 'board-room/styles.css', 'board-room/model.js',
-  'board-room/demo.js', 'board-room/app.js'
+  'board-room/demo.js', 'board-room/awards.js', 'board-room/app.js'
 ];
 const graderParts = [
-  'store.js', 'vendor/pdf-lib.min.js', 'vendor/pdf.min.js',
+  'award-template.js', 'store.js', 'vendor/pdf-lib.min.js', 'vendor/pdf.min.js',
   'vendor/tesseract.min.js', 'vendor/ocr-bundle.js', 'ocr.js',
   'scan-rules.js', 'pdf-viewer.js', 'print.js', 'app.js'
 ];
-const adminParts = ['board-room/model.js', 'board-room/demo.js', 'board-room/app.js'];
+const adminParts = ['award-template.js', 'board-room/model.js', 'board-room/demo.js', 'board-room/awards.js', 'board-room/app.js'];
 
 let output = join(root, 'dist');
 let watching = false;
@@ -106,10 +106,10 @@ function verify() {
 function build() {
   mkdirSync(output, { recursive: true });
   const files = [
-    ['grader.html', compileHtml('index.html', 'grader.css', 'grader.js', 10)],
+    ['grader.html', compileHtml('index.html', 'grader.css', 'grader.js', 11)],
     ['grader.js', compileGrader()],
     ['grader.css', read('styles.css')],
-    ['admin.html', compileHtml('board-room/index.html', 'admin.css', 'admin.js', 3)],
+    ['admin.html', compileHtml('board-room/index.html', 'admin.css', 'admin.js', 5)],
     ['admin.js', compileAdmin()],
     ['admin.css', read('board-room/styles.css')]
   ];

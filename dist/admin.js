@@ -1,4 +1,38 @@
 
+/* === award-template.js === */
+/* Shared by the grader and awards board so exports carry the exact scorecard. */
+window.AwardTemplate = (() => {
+  const legacy = { name: 'Standard AF 1206', cycle: 'Local awards', noteRequired: true, groups: [
+    { name: 'Duty performance', keys: ['performance'] },
+    { name: 'Leadership', keys: ['leadership'] },
+    { name: 'Results and impact', keys: ['impact'] },
+    { name: 'Whole person', keys: ['wholePerson'] },
+  ] };
+  const quarterly = { name: 'Quarterly AF 1206', cycle: 'Practice quarter', noteRequired: true, groups: [
+    { name: 'Work performance', keys: ['g1s1', 'g1s2', 'g1s3', 'g1s4'] },
+  ] };
+  const entries = template => template.groups.flatMap(group => group.keys.map((key, index) => [
+    key, group.keys.length === 1 ? group.name : `${group.name} · Statement ${index + 1}`, !!group.commentRequired,
+  ]));
+  function validate(value) {
+    const name = value?.name?.trim(), cycle = value?.cycle?.trim();
+    if (!name || !cycle || !Array.isArray(value.groups) || !value.groups.length) throw Error('Enter a template name, award cycle, and at least one statement group.');
+    const groups = value.groups.map(group => {
+      const name = group.name?.trim();
+      if (!name || !Array.isArray(group.keys) || !group.keys.length || group.keys.some(key => typeof key !== 'string' || !/^[a-z][a-z0-9]{0,23}$/i.test(key))) {
+        throw Error('Each group needs a name and valid statement identifiers.');
+      }
+      return { name, keys: group.keys, commentRequired: Boolean(group.commentRequired) };
+    });
+    const keys = groups.flatMap(group => group.keys);
+    if (keys.length > 100 || new Set(keys).size !== keys.length || keys.some(key => Object.hasOwn(Object.prototype, key))) throw Error('Use up to 100 distinct statements per award.');
+    return { name, cycle, noteRequired: Boolean(value.noteRequired), groups };
+  }
+  return { legacy, quarterly, entries, validate };
+})();
+
+;
+
 /* === board-room/model.js === */
 /* Pure board calculations. No browser APIs here so the rules can be checked directly. */
 (function (root) {
@@ -1008,6 +1042,362 @@ window.BOARD_DEMO_FEEDBACK = {
   }
 };
 
+window.AWARD_DEMO_REPORTS = (() => {
+  const awardTemplate = { ...window.AwardTemplate.quarterly, cycle: 'Fictional quarterly board · All nominees' };
+  const nominees = ['01_TSgt_Kai_Brooks_AF1206.pdf', '02_Capt_Elena_Quinn_AF1206.pdf', '03_SrA_Noah_Park_AF1206.pdf'];
+  const scorecards = [
+    ['MSgt Fictional Avery', [9, 9, 7], [8.5, 9, 8, 8.5]],
+    ['TSgt Fictional Blake', [9, 9, 9], [9, 8.5, 8.5, 9]],
+    ['SSgt Fictional Casey', [9, 9, 8], [8, 8.5, 9, 8]],
+  ];
+  const notes = ['State the baseline so the reader can see what changed.', 'Clarify which result you personally led.', 'Explain how the result helped the next shift.', 'Name the measure you used to verify the improvement.'];
+  return scorecards.map(([grader, finals, ratings], graderIndex) => ({
+    format: 'efdp-board-desk', version: 2, boardType: 'awards', grader, awardTemplate, exportedAt: '2026-12-09T12:00:00Z',
+    packages: nominees.map((name, nomineeIndex) => ({
+      name, path: name, finalScore: finals[nomineeIndex], awards: Object.fromEntries(awardTemplate.groups[0].keys.map((key, index) => [key, {
+        score: ratings[(index + nomineeIndex) % ratings.length],
+        comment: notes[(index + graderIndex + nomineeIndex) % notes.length],
+      }])),
+      packageNote: ['Lead with the strongest result and quantify the impact.', 'Describe what changed and the size of the team that benefited.', 'Show how the work was sustained after the initial rollout.'][graderIndex],
+    })),
+  }));
+})();
+
+;
+
+/* === board-room/awards.js === */
+/* Awards workspace. EFDP state and its board record are stored separately. */
+window.AwardsBoard = (() => {
+  const T = window.AwardTemplate, M = window.BoardModel;
+  const host = document.getElementById('awards-board'), efdp = document.getElementById('app');
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  const name = value => value.replace(/(?:_AF1206)?\.pdf$/i, '').replace(/^\d+_/, '').replace(/_/g, ' ');
+  const storageKey = 'teal-line-awards-pilot';
+  const options = score => M.scoreValues.map(value => `<option ${value === score ? 'selected' : ''}>${value}</option>`).join('');
+  const blank = () => ({ reports: [], revisions: [], decisions: [], feedback: {}, threshold: 2, expectedGraders: 2, recommendation: null, recommendationHistory: [] });
+  const picker = document.getElementById('awards-import');
+  let state = blank(), demo = false, selected = null, message = '';
+  function save() {
+    if (demo) return;
+    try { localStorage.setItem(storageKey, JSON.stringify(state)); }
+    catch { message = 'Browser storage is unavailable. Download the board record before closing.'; }
+  }
+  function load() {
+    try { return JSON.parse(localStorage.getItem(storageKey)) || blank(); }
+    catch { return blank(); }
+  }
+  function reopenRecommendation(reason) {
+    if (!state.recommendation) return;
+    (state.recommendationHistory ||= []).push({ ...state.recommendation, reopenedAt: new Date().toISOString(), reason });
+    state.recommendation = null;
+  }
+
+  function validate(report) {
+    if (report?.format !== 'efdp-board-desk' || report.boardType !== 'awards' || typeof report.grader !== 'string' ||
+        !report.grader.trim() || !Array.isArray(report.packages) || !report.packages.length) throw Error('Choose an AF 1206 grader export.');
+    const template = T.validate(report.awardTemplate || T.legacy);
+    const keys = new Set();
+    for (const pkg of report.packages) {
+      const key = M.keyOf(pkg);
+      if (!key || keys.has(key) || typeof pkg.name !== 'string') throw Error('Every nominee must have a unique PDF filename.');
+      keys.add(key);
+      if (pkg.finalScore !== '' && pkg.finalScore != null && !M.valid(pkg.finalScore)) throw Error(`Invalid final score for ${pkg.name}.`);
+      for (const [id, , required] of T.entries(template)) {
+        const cell = pkg.awards?.[id];
+        if ((cell?.score && !M.valid(cell.score)) || (cell?.comment != null && typeof cell.comment !== 'string')) throw Error(`Invalid statement rating or comment for ${pkg.name}.`);
+        if (M.valid(pkg.finalScore) && (!M.valid(cell?.score) || (required && !cell.comment?.trim()))) throw Error(`A required statement entry is missing for ${pkg.name}.`);
+      }
+      if ((pkg.packageNote != null && typeof pkg.packageNote !== 'string') ||
+          (M.valid(pkg.finalScore) && template.noteRequired && !pkg.packageNote?.trim())) throw Error(`Check the package note for ${pkg.name}.`);
+    }
+    return { ...report, awardTemplate: template };
+  }
+  function addReports(rawReports) {
+    const reports = rawReports.map(validate);
+    const expected = JSON.stringify((state.reports[0] || reports[0]).awardTemplate);
+    if (reports.some(report => JSON.stringify(report.awardTemplate) !== expected)) throw Error('These files use different templates or award cycles. Import one award category and cycle at a time.');
+    let changed = false;
+    for (const report of reports) {
+      const index = state.reports.findIndex(old => old.grader === report.grader);
+      if (index < 0) { state.reports.push(report); changed = true; }
+      else if (JSON.stringify(state.reports[index]) !== JSON.stringify(report)) {
+        state.reports[index] = report;
+        changed = true;
+      }
+    }
+    if (changed) reopenRecommendation('Grader exports changed');
+    save();
+  }
+  function rows() {
+    const members = new Map();
+    for (const report of state.reports) for (const pkg of report.packages) {
+      const key = M.keyOf(pkg);
+      if (!members.has(key)) members.set(key, { key, name: name(pkg.name), votes: [] });
+      if (M.valid(pkg.finalScore)) {
+        const revision = state.revisions.findLast(item => item.key === key && item.grader === report.grader && item.exportedAt === report.exportedAt && item.original === Number(pkg.finalScore));
+        members.get(key).votes.push({ grader: report.grader, score: revision?.score ?? Number(pkg.finalScore), original: Number(pkg.finalScore), exportedAt: report.exportedAt, pkg });
+      }
+    }
+    return [...members.values()].map(row => {
+      const scores = row.votes.map(vote => vote.score);
+      const total = scores.reduce((sum, value) => sum + value, 0);
+      return { ...row, total, average: M.mean(scores), spread: scores.length ? Math.max(...scores) - Math.min(...scores) : 0,
+        missing: state.reports.filter(report => !row.votes.some(vote => vote.grader === report.grader)).map(report => report.grader) };
+    }).sort((a, b) => (a.missing.length > 0) - (b.missing.length > 0) || b.total - a.total || a.name.localeCompare(b.name));
+  }
+  function ties(members) {
+    const groups = new Map();
+    for (const row of members) {
+      if (row.missing.length) continue;
+      if (!groups.has(row.total)) groups.set(row.total, []);
+      groups.get(row.total).push(row);
+    }
+    return [...groups.values()].filter(group => group.length > 1);
+  }
+  function tieKey(group) {
+    return JSON.stringify(group.map(row => [row.key, row.votes.map(vote => [vote.grader, vote.score]).sort()]).sort());
+  }
+  function resolution(group) {
+    const decision = state.decisions.findLast(item => item.key === tieKey(group));
+    return decision?.reopened ? null : decision;
+  }
+  function report(row) {
+    const template = state.reports[0].awardTemplate;
+    const anonymize = value => {
+      const identities = [...new Set([...state.reports.map(item => item.grader), ...state.decisions.map(item => item.president)].filter(Boolean))];
+      const pattern = identities.map(identity => identity.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+      return pattern ? value.replace(new RegExp(pattern, 'gi'), '[name removed]') : value;
+    };
+    const list = values => [...new Set(values.filter(value => value?.trim()).map(anonymize))].sort().map(value => `<li>${esc(value)}</li>`).join('');
+    return `<article class="awards-report"><span class="eyebrow">AWARD FEEDBACK</span><h2>${esc(row.name)}</h2><p>${esc(template.name)} · ${esc(template.cycle)}</p>
+      ${Object.hasOwn(state.feedback, row.key) && state.feedback[row.key] ? `<h3>Board President feedback</h3><p>${esc(anonymize(state.feedback[row.key]))}</p>` : ''}
+      <h3>Performance statements</h3><table><thead><tr><th>Statement</th><th>Average</th><th>Board feedback</th></tr></thead><tbody>${T.entries(template).map(([key, label]) => {
+        const average = M.mean(row.votes.map(vote => vote.pkg.awards?.[key]?.score).filter(M.valid).map(Number));
+        const comments = list(row.votes.map(vote => vote.pkg.awards?.[key]?.comment));
+        return `<tr><td>${esc(label)}</td><td>${average?.toFixed(2) ?? '—'}</td><td>${comments ? `<ul>${comments}</ul>` : '—'}</td></tr>`;
+      }).join('')}</tbody></table><h3>Overall board feedback</h3><ul>${list(row.votes.map(vote => vote.pkg.packageNote)) || '<li>No overall comments recorded.</li>'}</ul></article>`;
+  }
+  function highlightVoteSplits(form) {
+    const rows = [...form.querySelectorAll('.award-vote')];
+    const votes = rows.map(row => ({
+      name: row.querySelector('[data-voter]').textContent,
+      score: Number(row.querySelector('select').value),
+    }));
+    const draft = rows.some((row, index) => Number(row.dataset.savedScore) !== votes[index].score);
+    let pairs = 0;
+    rows.forEach((row, index) => {
+      const matches = votes.flatMap((vote, other) => {
+        const gap = Math.abs(votes[index].score - vote.score);
+        return other !== index && gap >= state.threshold ? [`${vote.name} (${vote.score}, ${gap} point gap)`] : [];
+      });
+      pairs += matches.length;
+      row.classList.toggle('award-vote-split', matches.length > 0);
+      row.querySelector('.award-split-peers').textContent = matches.length ? `Split with ${matches.join('; ')}` : '';
+    });
+    const status = form.querySelector('.award-split-status');
+    status.classList.toggle('award-issue', pairs > 0);
+    status.textContent = pairs
+      ? `${draft ? 'Draft: ' : ''}${pairs / 2} open split ${pairs === 2 ? 'pair' : 'pairs'}`
+      : draft ? 'Draft scores clear all splits. Save revisions to apply.' : 'No open splits.';
+  }
+
+  function boardChecks(members, groups) {
+    const expected = state.expectedGraders || 2;
+    const missing = members.filter(row => row.missing.length);
+    const splits = members.filter(row => row.spread >= state.threshold);
+    const unresolved = groups.filter(group => !resolution(group));
+    return {
+      expected, missing, splits, unresolved,
+      ready: members.length > 0 && state.reports.length === expected && !missing.length && !splits.length && !unresolved.length,
+    };
+  }
+
+  function render() {
+    const members = rows(), groups = ties(members);
+    const template = state.reports[0]?.awardTemplate;
+    const ordered = [...members];
+    for (const group of groups) {
+      const decision = resolution(group);
+      if (decision) ordered.splice(ordered.indexOf(group[0]), group.length, ...decision.order.map(key => group.find(row => row.key === key)));
+    }
+    const { expected, missing, splits, unresolved, ready } = boardChecks(members, groups);
+    const openTies = unresolved.length, openSplits = splits.length;
+    const row = members.find(item => item.key === selected);
+    host.innerHTML = `<header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>${demo ? 'Fictional practice board' : 'President’s workspace'}</small><strong>Awards board</strong></div></div><div class="top-actions">${demo ? '' : '<button class="ghost" data-award-action="demo">Try fictional awards board</button>'}<button class="ghost" data-award-action="leave">Return to EFDP</button></div></header>
+    <main class="main awards-main"><section class="board-toolbar"><div><strong>${esc(template?.name || 'AF 1206 awards')}</strong><div>${esc(template?.cycle || 'Import scorecards for one award cycle.')}</div></div><div class="board-toolbar-actions">
+    <button class="primary" data-award-action="import">Import award scores</button><button class="secondary" data-award-action="archive" ${template ? '' : 'disabled'}>Download award record</button></div></section>
+    ${message ? `<p class="board-next" role="status">${esc(message)}</p>` : ''}
+    ${!template ? '<div class="empty">Import AF 1206 score exports or return to the board entry to open the fictional awards board.</div>' : `
+      <section class="board-toolbar"><strong>${state.reports.length} graders · ${members.length} nominees · ${openSplits} open splits · ${openTies} unresolved ties</strong>
+      <label>Expected graders <input id="award-expected" type="number" min="1" max="100" value="${state.expectedGraders || 2}"></label><label>Split threshold <select id="award-threshold">${[0.5,1,1.5,2,2.5,3,3.5,4].map(value => `<option ${value === state.threshold ? 'selected' : ''}>${value}</option>`).join('')}</select></label></section>
+      <section class="award-validation ${ready ? 'award-validated' : ''}" aria-label="Award recommendation status">
+        <h2>${ready ? 'Board validated' : 'Action required before recording'}</h2>
+        ${ready ? '<p>All expected votes are in. No open splits or unresolved ties.</p>' : `<p>Clear the items below to record the award recommendation.</p><ul>
+          ${state.reports.length !== expected ? `<li><button class="text-button" data-award-focus="award-expected">Review grader count</button> · ${state.reports.length} of ${expected} scorecards imported</li>` : ''}
+          ${missing.map(item => `<li><button class="text-button" data-nominee="${esc(item.key)}">Missing votes · ${esc(item.name)}</button> · ${esc(item.missing.join(', '))}</li>`).join('')}
+          ${splits.map(item => `<li><button class="text-button" data-nominee="${esc(item.key)}">Review split · ${esc(item.name)}</button> · ${item.spread.toFixed(2)} point spread</li>`).join('')}
+          ${unresolved.map(group => `<li><button class="text-button" data-award-focus="award-tie-${groups.indexOf(group)}">Resolve tie · ${group[0].average.toFixed(2)}</button> · ${group.map(item => esc(item.name)).join(', ')}</li>`).join('')}
+        </ul>`}</section>
+      <section class="table-card"><div class="section-head"><div><h2>Ranked nominees</h2><p>Ranked by average final vote. Select a nominee to review votes, revisions, and feedback.</p></div><button class="secondary" data-award-action="print-all" ${members.some(item => item.missing.length) ? 'disabled' : ''}>Print all feedback</button></div>
+      <div class="table-scroll"><table><thead><tr><th>Order</th><th>Nominee</th><th>Average final vote</th><th>Spread</th><th>Status</th></tr></thead><tbody>${ordered.map((item, index) => {
+        const group = groups.find(group => group.includes(item));
+        const unresolvedTie = group && !resolution(group);
+        const flags = [
+          item.missing.length ? `Missing votes: ${esc(item.missing.join(', '))}` : '',
+          item.spread >= state.threshold ? 'Open split' : '',
+          unresolvedTie ? 'Unresolved tie' : '',
+        ].filter(Boolean);
+        return `<tr class="${flags.length ? 'award-row-attention' : ''}"><td>${flags.length ? '—' : index + 1}</td><td><button class="command-member" data-nominee="${esc(item.key)}">${esc(item.name)}</button></td><td>${item.average?.toFixed(2) ?? '—'}</td><td>${item.spread.toFixed(2)}</td><td>${flags.length ? flags.map(flag => `<span class="award-issue">${flag}</span>`).join(' ') : group ? 'Tie resolved' : 'Ready'}</td></tr>`;
+      }).join('')}</tbody></table></div></section>
+      ${groups.map((group, index) => {
+        const decision = resolution(group);
+        const previous = state.decisions.findLast(item => item.key === tieKey(group) && !item.reopened);
+        return `<section id="award-tie-${index}" class="table-card awards-tie ${decision ? '' : 'award-row-attention'}" tabindex="-1"><div class="section-head"><div><h2>${decision ? 'Tie resolved' : 'Resolve tie'} · ${group[0].average.toFixed(2)}</h2><p>${group.map(item => esc(item.name)).join(' · ')}</p></div></div>
+        ${decision ? `<p class="pad">${decision.order.map(key => esc(group.find(item => item.key === key).name)).join(' → ')} · ${esc(decision.president)} · ${esc(decision.reason)}</p><div class="pad"><button type="button" class="secondary" data-reopen-tie="${index}">Revise tie decision</button></div>` : `<form data-tie="${index}" class="pad awards-fields">${group.map((item, position) => `<label>${esc(item.name)} <select name="rank" aria-label="Tie rank for ${esc(item.name)}">${group.map((_, i) => `<option ${i === (previous?.order.indexOf(item.key) ?? position) ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>`).join('')}<label>Board president <input name="president" value="${esc(previous?.president)}" required></label><label>Method and rationale <input name="reason" required></label><button class="primary">Record tie decision</button></form>`}</section>`;
+      }).join('')}
+      <section class="table-card pad"><h2>Award recommendation</h2>${state.recommendation ? `<p>Recorded for ${esc(state.recommendation.president)} · ${esc(new Date(state.recommendation.at).toLocaleString())}</p><button class="secondary" data-award-action="print-order">Print recommendation</button> <button class="secondary" data-award-action="reopen-recommendation">Revise recommendation</button>` : ready ? `<form id="award-recommendation" class="awards-fields"><label>Board president <input name="president" value="${esc(state.recommendationHistory?.at(-1)?.president)}" required></label><button class="primary">Record recommendation</button></form>` : '<p>The recommendation is blocked until the board is validated.</p><button type="button" class="primary" disabled>Record recommendation</button>'}</section>
+      ${state.recommendationHistory?.length || state.decisions.some(item => item.reopened) ? `<details class="table-card pad"><summary>Decision history</summary><ul>
+        ${(state.recommendationHistory || []).map(item => `<li>Recommendation recorded for ${esc(item.president)} on ${esc(new Date(item.at).toLocaleString())}. ${esc(item.order.map(row => row.name).join(' → '))}. Reopened: ${esc(item.reason)}.</li>`).join('')}
+        ${state.decisions.filter(item => item.reopened).map(item => `<li>Tie decision reopened on ${esc(new Date(item.at).toLocaleString())}. Previous order: ${esc((item.previousOrder || item.previous.order.map(name)).join(' → '))}. Recorded for ${esc(item.previous.president)}. ${esc(item.previous.reason)}</li>`).join('')}
+      </ul></details>` : ''}
+      ${state.revisions.length ? `<details class="table-card pad"><summary>Score revision history · ${state.revisions.length}</summary><ul>${state.revisions.map(item => `<li>${esc(name(item.key))} · ${esc(item.grader)} · ${item.before} → ${item.score} · ${esc(item.reason)}</li>`).join('')}</ul></details>` : ''}
+    `}</main>${row ? `<dialog id="awards-nominee"><div class="detail-head"><h2>${esc(row.name)}</h2><button class="secondary review-close" data-award-action="close">Close</button></div><div class="pad"><form id="award-regrade"><h3>Final votes</h3>
+      <p class="award-split-status" role="status"></p>
+      ${row.votes.map(vote => `<div class="award-vote" data-saved-score="${vote.score}"><div><strong><span data-voter>${esc(vote.grader)}</span> · ${vote.score}</strong><small class="award-split-peers"></small></div><select name="score" aria-label="Revised score for ${esc(vote.grader)}">${options(vote.score)}</select><input name="reason" aria-label="Reason for ${esc(vote.grader)}" placeholder="Reason if changed"></div>`).join('')}
+      <button class="secondary" ${row.votes.length ? '' : 'disabled'}>Save grader revisions</button></form>
+      <form id="award-feedback" class="awards-fields"><label>Board President feedback <textarea name="comment" placeholder="What worked, and what should improve?">${esc(state.feedback[row.key])}</textarea></label><button class="secondary">Save feedback</button></form>
+      <details><summary>Preview member feedback</summary>${report(row)}</details><button class="primary" data-award-action="print-one" ${row.missing.length ? 'disabled' : ''}>Print member feedback</button></div></dialog>` : ''}`;
+    const dialog = host.querySelector('dialog');
+    if (dialog) { highlightVoteSplits(dialog.querySelector('#award-regrade')); dialog.showModal(); dialog.addEventListener('close', () => { selected = null; render(); }, { once: true }); }
+  }
+  function open(reports = [], practice = false) {
+    demo = practice;
+    state = practice ? { ...blank(), expectedGraders: reports.length } : load();
+    selected = null;
+    message = '';
+    try { if (reports.length) addReports(reports); }
+    catch (error) { message = error.message; }
+    efdp.hidden = true;
+    host.hidden = false;
+    render();
+  }
+  picker.addEventListener('change', async () => {
+    const files = [...picker.files];
+    picker.value = '';
+    if (!files.length) return;
+    try { addReports(await Promise.all(files.map(async file => JSON.parse(await file.text())))); message ||= `Imported ${files.length} score files.`; }
+    catch (error) { message = error.message; }
+    render();
+  });
+  host.addEventListener('change', event => {
+    if (event.target.matches('#award-regrade select[name="score"]')) {
+      highlightVoteSplits(event.target.form);
+      return;
+    }
+    if (event.target.id === 'award-threshold') state.threshold = Number(event.target.value);
+    else if (event.target.id === 'award-expected') {
+      if (!event.target.checkValidity() || !event.target.value) { event.target.reportValidity(); return; }
+      state.expectedGraders = Number(event.target.value);
+    } else return;
+    reopenRecommendation('Board validation settings changed');
+    save();
+    render();
+  });
+  host.addEventListener('submit', event => {
+    event.preventDefault();
+    const form = event.target, fields = new FormData(form), members = rows();
+    const row = members.find(item => item.key === selected);
+    message = '';
+    if (form.id === 'award-regrade' && row) {
+      const scores = fields.getAll('score').map(Number), reasons = fields.getAll('reason');
+      const changes = row.votes.flatMap((vote, i) => scores[i] === vote.score ? [] : [{ key: row.key, grader: vote.grader, original: vote.original, exportedAt: vote.exportedAt, before: vote.score, score: scores[i], reason: reasons[i].trim(), at: new Date().toISOString() }]);
+      if (changes.some(item => !item.reason || !M.valid(item.score))) {
+        const reason = [...form.querySelectorAll('[name="reason"]')].find((input, i) => scores[i] !== row.votes[i].score && !input.value.trim());
+        if (reason) { reason.setCustomValidity('Enter a reason for the changed score.'); reason.reportValidity(); reason.addEventListener('input', () => reason.setCustomValidity(''), { once: true }); }
+        return;
+      }
+      state.revisions.push(...changes);
+      if (changes.length) reopenRecommendation('Grader votes revised');
+    } else if (form.id === 'award-feedback' && row) {
+      state.feedback = { ...state.feedback, [row.key]: fields.get('comment').trim() };
+    } else if (form.id === 'award-recommendation') {
+      const groups = ties(members), president = fields.get('president').trim();
+      if (!president || !boardChecks(members, groups).ready) return;
+      const order = members.map(item => ({ key: item.key, name: item.name, average: item.average }));
+      for (const group of groups) {
+        order.splice(order.findIndex(item => item.key === group[0].key), group.length,
+          ...resolution(group).order.map(key => order.find(item => item.key === key)));
+      }
+      state.recommendation = { president, at: new Date().toISOString(), order };
+    } else if (form.dataset.tie != null) {
+      const group = ties(members)[Number(form.dataset.tie)];
+      const ranks = fields.getAll('rank').map(Number), president = fields.get('president').trim(), reason = fields.get('reason').trim();
+      if (!group || ranks.length !== group.length || new Set(ranks).size !== group.length || !president || !reason) {
+        message = 'Give each tied nominee a distinct rank and enter the president’s name and rationale.';
+        render();
+        return;
+      }
+      state.decisions.push({ key: tieKey(group), order: group.map((row, i) => ({ key: row.key, rank: ranks[i] })).sort((a, b) => a.rank - b.rank).map(item => item.key),
+        president, reason, at: new Date().toISOString() });
+    }
+    save();
+    render();
+  });
+  host.addEventListener('click', event => {
+    const focus = event.target.closest('[data-award-focus]');
+    if (focus) {
+      const destination = document.getElementById(focus.dataset.awardFocus);
+      destination?.focus();
+      return;
+    }
+    const nominee = event.target.closest('[data-nominee]');
+    if (nominee) { selected = nominee.dataset.nominee; render(); return; }
+    const reopenTie = event.target.closest('[data-reopen-tie]');
+    if (reopenTie) {
+      const group = ties(rows())[Number(reopenTie.dataset.reopenTie)];
+      const decision = group && resolution(group);
+      if (!decision) return;
+      state.decisions.push({ key: decision.key, reopened: true, at: new Date().toISOString(), previous: decision, previousOrder: decision.order.map(key => group.find(item => item.key === key).name) });
+      reopenRecommendation('President tie decision reopened');
+      save();
+      render();
+      host.querySelector(`[data-tie="${reopenTie.dataset.reopenTie}"] select`)?.focus();
+      return;
+    }
+    const action = event.target.closest('[data-award-action]')?.dataset.awardAction;
+    if (action === 'reopen-recommendation') {
+      reopenRecommendation('Reopened for revision');
+      save();
+      render();
+      host.querySelector('#award-recommendation input')?.focus();
+      return;
+    }
+    if (action === 'demo') { open(window.AWARD_DEMO_REPORTS, true); return; }
+    if (action === 'leave') { host.hidden = true; host.replaceChildren(); efdp.hidden = false; return; }
+    if (action === 'close') { selected = null; render(); }
+    if (action === 'import') picker.click();
+    if (action === 'archive') {
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(new Blob([JSON.stringify({ format: 'teal-line-awards-record', version: 1, ...state }, null, 2)], { type: 'application/json' }));
+      link.href = url;
+      link.download = 'Award-board-record.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+    if (['print-one', 'print-all', 'print-order'].includes(action)) {
+      const output = document.getElementById('awards-print');
+      const members = rows().filter(row => !row.missing.length && (action === 'print-all' || row.key === selected));
+      const final = state.recommendation;
+      output.innerHTML = action === 'print-order' && final
+        ? `<article class="awards-report"><h2>Award board recommendation</h2><p>${esc(state.reports[0].awardTemplate.cycle)}</p><table><thead><tr><th>Order</th><th>Nominee</th><th>Board average</th></tr></thead><tbody>${final.order.map((item, index) => `<tr><td>${index + 1}</td><td>${esc(item.name)}</td><td>${item.average.toFixed(2)}</td></tr>`).join('')}</tbody></table><p>Recorded for ${esc(final.president)} · ${esc(new Date(final.at).toLocaleDateString())}</p><p>Board President signature (if required) ______________________________</p></article>`
+        : members.map(report).join('');
+      document.body.classList.add('print-awards');
+      try { window.print(); } finally { document.body.classList.remove('print-awards'); output.replaceChildren(); }
+    }
+  });
+  return { open };
+})();
+
 ;
 
 /* === board-room/app.js === */
@@ -1018,7 +1408,7 @@ window.BOARD_DEMO_FEEDBACK = {
   const input = document.getElementById('imports');
   const archiveInput = document.getElementById('board-archive');
   const archiveButton = '<button type="button" class="secondary" data-action="open-archive" title="Open a JSON file from Export board record in a read-only view. Your active board stays in place.">Open board archive</button>';
-  let activeBoard;
+  let activeBoard, pendingFirstImport;
   const practice = new URLSearchParams(location.search).get('demo') === 'feedback';
   const DB = practice ? 'efdp-board-room-practice' : 'efdp-board-room';
   const initial = () => ({ config: null, imports: {}, revisions: {}, history: [], locked: null });
@@ -1090,7 +1480,10 @@ window.BOARD_DEMO_FEEDBACK = {
   const practiceLink = '<a class="secondary practice-link" title="Open a fictional board in a separate tab to explore the workflow and feedback reports." href="?demo=feedback" target="_blank" rel="noopener">Preview fictional feedback ↗</a>';
 
   function setup() {
-    app.innerHTML = `<main class="setup"><div class="setup-mark">✦ EFDP BOARD ROOM</div><h1>Set the board before importing scores.</h1><p>Enter the available allocations first. The ranking table will show both cut lines as soon as results are loaded. Your work stays in this browser.</p>${boardGuide('setup')}${practiceLink} ${archiveButton}<form id="setup-form" class="setup-card"><label>Board title<input name="title" required maxlength="100" value="${esc(state.config?.title || 'EFDP Board')}"></label><div class="setup-grid"><label>Promote Now allocations<input name="pn" type="number" min="0" max="999" required value="${state.config?.pn ?? 1}"></label><label>Must Promote allocations<input name="mp" type="number" min="0" max="999" required value="${state.config?.mp ?? 1}"></label></div>${rosterFields()}<p class="hint">These are planning inputs. The board must still settle open splits and cut-line ties before recording its order.</p><button class="primary" type="submit">Create board room</button></form><a class="back" href="grader.html">← Grader workspace</a><div id="notice" class="notice" role="status">${esc(notice)}</div></main>`;
+    app.innerHTML = `<main class="setup"><div class="setup-mark">✦ TEAL LINE</div><h1>Board room</h1><p>Import EFDP or awards scorecards, or reopen a saved board record.</p>
+      <div class="board-entry-actions"><button type="button" class="primary" data-action="import">Import scorecards</button>${archiveButton}</div>
+      <details class="board-entry-practice"><summary>Practice with fictional data</summary><div class="board-entry-actions"><a class="secondary practice-link" href="?demo=feedback" target="_blank" rel="noopener" title="Opens in a new tab">Try fictional EFDP board</a><button type="button" class="secondary" data-action="awards-demo">Try fictional awards board</button></div></details>
+      ${pendingFirstImport ? `${boardGuide('setup')}<form id="setup-form" class="setup-card"><h2>Set up your EFDP board</h2><p class="hint">EFDP scorecards detected. Enter the allocations to finish importing them.</p><label>Board title<input name="title" required maxlength="100" value="${esc(state.config?.title || 'EFDP Board')}"></label><div class="setup-grid"><label>Promote Now allocations<input name="pn" type="number" min="0" max="999" required value="${state.config?.pn ?? 1}"></label><label>Must Promote allocations<input name="mp" type="number" min="0" max="999" required value="${state.config?.mp ?? 1}"></label></div>${rosterFields()}<p class="hint">These are planning inputs. The board must still settle open splits and cut-line ties before recording its order.</p><button class="primary" type="submit">Create board room</button></form>` : ''}<a class="back" href="grader.html">← Grader workspace</a><div id="notice" class="notice" role="status">${esc(notice)}</div></main>`;
   }
 
   function stats(rows) {
@@ -1155,7 +1548,7 @@ window.BOARD_DEMO_FEEDBACK = {
     if (selected && !rows.some(r => r.key === selected)) selected = null;
     app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>${activeBoard ? 'Board archive · Read only' : practice ? 'Fictional practice board' : 'President’s workspace'}</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions">${activeBoard ? '<button data-action="close-archive" class="primary" title="Close this read-only archive and return to your current board.">Return to active board</button>' : '<span class="saved">Saved on this device</span><button data-action="export" class="ghost" title="Download a JSON snapshot of this board. Revisit its scores, decisions, and history later with Open board archive.">Export board record</button><button data-action="briefing" class="primary" title="Open the printable board recommendation with the ranked order, allocation cut lines, and score revisions.">Colonel briefing</button>'}</div></header><div class="subbar"><a href="grader.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports</span>${activeBoard ? `<span>Exported ${esc(date(state.exportedAt))} · ${esc(activeBoard.filename)}</span>` : `<button data-action="settings" title="Review or change the Promote Now and Must Promote allocations and confirm the voter and candidate rosters.">Board setup · ${state.config.pn} PN / ${state.config.mp} MP</button>`}</div><main class="main"><section class="board-toolbar" aria-label="Board status and actions"><dl class="board-status">
       <div><dt>Packages</dt><dd>${rows.length}</dd></div><div><dt>Open splits</dt><dd class="${s.splits ? 'status-attention' : ''}">${s.splits}</dd></div><div><dt>Cut-line ties</dt><dd class="${s.ties ? 'status-attention' : ''}">${s.ties}</dd></div><div><dt>Board order</dt><dd>${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</dd></div>
-      </dl><div class="board-toolbar-actions">${activeBoard ? '' : '<button data-action="import" class="primary" title="Load individual grader score exports into the active EFDP board.">Import score files</button>'}${archiveButton}${practice || activeBoard ? '' : practiceLink}</div></section>${importErrors.length ? `<section class="board-next import-errors" role="alert"><div><h2>Some files could not be imported</h2><ul>${importErrors.map(error => `<li>${esc(error)}</li>`).join('')}</ul></div><button class="secondary" data-action="dismiss-import-errors">Dismiss</button></section>` : ''}${workflow(s)}${activeBoard ? '' : boardGuide(tab)}${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : tab === 'command' ? commanderReview(rows) : tab === 'feedback' ? feedbackView(rows, s) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><dialog id="member-review" aria-labelledby="member-review-title"></dialog></div>`;
+      </dl><div class="board-toolbar-actions">${activeBoard ? '' : '<button data-action="import" class="primary" title="Load individual grader score exports into the active EFDP board.">Import score files</button>'}${archiveButton}${practice || activeBoard ? '' : practiceLink}${activeBoard ? '' : '<button class="secondary" data-action="awards-board">Awards board</button>'}</div></section>${importErrors.length ? `<section class="board-next import-errors" role="alert"><div><h2>Some files could not be imported</h2><ul>${importErrors.map(error => `<li>${esc(error)}</li>`).join('')}</ul></div><button class="secondary" data-action="dismiss-import-errors">Dismiss</button></section>` : ''}${workflow(s)}${activeBoard ? '' : boardGuide(tab)}${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : tab === 'command' ? commanderReview(rows) : tab === 'feedback' ? feedbackView(rows, s) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><dialog id="member-review" aria-labelledby="member-review-title"></dialog></div>`;
     if (tab === 'ranking' && selected) showMemberReview(selected);
   }
 
@@ -1629,7 +2022,13 @@ window.BOARD_DEMO_FEEDBACK = {
       e.preventDefault(); const f = new FormData(e.target);
       state.config = { title: String(f.get('title')).trim(), pn: Number(f.get('pn')), mp: Number(f.get('mp')), voters: [], candidates: [] };
       event('Board configured', { reason: `${state.config.pn} Promote Now; ${state.config.mp} Must Promote` });
-      await save(); render(); return;
+      await save();
+      if (pendingFirstImport) {
+        const { reports, errors } = pendingFirstImport;
+        pendingFirstImport = null;
+        await importReports(reports, errors);
+      } else render();
+      return;
     }
     if (e.target.id === 'settings-form') {
       e.preventDefault(); const f = new FormData(e.target);
@@ -1666,6 +2065,8 @@ window.BOARD_DEMO_FEEDBACK = {
       return;
     }
     if (action === 'import') input.click();
+    if (action === 'awards-board') window.AwardsBoard.open();
+    if (action === 'awards-demo') window.AwardsBoard.open(window.AWARD_DEMO_REPORTS, true);
     if (action === 'dismiss-import-errors') { importErrors = []; render(); }
     if (action === 'briefing') { tab = 'briefing'; render(); }
     if (action === 'settings' || action === 'confirm-rosters') {
@@ -1782,7 +2183,42 @@ window.BOARD_DEMO_FEEDBACK = {
       catch { errors.push(`${file.name}: Could not read the file as JSON. Choose the original score export.`); }
     }
     input.value = '';
-    await importReports(reports, errors);
+    const awards = [], promotions = [];
+    for (const item of reports) {
+      if (item.raw?.format === 'efdp-board-desk' && item.raw.boardType === 'awards') {
+        awards.push(item);
+        continue;
+      }
+      try { promotions.push({ ...item, raw: M.validate(item.raw) }); }
+      catch (error) { errors.push(`${item.source}: ${error.message}`); }
+    }
+    const openPromotions = () => {
+      if (state.config) return importReports(promotions, errors);
+      if (!promotions.length) return toast(errors.join(' ') || 'Choose an EFDP or awards scorecard.');
+      pendingFirstImport = { reports: promotions, errors };
+      notice = '';
+      render();
+      app.querySelector('#setup-form input')?.focus();
+    };
+    if (awards.length) {
+      if (promotions.length || errors.length) {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'board-import-choice';
+        dialog.innerHTML = `<div class="pad"><h2>Choose a board to open</h2><p>This selection includes ${awards.length} award file(s) and ${promotions.length} EFDP file(s). Each workspace imports its own scorecards.</p>${errors.length ? `<ul>${errors.map(error => `<li>${esc(error)}</li>`).join('')}</ul>` : ''}<div class="board-toolbar-actions"><button class="primary" data-choice="awards">Open awards</button>${promotions.length ? '<button class="secondary" data-choice="efdp">Continue with EFDP files</button>' : ''}<button class="secondary" data-choice="cancel">Cancel</button></div></div>`;
+        app.append(dialog);
+        dialog.addEventListener('close', () => dialog.remove(), { once: true });
+        dialog.addEventListener('click', event => {
+          const choice = event.target.closest('[data-choice]')?.dataset.choice;
+          if (!choice) return;
+          dialog.close();
+          if (choice === 'awards') window.AwardsBoard.open(awards.map(item => item.raw));
+          if (choice === 'efdp') openPromotions();
+        });
+        dialog.showModal();
+      } else window.AwardsBoard.open(awards.map(item => item.raw));
+      return;
+    }
+    await openPromotions();
   });
   (async () => {
     try {

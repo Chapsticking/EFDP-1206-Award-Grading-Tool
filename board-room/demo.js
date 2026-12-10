@@ -879,3 +879,24 @@ window.BOARD_DEMO_FEEDBACK = {
     "Commander": "The cross-shop impact stands out. Keep showing how improvements hold up after turnover."
   }
 };
+
+window.AWARD_DEMO_REPORTS = (() => {
+  const awardTemplate = { ...window.AwardTemplate.quarterly, cycle: 'Fictional quarterly board · All nominees' };
+  const nominees = ['01_TSgt_Kai_Brooks_AF1206.pdf', '02_Capt_Elena_Quinn_AF1206.pdf', '03_SrA_Noah_Park_AF1206.pdf'];
+  const scorecards = [
+    ['MSgt Fictional Avery', [9, 9, 7], [8.5, 9, 8, 8.5]],
+    ['TSgt Fictional Blake', [9, 9, 9], [9, 8.5, 8.5, 9]],
+    ['SSgt Fictional Casey', [9, 9, 8], [8, 8.5, 9, 8]],
+  ];
+  const notes = ['State the baseline so the reader can see what changed.', 'Clarify which result you personally led.', 'Explain how the result helped the next shift.', 'Name the measure you used to verify the improvement.'];
+  return scorecards.map(([grader, finals, ratings], graderIndex) => ({
+    format: 'efdp-board-desk', version: 2, boardType: 'awards', grader, awardTemplate, exportedAt: '2026-12-09T12:00:00Z',
+    packages: nominees.map((name, nomineeIndex) => ({
+      name, path: name, finalScore: finals[nomineeIndex], awards: Object.fromEntries(awardTemplate.groups[0].keys.map((key, index) => [key, {
+        score: ratings[(index + nomineeIndex) % ratings.length],
+        comment: notes[(index + graderIndex + nomineeIndex) % notes.length],
+      }])),
+      packageNote: ['Lead with the strongest result and quantify the impact.', 'Describe what changed and the size of the team that benefited.', 'Show how the work was sustained after the initial rollout.'][graderIndex],
+    })),
+  }));
+})();
