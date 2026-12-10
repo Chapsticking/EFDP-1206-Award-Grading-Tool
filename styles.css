@@ -118,3 +118,19 @@
 #award-template[hidden]{display:none}
 .award-template-group{display:grid;grid-template-columns:minmax(0,2fr) minmax(80px,1fr);gap:8px;align-items:end;margin-bottom:10px}
 .award-score-group>summary{cursor:pointer;font-weight:750;padding-bottom:6px}
+
+.viewer-actions{flex-wrap:wrap;justify-content:flex-end}
+.markup-tools{display:flex;align-items:center;gap:4px;padding-inline:6px;border-inline:1px solid #78979955}
+.markup-tools .markup-icon{min-width:30px;padding:4px 6px;font-size:15px;line-height:1.15}
+.markup-tools .markup-icon[aria-pressed="true"]{color:#fff;background:#0b757c;border-color:#0b757c}
+.markup-hint{padding:4px 12px;font-size:11px;color:inherit}
+.pdf-markup-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.markup-active .pdf-markup-layer{pointer-events:auto;touch-action:none;cursor:crosshair}
+.markup-note-dialog{width:min(420px,calc(100% - 24px));border:1px solid #789799;border-radius:10px;padding:18px}
+.markup-note-dialog::backdrop{background:#09252bb5}
+.markup-note-dialog label{display:block;font-weight:700;margin-bottom:6px}
+[data-theme="dark"] .markup-note-dialog{background:#172e31;color:#e0efed}
+.print-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.print-options .btn{min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:center}
+@media(max-width:440px){.print-options{grid-template-columns:1fr}}
+.markup-move .pdf-markup-layer{cursor:move}

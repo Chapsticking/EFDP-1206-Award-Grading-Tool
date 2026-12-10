@@ -301,9 +301,12 @@
     const item = selected() || state.packages[0];
     state.currentId = item.id;
     const queueOffset = root.querySelector(".package-list")?.scrollTop || 0;
-    root.innerHTML = `<div class="workspace"><a class="skip-link" href="#grading-panel">Skip to grading</a><header class="topbar"><div class="workspace-nav"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div><a class="text-link" href="board-room/index.html">President’s board room ↗</a></div><button type="button" class="topbar-center text-link" id="save-status" title="${esc(sessionFile ? `${saveLocation()} ${fileSaveDetails()}` : saveLocation())}">${esc(saveStatus || (sessionFile ? 'Session file connected' : 'No file autosave'))}</button><div class="top-actions"><button type="button" class="btn btn-secondary" id="print-all-button">Print meeting packet</button><button class="btn btn-primary${readyToExport() ? ' export-ready' : ''}" id="export-button"><span class="export-sparkle" aria-hidden="true">✦</span><span class="export-label">${exportLabel(readyToExport())}</span></button><button class="btn btn-secondary" id="settings-button">Settings</button><span class="avatar" title="${esc(state.config.name)}">${esc(initials(state.config.name))}</span></div></header>
+    root.innerHTML = `<div class="workspace"><a class="skip-link" href="#grading-panel">Skip to grading</a><header class="topbar"><div class="workspace-nav"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div><a class="text-link" href="board-room/index.html">President’s board room ↗</a></div><button type="button" class="topbar-center text-link" id="save-status" title="${esc(sessionFile ? `${saveLocation()} ${fileSaveDetails()}` : saveLocation())}">${esc(saveStatus || (sessionFile ? 'Session file connected' : 'No file autosave'))}</button><div class="top-actions"><button type="button" class="btn btn-secondary" id="print-all-button">Print options</button><button class="btn btn-primary${readyToExport() ? ' export-ready' : ''}" id="export-button"><span class="export-sparkle" aria-hidden="true">✦</span><span class="export-label">${exportLabel(readyToExport())}</span></button><button class="btn btn-secondary" id="settings-button">Settings</button><span class="avatar" title="${esc(state.config.name)}">${esc(initials(state.config.name))}</span></div></header>
       <div class="desk" style="--grade-width:${Number(state.config.gradeWidth) || 360}px"><aside class="sidebar"><div class="sidebar-head"><div class="section-kicker">Package queue</div><h2 id="overall-progress">${count()} of ${state.packages.length} graded</h2><div class="progress-track"><div class="progress-fill" id="overall-progress-fill" style="width:${Math.round(count() / state.packages.length * 100)}%"></div></div><p class="field-note">Choose a PDF, complete the scorecard, then save a final score.</p></div><nav class="package-list" aria-label="PDF packages">${state.packages.map(pkg => { const [statusClass, statusLabel] = packageStatus(pkg); return `<button class="package-item ${pkg.id === item.id ? 'active' : ''}" data-package="${esc(pkg.id)}" tabindex="${pkg.id === item.id ? 0 : -1}"><span class="package-icon">PDF</span><span><span class="package-name">${esc(pkg.name)}</span><span class="status"><i class="status-dot ${statusClass}"></i><span class="status-text">${statusLabel}</span></span><span class="mini-count">${progress(state.grades[gradeKey(pkg.id)]).done}/${progress(state.grades[gradeKey(pkg.id)]).total} steps</span><span class="mini-track"><span class="mini-fill" style="width:${Math.round(progress(state.grades[gradeKey(pkg.id)]).done / progress(state.grades[gradeKey(pkg.id)]).total * 100)}%"></span></span></span></button>`; }).join('')}</nav><div class="sidebar-foot"><button type="button" class="btn btn-secondary" id="next-package" style="width:100%;margin-bottom:8px" ${count() === state.packages.length ? "disabled" : ""}>Next ungraded package</button><button class="btn btn-secondary" id="add-folder" style="width:100%">Replace PDF folder</button></div></aside>
-      <main class="viewer"><div class="viewer-toolbar"><div style="min-width:0"><div class="viewer-title">${esc(item.name)}</div><div class="viewer-sub">Package ${state.packages.findIndex(p => p.id === item.id) + 1} of ${state.packages.length}</div></div><div class="viewer-actions"><button class="btn btn-secondary" data-rotate="-90" aria-label="Rotate current page counterclockwise">↶</button><button class="btn btn-secondary" data-rotate="90" aria-label="Rotate current page clockwise">↷</button><button class="btn btn-secondary" id="open-pdf">Open original ↗</button></div></div><div class="viewer-guide">${guide('Select a package on the left. Read the PDF here while the scan runs. Rotate sideways pages with the arrow buttons. Review the original page before relying on a highlighted phrase.')}</div><div class="scan-summary" id="scan-summary">Scanning searchable PDF text…</div><div class="pdf-stage" id="pdf-stage"><div class="pdf-fallback">Opening PDF…</div></div></main>
+      <main class="viewer"><div class="viewer-toolbar"><div style="min-width:0"><div class="viewer-title">${esc(item.name)}</div><div class="viewer-sub">Package ${state.packages.findIndex(p => p.id === item.id) + 1} of ${state.packages.length}</div></div><div class="viewer-actions"><button class="btn btn-secondary" data-rotate="-90" aria-label="Rotate current page counterclockwise">↶</button><button class="btn btn-secondary" data-rotate="90" aria-label="Rotate current page clockwise">↷</button><div class="markup-tools" role="group" aria-label="PDF markup">
+        ${[['highlight', '▰', 'Highlight'], ['draw', '✎', 'Draw'], ['text', 'T', 'Text note'], ['move', '✥', 'Move']].map(([mode, icon, label]) => `<button type="button" class="btn btn-secondary markup-icon" data-markup-mode="${mode}" aria-label="${label}" aria-pressed="false" title="${label}"><span aria-hidden="true">${icon}</span></button>`).join('')}
+        <button type="button" class="btn btn-secondary markup-icon" id="undo-markup" aria-label="Undo last mark on page" title="Undo last mark on page" disabled><span aria-hidden="true">↩</span></button>
+      </div><button class="btn btn-secondary" id="open-pdf">Open original ↗</button></div></div><small id="markup-hint" class="markup-hint" aria-live="polite" hidden></small><div class="viewer-guide">${guide('Select a package on the left. Read the PDF here while the scan runs. Rotate sideways pages with the arrow buttons. Review the original page before relying on a highlighted phrase.')}</div><div class="scan-summary" id="scan-summary">Scanning searchable PDF text…</div><div class="pdf-stage" id="pdf-stage"><div class="pdf-fallback">Opening PDF…</div></div></main>
       <div class="grade-divider" tabindex="0" role="separator" aria-label="Resize grading panel" aria-orientation="vertical" aria-controls="grading-panel" title="Drag to resize grading panel"><span aria-hidden="true">↔</span></div><aside class="grade-panel" id="grading-panel" tabindex="-1"><div class="grade-head"><div class="section-kicker">${state.config.type === 'awards' ? 'Award evaluation' : 'EFDP evaluation'}</div><h2>Package scoring</h2><div class="muted" style="font-size:12px">${state.config.type === 'awards' ? 'Score each AF 1206 area from 6 to 10 in half point steps.' : 'Score the current EPB; write one narrative for each earlier EPB.'}</div><div class="grade-helpers"><button class="text-link" id="score-guide-button">View scoring guide ↗</button><button class="follow-pdf" id="follow-pdf" type="button" aria-pressed="${state.followPdf}" title="Keep the scorecard aligned with the PDF page">${state.followPdf ? 'Following PDF' : 'Follow PDF off'} · page <span id="follow-page">${state.currentPdfPage}</span></button></div><div class="grade-tabs"><button class="grade-tab ${state.gradeTab === 'scores' ? 'active' : ''}" data-grade-tab="scores">Scorecard</button><button class="grade-tab ${state.gradeTab === 'signals' ? 'active' : ''}" data-grade-tab="signals">Signals <span id="signal-count">${(state.scanResults[item.id] || []).length}</span></button></div><div class="current-progress"><div><strong id="current-progress">${progress(grade()).done} of ${progress(grade()).total} steps complete</strong><span id="feedback-count">${feedbackCount(grade())} feedback notes · optional, encouraged</span></div><div class="progress-track"><div class="progress-fill" id="current-progress-fill" style="width:${Math.round(progress(grade()).done / progress(grade()).total * 100)}%"></div></div></div></div><div class="grade-scroll" id="grade-scroll"></div><div class="grade-foot"><button class="btn btn-secondary" id="save-button">${sessionFile ? 'Save progress' : 'Download checkpoint'}</button><button class="btn btn-primary" id="review-button">Review & final score</button></div></aside></div></div><div id="modal-host"></div>`;
     root.querySelector(".package-list").scrollTop = queueOffset;
     bindGradeDivider();
@@ -413,6 +416,7 @@
     cards.forEach((card, index) => { const d = Math.abs(card.getBoundingClientRect().top - top); if (d < distance) { distance = d; page = index + 1; } });
     if (page === state.currentPdfPage) return;
     state.currentPdfPage = page;
+    refreshMarkupTools();
     const indicator = document.getElementById('follow-page');
     if (indicator) indicator.textContent = page;
     scrollGradeToPage();
@@ -453,6 +457,60 @@
       .sort((a, b) => a.page - b.page || a.start - b.start);
   }
 
+  const markup = window.EFDPMarkup;
+  function marksFor(id, page) {
+    return state.config.pageMarkup?.[gradeKey(id)]?.[page] || [];
+  }
+
+  function refreshMarkupTools() {
+    const undo = document.getElementById('undo-markup');
+    if (undo) undo.disabled = !marksFor(state.currentId, state.currentPdfPage).length;
+  }
+
+  function requestMarkupText() {
+    return new Promise(resolve => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'markup-note-dialog';
+      dialog.setAttribute('aria-label', 'Add text note');
+      dialog.innerHTML = '<form method="dialog"><label for="markup-text">Text note</label><textarea id="markup-text" rows="4" maxlength="300" class="textarea" required autofocus></textarea><div class="review-actions"><button type="submit" value="cancel" class="btn btn-secondary" formnovalidate>Cancel</button><button type="submit" value="add" class="btn btn-primary">Add note</button></div></form>';
+      document.body.append(dialog);
+      dialog.addEventListener('close', () => {
+        const value = dialog.returnValue === 'add' ? dialog.querySelector('textarea').value.trim() : '';
+        dialog.remove();
+        resolve(value);
+      }, { once: true });
+      dialog.showModal();
+    });
+  }
+
+  const connectMarkup = (item, token = state.scanToken) => (card, viewport, page) => markup.connect(card, viewport, {
+    mode: () => document.getElementById('pdf-stage')?.dataset.activeMarkup,
+    read: () => marksFor(item.id, page),
+    add: mark => {
+      if (item.id !== state.currentId || token !== state.scanToken) return;
+      const pages = (state.config.pageMarkup ||= {})[gradeKey(item.id)] ||= {};
+      (pages[page] ||= []).push(mark);
+      state.currentPdfPage = page;
+      const indicator = document.getElementById('follow-page');
+      if (indicator) indicator.textContent = page;
+      const displayed = document.getElementById(card.id);
+      if (displayed && displayed !== card) markup.redraw(displayed);
+      refreshMarkupTools();
+      queueSave();
+    },
+    replace: (original, moved) => {
+      if (item.id !== state.currentId || token !== state.scanToken) return;
+      const marks = marksFor(item.id, page);
+      const index = marks.indexOf(original);
+      if (index < 0) return;
+      marks[index] = moved;
+      const displayed = document.getElementById(card.id);
+      if (displayed && displayed !== card) markup.redraw(displayed);
+      queueSave();
+    },
+    text: requestMarkupText,
+  });
+
   async function rotateCurrentPage(item, page, change) {
     const card = document.getElementById(`pdf-page-${page}`);
     const body = card?.querySelector('.scanned-page-body');
@@ -467,6 +525,7 @@
     const slot = body.parentElement;
     slot.style.height = `${swapped ? width : height}px`;
     body.style.transform = `translate(-50%, -50%) rotate(${delta}deg)`;
+    body.dataset.previewRotation = delta;
     body.classList.add('rotated-page-body');
     queueSave();
 
@@ -476,11 +535,12 @@
     const preview = document.createElement('div');
     try {
       const result = await window.EFDPViewer.show(item.file, preview, () => {}, isCurrent, { [page]: rotation },
-        forceCurrentOcr, { onlyPage: page, width: stage.clientWidth });
+        forceCurrentOcr, { onlyPage: page, width: stage.clientWidth, onPage: connectMarkup(item) });
       if (!result || !isCurrent() || result.ocrError) return;
       const replacement = preview.querySelector('.scanned-page');
       if (!replacement || !card.isConnected) return;
       card.replaceWith(replacement);
+      markup.redraw(replacement);
       rotatedSignals.set(page, result.matches);
       const matches = state.scanResults[item.id] = mergeRotatedSignals(state.scanResults[item.id] || []);
       if (state.scanStatus[item.id]?.includes('signals across')) {
@@ -499,6 +559,7 @@
     forceCurrentOcr = forceOcr;
     state.currentPdfPage = 1;
     state.pdfPageCount = 1;
+    refreshMarkupTools();
     const pageIndicator = document.getElementById('follow-page');
     if (pageIndicator) pageIndicator.textContent = '1';
     scrollGradeToPage();
@@ -526,7 +587,7 @@
         bar.value = rendering ? page : processed;
         bar.setAttribute('aria-label', rendering ? 'PDF rendering progress' : 'Evidence scan progress');
         document.getElementById('scan-summary').append(bar);
-      }, () => token === state.scanToken && state.currentId === item.id, state.config.rotations?.[item.id], forceOcr);
+      }, () => token === state.scanToken && state.currentId === item.id, state.config.rotations?.[item.id], forceOcr, { onPage: connectMarkup(item) });
       if (token !== state.scanToken || !result) return;
       const matches = state.scanResults[item.id] = mergeRotatedSignals(result.matches);
       state.scanStatus[item.id] = `${matches.length} signals across ${result.pages} page${result.pages === 1 ? '' : 's'}${result.ocrPages ? ` · OCR ${result.ocrPages} (${result.cachedOcrPages} cached)` : ''}${result.ocrError ? ` · OCR unavailable: ${result.ocrError}` : ''}`;
@@ -748,22 +809,32 @@
     state.modal = 'guide';
     document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Scoring guide"><div class="modal-head"><div><div class="section-kicker">Half point scale</div><h2>Scoring guide</h2><div class="muted" style="font-size:12px">Use the same meaning for every EPB area, award area, and final score.</div></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><div class="score-guide">${['Outstanding','Above average','Average','Below average'].map(tier => `<section class="guide-tier"><h3>${tier}</h3>${SCORE_MEANINGS.filter(([, , group]) => group === tier).reverse().map(([score, meaning]) => `<div class="guide-line"><strong>${score}</strong><span>${meaning}</span></div>`).join('')}</section>`).join('')}</div><p class="field-note">The guide describes the score scale; it does not calculate a package decision for you.</p></div></div>`;
   }
-  async function openMeetingPacket() {
+  function openPrintOptions() {
+    state.modal = 'print-options';
+    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Print options"><div class="modal-head"><h2>Print options</h2><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><div class="print-options"><button class="btn btn-secondary" data-print-output="summaries">All summaries only</button><button class="btn btn-secondary" data-print-output="summary">Current summary only</button><button class="btn btn-secondary" data-print-output="marked">Current PDF with markup</button><button class="btn btn-primary" data-print-output="packet">Full meeting packet</button></div><p class="field-note">The full packet includes summaries and source pages with your markup. Summary-only PDFs contain scores and grading feedback.</p></div></div>`;
+  }
+
+  async function openMeetingPacket(output) {
+    const request = Symbol();
+    activePrintRequest = request;
     state.modal = 'packet';
     const host = document.getElementById('modal-host');
-    host.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Meeting packet"><div class="modal-head"><div><div class="section-kicker">Print preparation</div><h2>Building meeting packet</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p class="muted">Combining your review sheets and ${state.packages.length} source PDF${state.packages.length === 1 ? '' : 's'} locally. Large packages may take a moment.</p></div></div>`;
+    const packages = ['summary', 'marked'].includes(output) ? [selected()] : state.packages;
+    const title = { packet: 'Full meeting packet', summaries: 'All grading summaries', summary: 'Current grading summary', marked: 'Current PDF with markup' }[output];
+    host.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Preparing PDF"><div class="modal-head"><h2>Preparing PDF</h2><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p class="muted">Building ${esc(title.toLowerCase())} locally.</p></div></div>`;
     try {
-      const blob = await window.EFDPPrint.buildCombined({ config: state.config, packages: state.packages, grades: state.grades });
+      const blob = await window.EFDPPrint.buildCombined({ config: state.config, packages, grades: state.grades, output });
+      if (state.modal !== 'packet' || activePrintRequest !== request) return;
       if (state.packetUrl) URL.revokeObjectURL(state.packetUrl);
       state.packetUrl = URL.createObjectURL(blob);
-      if (state.modal !== 'packet') return;
-      const filename = `${state.config.type.toUpperCase()}-meeting-packet-${new Date().toISOString().slice(0,10)}.pdf`;
-      host.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Meeting packet ready"><div class="modal-head"><div><div class="section-kicker">Ready to print</div><h2>Your meeting packet</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p class="muted">One PDF contains a review sheet followed by the original PDF pages for each package. All scores, comments, and package notes are included. ${state.packages.length - count()} package${state.packages.length - count() === 1 ? '' : 's'} still marked draft.</p><div class="review-actions"><a class="btn btn-secondary" href="${esc(state.packetUrl)}" download="${esc(filename)}">Download PDF</a><a class="btn btn-primary" href="${esc(state.packetUrl)}" target="_blank" rel="noopener">Open PDF & print ↗</a></div></div></div>`;
+      const filename = `${state.config.type.toUpperCase()}-${output}-${new Date().toISOString().slice(0,10)}.pdf`;
+      host.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Meeting packet ready"><div class="modal-head"><div><div class="section-kicker">Ready to print</div><h2>${esc(title)}</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><div class="review-actions"><a class="btn btn-secondary" href="${esc(state.packetUrl)}" download="${esc(filename)}">Download PDF</a><a class="btn btn-primary" href="${esc(state.packetUrl)}" target="_blank" rel="noopener">Open PDF &amp; print ↗</a></div></div></div>`;
     } catch (error) {
-      if (state.modal !== 'packet') return;
-      host.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Meeting packet error"><div class="modal-head"><div><div class="section-kicker">Packet unavailable</div><h2>Could not combine PDFs</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p class="error">${esc(errorMessage(error))}</p><p class="muted">You can still print all review sheets together, then print the source PDFs separately.</p><div class="review-actions"><button class="btn btn-secondary" id="print-review-only">Open review sheets</button></div></div></div>`;
+      if (state.modal !== 'packet' || activePrintRequest !== request) return;
+      host.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Meeting packet error"><div class="modal-head"><h2>Could not build PDF</h2><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p class="error">${esc(errorMessage(error))}</p><div class="review-actions"><button class="btn btn-secondary" id="print-review-only">Open review sheets</button></div></div></div>`;
     }
   }
+  let activePrintRequest;
   function checkExport() {
     const unfinished = state.packages.filter(pkg => !complete(state.grades[gradeKey(pkg.id)]));
     if (!unfinished.length) { exportScores(); return; }
@@ -1042,7 +1113,36 @@
       return;
     }
     if (target.closest('#open-pdf')) { if (state.objectUrl) window.open(state.objectUrl, '_blank', 'noopener'); return; }
-    if (target.closest('#print-all-button')) { openMeetingPacket(); return; }
+    const markupTool = target.closest('[data-markup-mode]');
+    if (markupTool) {
+      const stage = document.getElementById('pdf-stage');
+      const mode = stage.dataset.activeMarkup === markupTool.dataset.markupMode ? '' : markupTool.dataset.markupMode;
+      stage.dataset.activeMarkup = mode;
+      stage.classList.toggle('markup-active', Boolean(mode));
+      stage.classList.toggle('markup-move', mode === 'move');
+      root.querySelectorAll('[data-markup-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.markupMode === mode)));
+      const hint = document.getElementById('markup-hint');
+      hint.hidden = !mode;
+      hint.textContent = {
+        highlight: 'Drag over the area to highlight.', draw: 'Drag to draw on the page.', text: 'Click the page where the note should start.', move: 'Drag an existing mark to reposition it.',
+      }[mode] || '';
+      return;
+    }
+    if (target.closest('#undo-markup')) {
+      const page = state.currentPdfPage;
+      const marks = marksFor(state.currentId, page);
+      if (marks.length) {
+        marks.pop();
+        const card = document.getElementById(`pdf-page-${page}`);
+        if (card) markup.redraw(card);
+        refreshMarkupTools();
+        queueSave();
+      }
+      return;
+    }
+    if (target.closest('#print-all-button')) { openPrintOptions(); return; }
+    const printOutput = target.closest('[data-print-output]');
+    if (printOutput) { openMeetingPacket(printOutput.dataset.printOutput); return; }
     if (target.closest('#print-review-only')) { if (!window.EFDPPrint.open({ config: state.config, packages: state.packages, grades: state.grades })) notify('The print view was blocked. Allow this page to open a tab, then try again.'); return; }
     if (target.closest('#add-decoration')) { grade().decorations.push({ name: '', note: '' }); renderGrade(); refreshProgress(); queueSave(); return; }
     const remove = target.closest('[data-remove-decoration]');

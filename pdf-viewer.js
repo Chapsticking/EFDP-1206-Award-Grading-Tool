@@ -59,7 +59,7 @@ window.EFDPViewer = (() => {
     }
   }
 
-  async function show(file, stage, onProgress, isCurrent, rotations = {}, forceOcr = false, { onlyPage, width = stage.clientWidth } = {}) {
+  async function show(file, stage, onProgress, isCurrent, rotations = {}, forceOcr = false, { onlyPage, width = stage.clientWidth, onPage } = {}) {
     const pdfjsLib = window.pdfjsLib;
     if (!pdfjsLib) throw new Error('The local PDF scanner did not load.');
     pdfjsLib.GlobalWorkerOptions.workerSrc = window.EFDP_PDF_WORKER_URL || new URL('vendor/pdf.worker.min.js', document.baseURI).href;
@@ -107,6 +107,7 @@ window.EFDPViewer = (() => {
         slot.append(canvasWrap);
         card.append(label, slot);
         documentBox.append(card);
+        onPage?.(card, viewport, pageNumber);
         await page.render({ canvasContext: canvas.getContext('2d'), viewport, transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] }).promise;
         rendered.push({ page, pageNumber, pageWidth, rotation, rotationOffset, viewport, canvas, layer });
         onProgress({ matches: [], page: pageNumber, pages: pdf.numPages, rendering: true });

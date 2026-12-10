@@ -44,8 +44,8 @@ window.EFDPPrint = (() => {
     windowRef.document.open(); windowRef.document.write(html); windowRef.document.close();
     return true;
   }
-  async function buildCombined({ config, packages, grades }) {
-    const { PDFDocument, StandardFonts, rgb } = window.PDFLib || {};
+  async function buildCombined({ config, packages, grades, output = 'packet' }) {
+    const { PDFDocument, StandardFonts, rgb, degrees } = window.PDFLib || {};
     if (!PDFDocument) throw new Error('The local PDF library did not load. Refresh the page and try again.');
     const document = await PDFDocument.create();
     const regular = await document.embedFont(StandardFonts.Helvetica);
@@ -105,18 +105,65 @@ window.EFDPPrint = (() => {
     }
 
     currentName = type === 'awards' ? 'Award board meeting packet' : 'EFDP meeting packet';
-    newPage(currentName);
-    y -= 8;
-    wrapped(`Prepared by ${config.name}  |  ${new Date().toLocaleDateString()}`, { size: 11, color: gray, step: 17 });
-    y -= 20;
-    page.drawRectangle({ x: 48, y: y - 60, width: 516, height: 72, color: pale });
-    wrapped(`${packages.length} packages`, { x: 62, width: 480, size: 18, font: bold, color: teal, step: 25 });
-    wrapped('Each package has a review sheet followed by its source PDF pages.', { x: 62, width: 480, size: 10, color: dark, step: 16 });
-    y -= 55;
-    section('Package order');
-    for (const [index, pkg] of packages.entries()) wrapped(`${index + 1}. ${pkg.name}`, { size: 10, step: 17 });
+    async function appendSource(pkg) {
+      if (!pkg.file) throw new Error(`${pkg.name}: source PDF is unavailable.`);
+      let source;
+      try { source = await PDFDocument.load(await pkg.file.arrayBuffer()); }
+      catch (error) { throw new Error(`${pkg.name}: could not read the PDF (${error.message}).`); }
+      const copied = await document.copyPages(source, source.getPageIndices());
+      const marks = config.pageMarkup?.[`${type}:${pkg.id}`];
+      for (const [index, sourcePage] of copied.entries()) {
+        const rotation = config.rotations?.[pkg.id]?.[index + 1] || 0;
+        if (rotation) sourcePage.setRotation(degrees((sourcePage.getRotation().angle + rotation + 360) % 360));
+        for (const mark of marks?.[index + 1] || []) drawMarkup(sourcePage, mark);
+        document.addPage(sourcePage);
+      }
+    }
+
+    function drawMarkup(page, mark) {
+      const ink = rgb(13 / 255, 72 / 255, 81 / 255);
+      if (mark.type === 'highlight') {
+        const [x, y] = mark.start, [ex, ey] = mark.end;
+        page.drawRectangle({ x: Math.min(x, ex), y: Math.min(y, ey), width: Math.abs(x - ex), height: Math.abs(y - ey),
+          color: rgb(1, 226 / 255, 68 / 255), opacity: .4 });
+      } else if (mark.type === 'draw') {
+        for (let index = 1; index < mark.points.length; index++) {
+          const [x, y] = mark.points[index - 1], [ex, ey] = mark.points[index];
+          if (x === ex && y === ey) continue;
+          page.drawLine({ start: { x, y }, end: { x: ex, y: ey }, thickness: window.EFDPMarkup.penWidth, color: ink, lineCap: window.PDFLib.LineCapStyle.Round });
+        }
+      } else if (mark.type === 'text') {
+        const { fontSize, lineHeight, padding } = window.EFDPMarkup;
+        const angle = mark.angle * Math.PI / 180;
+        const offset = (right, down) => ({
+          x: mark.start[0] + right * Math.cos(angle) + down * Math.sin(angle),
+          y: mark.start[1] + right * Math.sin(angle) - down * Math.cos(angle),
+        });
+        const height = mark.lines.length * lineHeight + padding * 2;
+        page.drawRectangle({ ...offset(0, height), width: mark.width, height, rotate: degrees(mark.angle), color: rgb(1, 247 / 255, 205 / 255) });
+        for (const [index, line] of mark.lines.entries()) {
+          page.drawText(safe(line), { ...offset(padding, padding + fontSize + index * lineHeight), size: fontSize,
+            font: regular, color: ink, rotate: degrees(mark.angle) });
+        }
+      }
+    }
+
+    if (output === 'packet') {
+      newPage(currentName);
+      y -= 8;
+      wrapped(`Prepared by ${config.name}  |  ${new Date().toLocaleDateString()}`, { size: 11, color: gray, step: 17 });
+      y -= 20;
+      page.drawRectangle({ x: 48, y: y - 60, width: 516, height: 72, color: pale });
+      wrapped(`${packages.length} packages`, { x: 62, width: 480, size: 18, font: bold, color: teal, step: 25 });
+      wrapped('Each package has a review sheet followed by its source PDF pages.', { x: 62, width: 480, size: 10, color: dark, step: 16 });
+      y -= 55;
+      section('Package order');
+      for (const [index, pkg] of packages.entries()) wrapped(`${index + 1}. ${pkg.name}`, { size: 10, step: 17 });
+
+    }
 
     for (const [index, pkg] of packages.entries()) {
+      if (output === 'marked') { await appendSource(pkg); continue; }
       const entry = grades[`${type}:${pkg.id}`] || {};
       currentName = pkg.name;
       newPage(`${index + 1}. ${pkg.name}`);
@@ -142,16 +189,13 @@ window.EFDPPrint = (() => {
         section('Package note');
         wrapped(entry.packageNote.trim(), { size: 9.5, step: 13 });
       }
-      y -= 8;
-      wrapped('SOURCE PDF FOLLOWS', { size: 9, font: bold, color: teal, step: 14 });
-      if (!pkg.file) throw new Error(`${pkg.name}: source PDF is unavailable.`);
-      let source;
-      try { source = await PDFDocument.load(await pkg.file.arrayBuffer()); }
-      catch (error) { throw new Error(`${pkg.name}: could not read the PDF (${error.message}).`); }
-      const copied = await document.copyPages(source, source.getPageIndices());
-      for (const sourcePage of copied) document.addPage(sourcePage);
+      if (output === 'packet') {
+        y -= 8;
+        wrapped('SOURCE PDF FOLLOWS', { size: 9, font: bold, color: teal, step: 14 });
+        await appendSource(pkg);
+      }
     }
-    document.setTitle(`${type.toUpperCase()} meeting packet`);
+    document.setTitle(`${type.toUpperCase()} ${output === 'packet' ? 'meeting packet' : output === 'marked' ? 'annotated PDF' : 'grading summaries'}`);
     document.setAuthor(config.name);
     const bytes = await document.save();
     return new Blob([bytes], { type: 'application/pdf' });

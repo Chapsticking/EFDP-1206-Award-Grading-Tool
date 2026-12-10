@@ -329,6 +329,212 @@ window.EFDPScanner = (() => {
 
 ;
 
+/* === pdf-markup.js === */
+/* Store markup in PDF page coordinates so screen size and rotation do not change its location. */
+window.EFDPMarkup = (() => {
+  const ink = '#0d4851', highlight = '#ffe244', paper = '#fff7cd';
+  const fontSize = 12, lineHeight = 16, padding = 4, penWidth = 2;
+  const canvases = new WeakMap();
+
+  function textAxes(mark) {
+    const angle = mark.angle * Math.PI / 180;
+    return [Math.cos(angle), Math.sin(angle)];
+  }
+
+  function hit(mark, [x, y], tolerance) {
+    if (mark.type === 'draw') {
+      return mark.points.slice(1).some(([ex, ey], index) => {
+        const [sx, sy] = mark.points[index];
+        const dx = ex - sx, dy = ey - sy;
+        const lengthSquared = dx * dx + dy * dy;
+        const fraction = lengthSquared ? Math.max(0, Math.min(1, ((x - sx) * dx + (y - sy) * dy) / lengthSquared)) : 0;
+        return Math.hypot(x - sx - fraction * dx, y - sy - fraction * dy) <= tolerance;
+      });
+    }
+    const [sx, sy] = mark.start;
+    if (mark.type === 'highlight') {
+      const [ex, ey] = mark.end;
+      return x >= Math.min(sx, ex) && x <= Math.max(sx, ex) && y >= Math.min(sy, ey) && y <= Math.max(sy, ey);
+    }
+    const [cos, sin] = textAxes(mark);
+    const right = (x - sx) * cos + (y - sy) * sin;
+    const down = (x - sx) * sin - (y - sy) * cos;
+    return right >= 0 && right <= mark.width && down >= 0 && down <= mark.lines.length * lineHeight + padding * 2;
+  }
+
+  function moveMark(mark, start, end, viewport) {
+    let dx = end[0] - start[0], dy = end[1] - start[1];
+    let points = mark.type === 'draw' ? mark.points : [mark.start, mark.end];
+    if (mark.type === 'text') {
+      const [cos, sin] = textAxes(mark);
+      const height = mark.lines.length * lineHeight + padding * 2;
+      points = [[0, 0], [mark.width, 0], [0, height], [mark.width, height]].map(([right, down]) => [
+        mark.start[0] + right * cos + down * sin, mark.start[1] + right * sin - down * cos,
+      ]);
+    }
+    const [x1, y1, x2, y2] = viewport.viewBox;
+    const clamp = (delta, low, high) => low <= high ? Math.max(low, Math.min(high, delta)) : delta;
+    const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
+    dx = clamp(dx, x1 - Math.min(...xs), x2 - Math.max(...xs));
+    dy = clamp(dy, y1 - Math.min(...ys), y2 - Math.max(...ys));
+    const shift = ([x, y]) => [x + dx, y + dy];
+    if (mark.type === 'draw') return { ...mark, points: mark.points.map(shift) };
+    if (mark.type === 'highlight') return { ...mark, start: shift(mark.start), end: shift(mark.end) };
+    return { ...mark, start: shift(mark.start) };
+  }
+
+  function paint(canvas, viewport, marks) {
+    const ctx = canvas.getContext('2d');
+    const ratio = canvas.width / viewport.width;
+    ctx.setTransform(ratio, 0, 0, canvas.height / viewport.height, 0, 0);
+    ctx.clearRect(0, 0, viewport.width, viewport.height);
+    const point = pair => viewport.convertToViewportPoint(...pair);
+    for (const mark of marks) {
+      if (mark.type === 'highlight') {
+        const [x, y] = point(mark.start), [otherX, otherY] = point(mark.end);
+        ctx.fillStyle = highlight;
+        ctx.globalAlpha = .4;
+        ctx.fillRect(x, y, otherX - x, otherY - y);
+        ctx.globalAlpha = 1;
+      } else if (mark.type === 'draw') {
+        const [first, ...rest] = mark.points;
+        ctx.beginPath();
+        ctx.moveTo(...point(first));
+        for (const pair of rest) ctx.lineTo(...point(pair));
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = penWidth * viewport.scale;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      } else if (mark.type === 'text') {
+        ctx.save();
+        const [x, y] = point(mark.start);
+        const angle = mark.angle * Math.PI / 180;
+        const [ux, uy] = point([mark.start[0] + Math.cos(angle), mark.start[1] + Math.sin(angle)]);
+        ctx.translate(x, y);
+        ctx.rotate(Math.atan2(uy - y, ux - x));
+        ctx.scale(viewport.scale, viewport.scale);
+        ctx.fillStyle = paper;
+        ctx.fillRect(0, 0, mark.width, mark.lines.length * lineHeight + padding * 2);
+        ctx.fillStyle = ink;
+        ctx.font = `${fontSize}px Arial, sans-serif`;
+        mark.lines.forEach((line, i) => ctx.fillText(line, padding, padding + fontSize + i * lineHeight));
+        ctx.restore();
+      }
+    }
+  }
+
+  function connect(card, viewport, { mode, read, add, replace, text }) {
+    const body = card.querySelector('.scanned-page-body');
+    const source = body.querySelector('canvas');
+    const canvas = document.createElement('canvas');
+    canvas.className = 'pdf-markup-layer';
+    canvas.width = canvas.height = 1;
+    canvas.setAttribute('aria-hidden', 'true');
+    body.append(canvas);
+    let gesture;
+    const redraw = (draft, original) => {
+      const marks = read();
+      const display = original ? marks.map(mark => mark === original ? draft : mark) : draft ? [...marks, draft] : marks;
+      if (!display.length) {
+        if (canvas.width !== 1) canvas.width = canvas.height = 1;
+        return;
+      }
+      if (canvas.width !== source.width) { canvas.width = source.width; canvas.height = source.height; }
+      paint(canvas, viewport, display);
+    };
+    canvases.set(card, redraw);
+    redraw();
+
+    function point(event, { rect, cosine, sine }) {
+      const rx = event.clientX - (rect.left + rect.width / 2);
+      const ry = event.clientY - (rect.top + rect.height / 2);
+      const x = Math.min(viewport.width, Math.max(0, viewport.width / 2 + cosine * rx + sine * ry));
+      const y = Math.min(viewport.height, Math.max(0, viewport.height / 2 - sine * rx + cosine * ry));
+      return viewport.convertToPdfPoint(x, y);
+    }
+    canvas.addEventListener('pointerdown', async event => {
+      const tool = mode();
+      if (gesture || !tool || event.button !== 0) return;
+      event.preventDefault();
+      const rotation = (Number(body.dataset.previewRotation) || 0) * Math.PI / 180;
+      const bounds = { rect: canvas.getBoundingClientRect(), cosine: Math.cos(rotation), sine: Math.sin(rotation) };
+      const start = point(event, bounds);
+      if (tool === 'move') {
+        const original = read().findLast(mark => hit(mark, start, 7 / viewport.scale));
+        if (!original) return;
+        gesture = { id: event.pointerId, bounds, start, original };
+        canvas.setPointerCapture(event.pointerId);
+        return;
+      }
+      if (tool === 'text') {
+        const [[x, y], [xx, yy]] = [viewport.convertToPdfPoint(0, 0), viewport.convertToPdfPoint(1, 0)];
+        const angle = Math.round(Math.atan2(yy - y, xx - x) * 180 / Math.PI) - (Number(body.dataset.previewRotation) || 0);
+        const value = await text();
+        if (!value) return;
+        const ctx = canvas.getContext('2d');
+        ctx.font = `${fontSize}px Arial, sans-serif`;
+        const lines = value.split(/\r?\n/).flatMap(paragraph => {
+          const wrapped = [];
+          let line = '';
+          for (const word of paragraph.split(/\s+/)) {
+            if (line && ctx.measureText(`${line} ${word}`).width > 235) {
+              wrapped.push(line);
+              line = '';
+            }
+            line = line ? `${line} ${word}` : word;
+          }
+          return [...wrapped, line];
+        });
+        const width = Math.max(...lines.map(line => ctx.measureText(line).width)) + padding * 2;
+        add({ type: tool, start, angle, lines, width });
+        redraw();
+        return;
+      }
+      const draft = tool === 'draw' ? { type: tool, points: [start] } : { type: tool, start, end: start };
+      gesture = { id: event.pointerId, bounds, draft };
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', event => {
+      if (event.pointerId !== gesture?.id) return;
+      const { bounds, draft, start, original } = gesture;
+      const next = point(event, bounds);
+      if (original) { redraw(moveMark(original, start, next, viewport), original); return; }
+      if (draft.type === 'draw') draft.points.push(next);
+      else draft.end = next;
+      redraw(draft);
+    });
+    canvas.addEventListener('pointerup', event => {
+      if (event.pointerId !== gesture?.id) return;
+      const { bounds, draft, start, original } = gesture;
+      gesture = null;
+      const end = point(event, bounds);
+      if (original) {
+        if (Math.hypot(end[0] - start[0], end[1] - start[1]) > 0.5) replace(original, moveMark(original, start, end, viewport));
+        redraw();
+        return;
+      }
+      if (draft.type === 'draw') {
+        if (draft.points.length > 1 || Math.hypot(end[0] - draft.points[0][0], end[1] - draft.points[0][1]) > 1) {
+          draft.points.push(end);
+          add(draft);
+        }
+      } else if (Math.abs(end[0] - draft.start[0]) > 1 && Math.abs(end[1] - draft.start[1]) > 1) {
+        draft.end = end;
+        add(draft);
+      }
+      redraw();
+    });
+    canvas.addEventListener('lostpointercapture', () => {
+      if (gesture) { gesture = null; redraw(); }
+    });
+  }
+
+  return { connect, redraw: card => canvases.get(card)?.(), fontSize, lineHeight, padding, penWidth };
+})();
+
+;
+
 /* === pdf-viewer.js === */
 /* Canvas PDF viewer with local, non-destructive evidence color overlays. */
 window.EFDPViewer = (() => {
@@ -391,7 +597,7 @@ window.EFDPViewer = (() => {
     }
   }
 
-  async function show(file, stage, onProgress, isCurrent, rotations = {}, forceOcr = false, { onlyPage, width = stage.clientWidth } = {}) {
+  async function show(file, stage, onProgress, isCurrent, rotations = {}, forceOcr = false, { onlyPage, width = stage.clientWidth, onPage } = {}) {
     const pdfjsLib = window.pdfjsLib;
     if (!pdfjsLib) throw new Error('The local PDF scanner did not load.');
     pdfjsLib.GlobalWorkerOptions.workerSrc = window.EFDP_PDF_WORKER_URL;
@@ -439,6 +645,7 @@ window.EFDPViewer = (() => {
         slot.append(canvasWrap);
         card.append(label, slot);
         documentBox.append(card);
+        onPage?.(card, viewport, pageNumber);
         await page.render({ canvasContext: canvas.getContext('2d'), viewport, transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] }).promise;
         rendered.push({ page, pageNumber, pageWidth, rotation, rotationOffset, viewport, canvas, layer });
         onProgress({ matches: [], page: pageNumber, pages: pdf.numPages, rendering: true });
@@ -550,8 +757,8 @@ window.EFDPPrint = (() => {
     windowRef.document.open(); windowRef.document.write(html); windowRef.document.close();
     return true;
   }
-  async function buildCombined({ config, packages, grades }) {
-    const { PDFDocument, StandardFonts, rgb } = window.PDFLib || {};
+  async function buildCombined({ config, packages, grades, output = 'packet' }) {
+    const { PDFDocument, StandardFonts, rgb, degrees } = window.PDFLib || {};
     if (!PDFDocument) throw new Error('The local PDF library did not load. Refresh the page and try again.');
     const document = await PDFDocument.create();
     const regular = await document.embedFont(StandardFonts.Helvetica);
@@ -611,18 +818,65 @@ window.EFDPPrint = (() => {
     }
 
     currentName = type === 'awards' ? 'Award board meeting packet' : 'EFDP meeting packet';
-    newPage(currentName);
-    y -= 8;
-    wrapped(`Prepared by ${config.name}  |  ${new Date().toLocaleDateString()}`, { size: 11, color: gray, step: 17 });
-    y -= 20;
-    page.drawRectangle({ x: 48, y: y - 60, width: 516, height: 72, color: pale });
-    wrapped(`${packages.length} packages`, { x: 62, width: 480, size: 18, font: bold, color: teal, step: 25 });
-    wrapped('Each package has a review sheet followed by its source PDF pages.', { x: 62, width: 480, size: 10, color: dark, step: 16 });
-    y -= 55;
-    section('Package order');
-    for (const [index, pkg] of packages.entries()) wrapped(`${index + 1}. ${pkg.name}`, { size: 10, step: 17 });
+    async function appendSource(pkg) {
+      if (!pkg.file) throw new Error(`${pkg.name}: source PDF is unavailable.`);
+      let source;
+      try { source = await PDFDocument.load(await pkg.file.arrayBuffer()); }
+      catch (error) { throw new Error(`${pkg.name}: could not read the PDF (${error.message}).`); }
+      const copied = await document.copyPages(source, source.getPageIndices());
+      const marks = config.pageMarkup?.[`${type}:${pkg.id}`];
+      for (const [index, sourcePage] of copied.entries()) {
+        const rotation = config.rotations?.[pkg.id]?.[index + 1] || 0;
+        if (rotation) sourcePage.setRotation(degrees((sourcePage.getRotation().angle + rotation + 360) % 360));
+        for (const mark of marks?.[index + 1] || []) drawMarkup(sourcePage, mark);
+        document.addPage(sourcePage);
+      }
+    }
+
+    function drawMarkup(page, mark) {
+      const ink = rgb(13 / 255, 72 / 255, 81 / 255);
+      if (mark.type === 'highlight') {
+        const [x, y] = mark.start, [ex, ey] = mark.end;
+        page.drawRectangle({ x: Math.min(x, ex), y: Math.min(y, ey), width: Math.abs(x - ex), height: Math.abs(y - ey),
+          color: rgb(1, 226 / 255, 68 / 255), opacity: .4 });
+      } else if (mark.type === 'draw') {
+        for (let index = 1; index < mark.points.length; index++) {
+          const [x, y] = mark.points[index - 1], [ex, ey] = mark.points[index];
+          if (x === ex && y === ey) continue;
+          page.drawLine({ start: { x, y }, end: { x: ex, y: ey }, thickness: window.EFDPMarkup.penWidth, color: ink, lineCap: window.PDFLib.LineCapStyle.Round });
+        }
+      } else if (mark.type === 'text') {
+        const { fontSize, lineHeight, padding } = window.EFDPMarkup;
+        const angle = mark.angle * Math.PI / 180;
+        const offset = (right, down) => ({
+          x: mark.start[0] + right * Math.cos(angle) + down * Math.sin(angle),
+          y: mark.start[1] + right * Math.sin(angle) - down * Math.cos(angle),
+        });
+        const height = mark.lines.length * lineHeight + padding * 2;
+        page.drawRectangle({ ...offset(0, height), width: mark.width, height, rotate: degrees(mark.angle), color: rgb(1, 247 / 255, 205 / 255) });
+        for (const [index, line] of mark.lines.entries()) {
+          page.drawText(safe(line), { ...offset(padding, padding + fontSize + index * lineHeight), size: fontSize,
+            font: regular, color: ink, rotate: degrees(mark.angle) });
+        }
+      }
+    }
+
+    if (output === 'packet') {
+      newPage(currentName);
+      y -= 8;
+      wrapped(`Prepared by ${config.name}  |  ${new Date().toLocaleDateString()}`, { size: 11, color: gray, step: 17 });
+      y -= 20;
+      page.drawRectangle({ x: 48, y: y - 60, width: 516, height: 72, color: pale });
+      wrapped(`${packages.length} packages`, { x: 62, width: 480, size: 18, font: bold, color: teal, step: 25 });
+      wrapped('Each package has a review sheet followed by its source PDF pages.', { x: 62, width: 480, size: 10, color: dark, step: 16 });
+      y -= 55;
+      section('Package order');
+      for (const [index, pkg] of packages.entries()) wrapped(`${index + 1}. ${pkg.name}`, { size: 10, step: 17 });
+
+    }
 
     for (const [index, pkg] of packages.entries()) {
+      if (output === 'marked') { await appendSource(pkg); continue; }
       const entry = grades[`${type}:${pkg.id}`] || {};
       currentName = pkg.name;
       newPage(`${index + 1}. ${pkg.name}`);
@@ -648,16 +902,13 @@ window.EFDPPrint = (() => {
         section('Package note');
         wrapped(entry.packageNote.trim(), { size: 9.5, step: 13 });
       }
-      y -= 8;
-      wrapped('SOURCE PDF FOLLOWS', { size: 9, font: bold, color: teal, step: 14 });
-      if (!pkg.file) throw new Error(`${pkg.name}: source PDF is unavailable.`);
-      let source;
-      try { source = await PDFDocument.load(await pkg.file.arrayBuffer()); }
-      catch (error) { throw new Error(`${pkg.name}: could not read the PDF (${error.message}).`); }
-      const copied = await document.copyPages(source, source.getPageIndices());
-      for (const sourcePage of copied) document.addPage(sourcePage);
+      if (output === 'packet') {
+        y -= 8;
+        wrapped('SOURCE PDF FOLLOWS', { size: 9, font: bold, color: teal, step: 14 });
+        await appendSource(pkg);
+      }
     }
-    document.setTitle(`${type.toUpperCase()} meeting packet`);
+    document.setTitle(`${type.toUpperCase()} ${output === 'packet' ? 'meeting packet' : output === 'marked' ? 'annotated PDF' : 'grading summaries'}`);
     document.setAuthor(config.name);
     const bytes = await document.save();
     return new Blob([bytes], { type: 'application/pdf' });
@@ -971,9 +1222,12 @@ window.EFDPPrint = (() => {
     const item = selected() || state.packages[0];
     state.currentId = item.id;
     const queueOffset = root.querySelector(".package-list")?.scrollTop || 0;
-    root.innerHTML = `<div class="workspace"><a class="skip-link" href="#grading-panel">Skip to grading</a><header class="topbar"><div class="workspace-nav"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div><a class="text-link" href="admin.html">President’s board room ↗</a></div><button type="button" class="topbar-center text-link" id="save-status" title="${esc(sessionFile ? `${saveLocation()} ${fileSaveDetails()}` : saveLocation())}">${esc(saveStatus || (sessionFile ? 'Session file connected' : 'No file autosave'))}</button><div class="top-actions"><button type="button" class="btn btn-secondary" id="print-all-button">Print meeting packet</button><button class="btn btn-primary${readyToExport() ? ' export-ready' : ''}" id="export-button"><span class="export-sparkle" aria-hidden="true">✦</span><span class="export-label">${exportLabel(readyToExport())}</span></button><button class="btn btn-secondary" id="settings-button">Settings</button><span class="avatar" title="${esc(state.config.name)}">${esc(initials(state.config.name))}</span></div></header>
+    root.innerHTML = `<div class="workspace"><a class="skip-link" href="#grading-panel">Skip to grading</a><header class="topbar"><div class="workspace-nav"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div><a class="text-link" href="admin.html">President’s board room ↗</a></div><button type="button" class="topbar-center text-link" id="save-status" title="${esc(sessionFile ? `${saveLocation()} ${fileSaveDetails()}` : saveLocation())}">${esc(saveStatus || (sessionFile ? 'Session file connected' : 'No file autosave'))}</button><div class="top-actions"><button type="button" class="btn btn-secondary" id="print-all-button">Print options</button><button class="btn btn-primary${readyToExport() ? ' export-ready' : ''}" id="export-button"><span class="export-sparkle" aria-hidden="true">✦</span><span class="export-label">${exportLabel(readyToExport())}</span></button><button class="btn btn-secondary" id="settings-button">Settings</button><span class="avatar" title="${esc(state.config.name)}">${esc(initials(state.config.name))}</span></div></header>
       <div class="desk" style="--grade-width:${Number(state.config.gradeWidth) || 360}px"><aside class="sidebar"><div class="sidebar-head"><div class="section-kicker">Package queue</div><h2 id="overall-progress">${count()} of ${state.packages.length} graded</h2><div class="progress-track"><div class="progress-fill" id="overall-progress-fill" style="width:${Math.round(count() / state.packages.length * 100)}%"></div></div><p class="field-note">Choose a PDF, complete the scorecard, then save a final score.</p></div><nav class="package-list" aria-label="PDF packages">${state.packages.map(pkg => { const [statusClass, statusLabel] = packageStatus(pkg); return `<button class="package-item ${pkg.id === item.id ? 'active' : ''}" data-package="${esc(pkg.id)}" tabindex="${pkg.id === item.id ? 0 : -1}"><span class="package-icon">PDF</span><span><span class="package-name">${esc(pkg.name)}</span><span class="status"><i class="status-dot ${statusClass}"></i><span class="status-text">${statusLabel}</span></span><span class="mini-count">${progress(state.grades[gradeKey(pkg.id)]).done}/${progress(state.grades[gradeKey(pkg.id)]).total} steps</span><span class="mini-track"><span class="mini-fill" style="width:${Math.round(progress(state.grades[gradeKey(pkg.id)]).done / progress(state.grades[gradeKey(pkg.id)]).total * 100)}%"></span></span></span></button>`; }).join('')}</nav><div class="sidebar-foot"><button type="button" class="btn btn-secondary" id="next-package" style="width:100%;margin-bottom:8px" ${count() === state.packages.length ? "disabled" : ""}>Next ungraded package</button><button class="btn btn-secondary" id="add-folder" style="width:100%">Replace PDF folder</button></div></aside>
-      <main class="viewer"><div class="viewer-toolbar"><div style="min-width:0"><div class="viewer-title">${esc(item.name)}</div><div class="viewer-sub">Package ${state.packages.findIndex(p => p.id === item.id) + 1} of ${state.packages.length}</div></div><div class="viewer-actions"><button class="btn btn-secondary" data-rotate="-90" aria-label="Rotate current page counterclockwise">↶</button><button class="btn btn-secondary" data-rotate="90" aria-label="Rotate current page clockwise">↷</button><button class="btn btn-secondary" id="open-pdf">Open original ↗</button></div></div><div class="viewer-guide">${guide('Select a package on the left. Read the PDF here while the scan runs. Rotate sideways pages with the arrow buttons. Review the original page before relying on a highlighted phrase.')}</div><div class="scan-summary" id="scan-summary">Scanning searchable PDF text…</div><div class="pdf-stage" id="pdf-stage"><div class="pdf-fallback">Opening PDF…</div></div></main>
+      <main class="viewer"><div class="viewer-toolbar"><div style="min-width:0"><div class="viewer-title">${esc(item.name)}</div><div class="viewer-sub">Package ${state.packages.findIndex(p => p.id === item.id) + 1} of ${state.packages.length}</div></div><div class="viewer-actions"><button class="btn btn-secondary" data-rotate="-90" aria-label="Rotate current page counterclockwise">↶</button><button class="btn btn-secondary" data-rotate="90" aria-label="Rotate current page clockwise">↷</button><div class="markup-tools" role="group" aria-label="PDF markup">
+        ${[['highlight', '▰', 'Highlight'], ['draw', '✎', 'Draw'], ['text', 'T', 'Text note'], ['move', '✥', 'Move']].map(([mode, icon, label]) => `<button type="button" class="btn btn-secondary markup-icon" data-markup-mode="${mode}" aria-label="${label}" aria-pressed="false" title="${label}"><span aria-hidden="true">${icon}</span></button>`).join('')}
+        <button type="button" class="btn btn-secondary markup-icon" id="undo-markup" aria-label="Undo last mark on page" title="Undo last mark on page" disabled><span aria-hidden="true">↩</span></button>
+      </div><button class="btn btn-secondary" id="open-pdf">Open original ↗</button></div></div><small id="markup-hint" class="markup-hint" aria-live="polite" hidden></small><div class="viewer-guide">${guide('Select a package on the left. Read the PDF here while the scan runs. Rotate sideways pages with the arrow buttons. Review the original page before relying on a highlighted phrase.')}</div><div class="scan-summary" id="scan-summary">Scanning searchable PDF text…</div><div class="pdf-stage" id="pdf-stage"><div class="pdf-fallback">Opening PDF…</div></div></main>
       <div class="grade-divider" tabindex="0" role="separator" aria-label="Resize grading panel" aria-orientation="vertical" aria-controls="grading-panel" title="Drag to resize grading panel"><span aria-hidden="true">↔</span></div><aside class="grade-panel" id="grading-panel" tabindex="-1"><div class="grade-head"><div class="section-kicker">${state.config.type === 'awards' ? 'Award evaluation' : 'EFDP evaluation'}</div><h2>Package scoring</h2><div class="muted" style="font-size:12px">${state.config.type === 'awards' ? 'Score each AF 1206 area from 6 to 10 in half point steps.' : 'Score the current EPB; write one narrative for each earlier EPB.'}</div><div class="grade-helpers"><button class="text-link" id="score-guide-button">View scoring guide ↗</button><button class="follow-pdf" id="follow-pdf" type="button" aria-pressed="${state.followPdf}" title="Keep the scorecard aligned with the PDF page">${state.followPdf ? 'Following PDF' : 'Follow PDF off'} · page <span id="follow-page">${state.currentPdfPage}</span></button></div><div class="grade-tabs"><button class="grade-tab ${state.gradeTab === 'scores' ? 'active' : ''}" data-grade-tab="scores">Scorecard</button><button class="grade-tab ${state.gradeTab === 'signals' ? 'active' : ''}" data-grade-tab="signals">Signals <span id="signal-count">${(state.scanResults[item.id] || []).length}</span></button></div><div class="current-progress"><div><strong id="current-progress">${progress(grade()).done} of ${progress(grade()).total} steps complete</strong><span id="feedback-count">${feedbackCount(grade())} feedback notes · optional, encouraged</span></div><div class="progress-track"><div class="progress-fill" id="current-progress-fill" style="width:${Math.round(progress(grade()).done / progress(grade()).total * 100)}%"></div></div></div></div><div class="grade-scroll" id="grade-scroll"></div><div class="grade-foot"><button class="btn btn-secondary" id="save-button">${sessionFile ? 'Save progress' : 'Download checkpoint'}</button><button class="btn btn-primary" id="review-button">Review & final score</button></div></aside></div></div><div id="modal-host"></div>`;
     root.querySelector(".package-list").scrollTop = queueOffset;
     bindGradeDivider();
@@ -1083,6 +1337,7 @@ window.EFDPPrint = (() => {
     cards.forEach((card, index) => { const d = Math.abs(card.getBoundingClientRect().top - top); if (d < distance) { distance = d; page = index + 1; } });
     if (page === state.currentPdfPage) return;
     state.currentPdfPage = page;
+    refreshMarkupTools();
     const indicator = document.getElementById('follow-page');
     if (indicator) indicator.textContent = page;
     scrollGradeToPage();
@@ -1123,6 +1378,60 @@ window.EFDPPrint = (() => {
       .sort((a, b) => a.page - b.page || a.start - b.start);
   }
 
+  const markup = window.EFDPMarkup;
+  function marksFor(id, page) {
+    return state.config.pageMarkup?.[gradeKey(id)]?.[page] || [];
+  }
+
+  function refreshMarkupTools() {
+    const undo = document.getElementById('undo-markup');
+    if (undo) undo.disabled = !marksFor(state.currentId, state.currentPdfPage).length;
+  }
+
+  function requestMarkupText() {
+    return new Promise(resolve => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'markup-note-dialog';
+      dialog.setAttribute('aria-label', 'Add text note');
+      dialog.innerHTML = '<form method="dialog"><label for="markup-text">Text note</label><textarea id="markup-text" rows="4" maxlength="300" class="textarea" required autofocus></textarea><div class="review-actions"><button type="submit" value="cancel" class="btn btn-secondary" formnovalidate>Cancel</button><button type="submit" value="add" class="btn btn-primary">Add note</button></div></form>';
+      document.body.append(dialog);
+      dialog.addEventListener('close', () => {
+        const value = dialog.returnValue === 'add' ? dialog.querySelector('textarea').value.trim() : '';
+        dialog.remove();
+        resolve(value);
+      }, { once: true });
+      dialog.showModal();
+    });
+  }
+
+  const connectMarkup = (item, token = state.scanToken) => (card, viewport, page) => markup.connect(card, viewport, {
+    mode: () => document.getElementById('pdf-stage')?.dataset.activeMarkup,
+    read: () => marksFor(item.id, page),
+    add: mark => {
+      if (item.id !== state.currentId || token !== state.scanToken) return;
+      const pages = (state.config.pageMarkup ||= {})[gradeKey(item.id)] ||= {};
+      (pages[page] ||= []).push(mark);
+      state.currentPdfPage = page;
+      const indicator = document.getElementById('follow-page');
+      if (indicator) indicator.textContent = page;
+      const displayed = document.getElementById(card.id);
+      if (displayed && displayed !== card) markup.redraw(displayed);
+      refreshMarkupTools();
+      queueSave();
+    },
+    replace: (original, moved) => {
+      if (item.id !== state.currentId || token !== state.scanToken) return;
+      const marks = marksFor(item.id, page);
+      const index = marks.indexOf(original);
+      if (index < 0) return;
+      marks[index] = moved;
+      const displayed = document.getElementById(card.id);
+      if (displayed && displayed !== card) markup.redraw(displayed);
+      queueSave();
+    },
+    text: requestMarkupText,
+  });
+
   async function rotateCurrentPage(item, page, change) {
     const card = document.getElementById(`pdf-page-${page}`);
     const body = card?.querySelector('.scanned-page-body');
@@ -1137,6 +1446,7 @@ window.EFDPPrint = (() => {
     const slot = body.parentElement;
     slot.style.height = `${swapped ? width : height}px`;
     body.style.transform = `translate(-50%, -50%) rotate(${delta}deg)`;
+    body.dataset.previewRotation = delta;
     body.classList.add('rotated-page-body');
     queueSave();
 
@@ -1146,11 +1456,12 @@ window.EFDPPrint = (() => {
     const preview = document.createElement('div');
     try {
       const result = await window.EFDPViewer.show(item.file, preview, () => {}, isCurrent, { [page]: rotation },
-        forceCurrentOcr, { onlyPage: page, width: stage.clientWidth });
+        forceCurrentOcr, { onlyPage: page, width: stage.clientWidth, onPage: connectMarkup(item) });
       if (!result || !isCurrent() || result.ocrError) return;
       const replacement = preview.querySelector('.scanned-page');
       if (!replacement || !card.isConnected) return;
       card.replaceWith(replacement);
+      markup.redraw(replacement);
       rotatedSignals.set(page, result.matches);
       const matches = state.scanResults[item.id] = mergeRotatedSignals(state.scanResults[item.id] || []);
       if (state.scanStatus[item.id]?.includes('signals across')) {
@@ -1169,6 +1480,7 @@ window.EFDPPrint = (() => {
     forceCurrentOcr = forceOcr;
     state.currentPdfPage = 1;
     state.pdfPageCount = 1;
+    refreshMarkupTools();
     const pageIndicator = document.getElementById('follow-page');
     if (pageIndicator) pageIndicator.textContent = '1';
     scrollGradeToPage();
@@ -1196,7 +1508,7 @@ window.EFDPPrint = (() => {
         bar.value = rendering ? page : processed;
         bar.setAttribute('aria-label', rendering ? 'PDF rendering progress' : 'Evidence scan progress');
         document.getElementById('scan-summary').append(bar);
-      }, () => token === state.scanToken && state.currentId === item.id, state.config.rotations?.[item.id], forceOcr);
+      }, () => token === state.scanToken && state.currentId === item.id, state.config.rotations?.[item.id], forceOcr, { onPage: connectMarkup(item) });
       if (token !== state.scanToken || !result) return;
       const matches = state.scanResults[item.id] = mergeRotatedSignals(result.matches);
       state.scanStatus[item.id] = `${matches.length} signals across ${result.pages} page${result.pages === 1 ? '' : 's'}${result.ocrPages ? ` · OCR ${result.ocrPages} (${result.cachedOcrPages} cached)` : ''}${result.ocrError ? ` · OCR unavailable: ${result.ocrError}` : ''}`;
@@ -1418,22 +1730,32 @@ window.EFDPPrint = (() => {
     state.modal = 'guide';
     document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Scoring guide"><div class="modal-head"><div><div class="section-kicker">Half point scale</div><h2>Scoring guide</h2><div class="muted" style="font-size:12px">Use the same meaning for every EPB area, award area, and final score.</div></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><div class="score-guide">${['Outstanding','Above average','Average','Below average'].map(tier => `<section class="guide-tier"><h3>${tier}</h3>${SCORE_MEANINGS.filter(([, , group]) => group === tier).reverse().map(([score, meaning]) => `<div class="guide-line"><strong>${score}</strong><span>${meaning}</span></div>`).join('')}</section>`).join('')}</div><p class="field-note">The guide describes the score scale; it does not calculate a package decision for you.</p></div></div>`;
   }
-  async function openMeetingPacket() {
+  function openPrintOptions() {
+    state.modal = 'print-options';
+    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Print options"><div class="modal-head"><h2>Print options</h2><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><div class="print-options"><button class="btn btn-secondary" data-print-output="summaries">All summaries only</button><button class="btn btn-secondary" data-print-output="summary">Current summary only</button><button class="btn btn-secondary" data-print-output="marked">Current PDF with markup</button><button class="btn btn-primary" data-print-output="packet">Full meeting packet</button></div><p class="field-note">The full packet includes summaries and source pages with your markup. Summary-only PDFs contain scores and grading feedback.</p></div></div>`;
+  }
+
+  async function openMeetingPacket(output) {
+    const request = Symbol();
+    activePrintRequest = request;
     state.modal = 'packet';
     const host = document.getElementById('modal-host');
-    host.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Meeting packet"><div class="modal-head"><div><div class="section-kicker">Print preparation</div><h2>Building meeting packet</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p class="muted">Combining your review sheets and ${state.packages.length} source PDF${state.packages.length === 1 ? '' : 's'} locally. Large packages may take a moment.</p></div></div>`;
+    const packages = ['summary', 'marked'].includes(output) ? [selected()] : state.packages;
+    const title = { packet: 'Full meeting packet', summaries: 'All grading summaries', summary: 'Current grading summary', marked: 'Current PDF with markup' }[output];
+    host.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Preparing PDF"><div class="modal-head"><h2>Preparing PDF</h2><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p class="muted">Building ${esc(title.toLowerCase())} locally.</p></div></div>`;
     try {
-      const blob = await window.EFDPPrint.buildCombined({ config: state.config, packages: state.packages, grades: state.grades });
+      const blob = await window.EFDPPrint.buildCombined({ config: state.config, packages, grades: state.grades, output });
+      if (state.modal !== 'packet' || activePrintRequest !== request) return;
       if (state.packetUrl) URL.revokeObjectURL(state.packetUrl);
       state.packetUrl = URL.createObjectURL(blob);
-      if (state.modal !== 'packet') return;
-      const filename = `${state.config.type.toUpperCase()}-meeting-packet-${new Date().toISOString().slice(0,10)}.pdf`;
-      host.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Meeting packet ready"><div class="modal-head"><div><div class="section-kicker">Ready to print</div><h2>Your meeting packet</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p class="muted">One PDF contains a review sheet followed by the original PDF pages for each package. All scores, comments, and package notes are included. ${state.packages.length - count()} package${state.packages.length - count() === 1 ? '' : 's'} still marked draft.</p><div class="review-actions"><a class="btn btn-secondary" href="${esc(state.packetUrl)}" download="${esc(filename)}">Download PDF</a><a class="btn btn-primary" href="${esc(state.packetUrl)}" target="_blank" rel="noopener">Open PDF & print ↗</a></div></div></div>`;
+      const filename = `${state.config.type.toUpperCase()}-${output}-${new Date().toISOString().slice(0,10)}.pdf`;
+      host.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Meeting packet ready"><div class="modal-head"><div><div class="section-kicker">Ready to print</div><h2>${esc(title)}</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><div class="review-actions"><a class="btn btn-secondary" href="${esc(state.packetUrl)}" download="${esc(filename)}">Download PDF</a><a class="btn btn-primary" href="${esc(state.packetUrl)}" target="_blank" rel="noopener">Open PDF &amp; print ↗</a></div></div></div>`;
     } catch (error) {
-      if (state.modal !== 'packet') return;
-      host.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Meeting packet error"><div class="modal-head"><div><div class="section-kicker">Packet unavailable</div><h2>Could not combine PDFs</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p class="error">${esc(errorMessage(error))}</p><p class="muted">You can still print all review sheets together, then print the source PDFs separately.</p><div class="review-actions"><button class="btn btn-secondary" id="print-review-only">Open review sheets</button></div></div></div>`;
+      if (state.modal !== 'packet' || activePrintRequest !== request) return;
+      host.innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Meeting packet error"><div class="modal-head"><h2>Could not build PDF</h2><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p class="error">${esc(errorMessage(error))}</p><div class="review-actions"><button class="btn btn-secondary" id="print-review-only">Open review sheets</button></div></div></div>`;
     }
   }
+  let activePrintRequest;
   function checkExport() {
     const unfinished = state.packages.filter(pkg => !complete(state.grades[gradeKey(pkg.id)]));
     if (!unfinished.length) { exportScores(); return; }
@@ -1712,7 +2034,36 @@ window.EFDPPrint = (() => {
       return;
     }
     if (target.closest('#open-pdf')) { if (state.objectUrl) window.open(state.objectUrl, '_blank', 'noopener'); return; }
-    if (target.closest('#print-all-button')) { openMeetingPacket(); return; }
+    const markupTool = target.closest('[data-markup-mode]');
+    if (markupTool) {
+      const stage = document.getElementById('pdf-stage');
+      const mode = stage.dataset.activeMarkup === markupTool.dataset.markupMode ? '' : markupTool.dataset.markupMode;
+      stage.dataset.activeMarkup = mode;
+      stage.classList.toggle('markup-active', Boolean(mode));
+      stage.classList.toggle('markup-move', mode === 'move');
+      root.querySelectorAll('[data-markup-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.markupMode === mode)));
+      const hint = document.getElementById('markup-hint');
+      hint.hidden = !mode;
+      hint.textContent = {
+        highlight: 'Drag over the area to highlight.', draw: 'Drag to draw on the page.', text: 'Click the page where the note should start.', move: 'Drag an existing mark to reposition it.',
+      }[mode] || '';
+      return;
+    }
+    if (target.closest('#undo-markup')) {
+      const page = state.currentPdfPage;
+      const marks = marksFor(state.currentId, page);
+      if (marks.length) {
+        marks.pop();
+        const card = document.getElementById(`pdf-page-${page}`);
+        if (card) markup.redraw(card);
+        refreshMarkupTools();
+        queueSave();
+      }
+      return;
+    }
+    if (target.closest('#print-all-button')) { openPrintOptions(); return; }
+    const printOutput = target.closest('[data-print-output]');
+    if (printOutput) { openMeetingPacket(printOutput.dataset.printOutput); return; }
     if (target.closest('#print-review-only')) { if (!window.EFDPPrint.open({ config: state.config, packages: state.packages, grades: state.grades })) notify('The print view was blocked. Allow this page to open a tab, then try again.'); return; }
     if (target.closest('#add-decoration')) { grade().decorations.push({ name: '', note: '' }); renderGrade(); refreshProgress(); queueSave(); return; }
     const remove = target.closest('[data-remove-decoration]');
