@@ -1078,7 +1078,7 @@ window.BOARD_DEMO_FEEDBACK = {
     patterns: 'Compare each grader with peers on the same packages. Consistent differences can prompt a discussion. Review the supporting comments before drawing conclusions.',
     history: 'Open a candidate timeline to see imported scores, meeting changes, and their reasons. Export the board record if you need a local copy.',
     briefing: 'Follow the next action at the top. Confirm the rosters, collect every vote, and settle splits and cut-line ties. Record the board recommendation before the Commander reviews it.',
-    command: 'Enter optional Chief and Commander scores and comments for each candidate. Only board votes count toward the board average. Use Commander FD rank to move candidates across the cut lines. Below both allocation tiers, choose Promote or Not Ready Now.',
+    command: 'Enter optional Chief and Commander scores and comments for each candidate. Only board votes count toward the board average. Use Commander FD rank to reorder candidates. Set a promotion recommendation for any candidate and stay within the configured Promote Now and Must Promote allocations.',
     feedback: 'Select a candidate and read each area’s comments beside its score curve. Review the text for identifying details. Print one member or all members and choose Save as PDF in the print dialog.',
   };
   const boardGuide = section => `<details class="section-guide"><summary>How to use this section</summary><p>${boardGuides[section]}</p></details>`;
@@ -1467,7 +1467,21 @@ window.BOARD_DEMO_FEEDBACK = {
     document.getElementById('feedback-member')?.focus();
   });
 
-  const nonAllocatedRecommendations = ['Promote', 'Not Ready Now'];
+  const promotionRecommendations = ['Promote Now', 'Must Promote', 'Promote', 'Not Ready Now'];
+  const defaultRecommendation = (index, { pn, mp }) =>
+    index < pn ? 'Promote Now' : index < pn + mp ? 'Must Promote' : 'Promote';
+  const commandRecommendation = (record, key, index, allocations) =>
+    record.recommendations?.[key] || defaultRecommendation(index, allocations);
+
+  function commandAllocationSummary(record, allocations) {
+    const recommendations = record.order.map((key, index) => commandRecommendation(record, key, index, allocations));
+    const pn = recommendations.filter(value => value === 'Promote Now').length;
+    const mp = recommendations.filter(value => value === 'Must Promote').length;
+    return {
+      overAllocated: pn > allocations.pn || mp > allocations.mp,
+      label: `Promote Now ${pn}/${allocations.pn} · Must Promote ${mp}/${allocations.mp}`,
+    };
+  }
 
   function commanderReview(rows) {
     const readiness = stats(rows);
@@ -1476,17 +1490,17 @@ window.BOARD_DEMO_FEEDBACK = {
     const decision = state.commander;
     const draft = state.commandDraft || { order: board.map(row => row.key), scores: {}, name: '', note: '' };
     const order = decision?.order || draft.order;
-    const { pn, mp } = decision?.allocations || (decision ? state.locked.allocations : null) || state.config;
-    const placement = index => index < pn ? 'Promote Now' : index < pn + mp ? 'Must Promote' : 'Promote';
+    const allocations = decision?.allocations || state.locked.allocations || state.config;
+    const { pn, mp } = allocations;
+    const allocationSummary = commandAllocationSummary(decision || draft, allocations);
     const recommendationField = (key, name, index) => {
-      if (index < pn + mp) return placement(index);
-      const recommendation = (decision || draft).recommendations?.[key] === 'Not Ready Now' ? 'Not Ready Now' : 'Promote';
-      if (decision) return recommendation;
-      return `<select name="${esc('recommendation:' + key)}" aria-label="${esc('Promotion recommendation for ' + name)}">${nonAllocatedRecommendations.map(option => `<option ${option === recommendation ? 'selected' : ''}>${option}</option>`).join('')}</select>`;
+      if (decision) return esc(commandRecommendation(decision, key, index, allocations));
+      const override = draft.recommendations?.[key];
+      return `<select name="${esc('recommendation:' + key)}" aria-label="${esc('Promotion recommendation for ' + name)}"><option value="">By FD rank · ${defaultRecommendation(index, allocations)}</option>${promotionRecommendations.map(option => `<option ${option === override ? 'selected' : ''}>${option}</option>`).join('')}</select>`;
     };
     const cutLine = rank => {
-      if (pn > 0 && rank === pn) return '<tr class="cut"><td colspan="7">Promote Now cut line</td></tr>';
-      if (mp > 0 && rank === pn + mp) return '<tr class="cut mp"><td colspan="7">Must Promote cut line</td></tr>';
+      if (pn > 0 && rank === pn) return '<tr class="cut"><td colspan="7">Promote Now cut line (FD rank reference)</td></tr>';
+      if (mp > 0 && rank === pn + mp) return '<tr class="cut mp"><td colspan="7">Must Promote cut line (FD rank reference)</td></tr>';
       return '';
     };
     const scoreInput = (key, role, value) => decision ? esc(value || '—') : `<select name="${esc(role + ':' + key)}" aria-label="${esc(role + ' score for ' + key)}"><option value="">—</option>${M.scoreValues.map(score => `<option value="${score}" ${String(score) === value ? 'selected' : ''}>${score}</option>`).join('')}</select>`;
@@ -1495,14 +1509,14 @@ window.BOARD_DEMO_FEEDBACK = {
       if (decision) return comment ? `<p class="command-comment">${esc(comment)}</p>` : '';
       return `<textarea class="command-comment" rows="2" name="${esc(role + '-comment:' + key)}" aria-label="${esc(role + ' comment for ' + name)}" placeholder="What went well? What should improve?">${esc(comment)}</textarea>`;
     };
-    return `<section class="table-card command-review${decision ? ' final-order' : ''}"><div class="section-head"><div>${decision ? `<p class="eyebrow">${esc(state.config.title)} · Commander decision</p>` : ''}<h2>${decision ? 'Final force distribution' : 'Commander review'}</h2><p>${decision ? `Recorded for ${esc(decision.name)} · ${esc(date(decision.at))} · ${pn} Promote Now / ${mp} Must Promote` : 'Commander: Use your FD rank dropdown to move any candidate to any position. The other candidates shift automatically. Promote Now and Must Promote follow FD rank. Below the allocation cut lines, choose Promote or Not Ready Now.'}</p></div></div>
+    return `<section class="table-card command-review${decision ? ' final-order' : ''}"><div class="section-head"><div>${decision ? `<p class="eyebrow">${esc(state.config.title)} · Commander decision</p>` : ''}<h2>${decision ? 'Final force distribution' : 'Commander review'}</h2><p>${decision ? `Recorded for ${esc(decision.name)} · ${esc(date(decision.at))} · ${allocationSummary.label}` : 'Commander: Use your FD rank dropdown to move any candidate to any position. Set a promotion recommendation for any candidate. By FD rank uses the cut lines as defaults. A manual choice stays with the candidate when you reorder.'}</p></div></div>
       <form id="command-form"><div class="table-scroll"><table><thead><tr><th>Member</th><th>Board rank</th><th>Board average</th><th>Chief score &amp; comment</th><th>Commander score &amp; comment</th><th>${decision ? 'Final FD rank' : 'Commander FD rank'}</th><th>Promotion recommendation</th></tr></thead><tbody>${order.map((key, index) => {
         const boardIndex = board.findIndex(row => row.key === key);
         const name = rows.find(row => row.key === key)?.name || key;
         const scores = (decision || draft).scores[key] || {};
         return `<tr><td><strong>${esc(name)}</strong></td><td>${boardIndex + 1}</td><td>${fmt(board[boardIndex].score)}</td><td>${scoreInput(key, 'Chief', scores.Chief)}${commentField(key, name, 'Chief')}</td><td>${scoreInput(key, 'Commander', scores.Commander)}${commentField(key, name, 'Commander')}</td><td>${decision ? index + 1 : `<select data-move="${esc(key)}" aria-label="Commander FD rank for ${esc(name)}">${order.map((_, position) => `<option value="${position}" ${position === index ? 'selected' : ''}>${position + 1}</option>`).join('')}</select>`}</td><td>${recommendationField(key, name, index)}</td></tr>${cutLine(index + 1)}`;
       }).join('')}</tbody></table></div>
-      <div class="command-controls">${decision ? `${decision.note ? `<p>Previous decision note: ${esc(decision.note)}</p>` : ''}<button type="button" class="secondary" data-action="print">Print final order</button><button type="button" class="secondary" data-action="edit-command">Revise decision</button>` : `<label>Commander name<input name="commander-name" value="${esc(draft.name)}" required></label>${draft.note ? `<p>Previous decision note: ${esc(draft.note)}</p>` : ''}<button type="submit" class="primary">${order.every((key, i) => key === board[i].key) && !Object.keys(draft.recommendations || {}).length ? 'Accept board order' : 'Record final FD order'}</button>`}</div></form></section>`;
+      <div class="command-controls">${decision ? `${decision.note ? `<p>Previous decision note: ${esc(decision.note)}</p>` : ''}<button type="button" class="secondary" data-action="print">Print final order</button><button type="button" class="secondary" data-action="edit-command">Revise decision</button>` : `<p id="command-allocations" role="status">${allocationSummary.label}${allocationSummary.overAllocated ? ' · Reduce the selected recommendations to fit the allocations before recording.' : ''}</p><label>Commander name<input name="commander-name" value="${esc(draft.name)}" required></label>${draft.note ? `<p>Previous decision note: ${esc(draft.note)}</p>` : ''}<button type="submit" class="primary">Record final FD order</button>`}</div></form></section>`;
   }
 
   function captureCommand(form) {
@@ -1516,10 +1530,9 @@ window.BOARD_DEMO_FEEDBACK = {
       Chief: String(fields.get('Chief-comment:' + key) || '').trim(),
       Commander: String(fields.get('Commander-comment:' + key) || '').trim(),
     }]));
-    const { pn, mp } = state.config;
-    const recommendations = Object.fromEntries(order.slice(pn + mp)
-      .filter(key => fields.get('recommendation:' + key) === 'Not Ready Now')
-      .map(key => [key, 'Not Ready Now']));
+    const recommendations = Object.fromEntries(order
+      .map(key => [key, fields.get('recommendation:' + key)])
+      .filter(([, value]) => promotionRecommendations.includes(value)));
     return { order, scores, comments, recommendations, name: String(fields.get('commander-name') || '').trim(), note: state.commandDraft?.note || '' };
   }
 
@@ -1531,12 +1544,15 @@ window.BOARD_DEMO_FEEDBACK = {
       const key = e.target.dataset.move;
       draft.order.splice(draft.order.indexOf(key), 1);
       draft.order.splice(Number(e.target.value), 0, key);
-      const { pn, mp } = state.config;
-      for (const allocated of draft.order.slice(0, pn + mp)) delete draft.recommendations[allocated];
       state.commandDraft = draft;
       render();
       [...app.querySelectorAll('[data-move]')].find(control => control.dataset.move === key)?.focus();
-    } else state.commandDraft = draft;
+    } else {
+      state.commandDraft = draft;
+      const summary = commandAllocationSummary(draft, state.locked.allocations || state.config);
+      form.querySelector('#command-allocations').textContent = summary.label +
+        (summary.overAllocated ? ' · Reduce the selected recommendations to fit the allocations before recording.' : '');
+    }
     await save();
   });
 
@@ -1571,7 +1587,9 @@ window.BOARD_DEMO_FEEDBACK = {
       e.preventDefault();
       const decision = captureCommand(e.target);
       if (!decision.name) { e.target.elements['commander-name'].focus(); return; }
-      state.commander = { ...decision, at: now(), allocations: { pn: state.config.pn, mp: state.config.mp } };
+      const { pn, mp } = state.locked.allocations || state.config;
+      if (commandAllocationSummary(decision, { pn, mp }).overAllocated) return toast('Reduce the Promote Now or Must Promote recommendations to fit the allocations.');
+      state.commander = { ...decision, at: now(), allocations: { pn, mp } };
       event('Final FD order recorded', { commanderDecision: state.commander, reason: decision.note || decision.name });
       await save();
       render();
