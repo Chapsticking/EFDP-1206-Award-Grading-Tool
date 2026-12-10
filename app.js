@@ -472,10 +472,15 @@
       const dialog = document.createElement('dialog');
       dialog.className = 'markup-note-dialog';
       dialog.setAttribute('aria-label', 'Add text note');
-      dialog.innerHTML = '<form method="dialog"><label for="markup-text">Text note</label><textarea id="markup-text" rows="4" maxlength="300" class="textarea" required autofocus></textarea><div class="review-actions"><button type="submit" value="cancel" class="btn btn-secondary" formnovalidate>Cancel</button><button type="submit" value="add" class="btn btn-primary">Add note</button></div></form>';
+      dialog.innerHTML = `<form method="dialog"><label for="markup-text">Text note</label><textarea id="markup-text" rows="4" maxlength="${markup.noteLimit}" aria-describedby="markup-text-count" class="textarea" required autofocus></textarea><p id="markup-text-count" class="field-note markup-text-count">0 / ${markup.noteLimit} characters</p><div class="review-actions"><button type="submit" value="cancel" class="btn btn-secondary" formnovalidate>Cancel</button><button type="submit" value="add" class="btn btn-primary">Add note</button></div></form>`;
+      const textarea = dialog.querySelector('textarea');
+      const counter = dialog.querySelector('#markup-text-count');
+      textarea.addEventListener('input', () => {
+        counter.textContent = `${textarea.value.length} / ${markup.noteLimit} characters`;
+      });
       document.body.append(dialog);
       dialog.addEventListener('close', () => {
-        const value = dialog.returnValue === 'add' ? dialog.querySelector('textarea').value.trim() : '';
+        const value = dialog.returnValue === 'add' ? textarea.value.trim() : '';
         dialog.remove();
         resolve(value);
       }, { once: true });

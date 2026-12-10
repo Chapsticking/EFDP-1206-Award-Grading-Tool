@@ -334,6 +334,7 @@ window.EFDPScanner = (() => {
 window.EFDPMarkup = (() => {
   const ink = '#0d4851', highlight = '#ffe244', paper = '#fff7cd';
   const fontSize = 12, lineHeight = 16, padding = 4, penWidth = 2;
+  const noteOpacity = .55, noteLimit = 300;
   const canvases = new WeakMap();
 
   function textAxes(mark) {
@@ -415,7 +416,9 @@ window.EFDPMarkup = (() => {
         ctx.rotate(Math.atan2(uy - y, ux - x));
         ctx.scale(viewport.scale, viewport.scale);
         ctx.fillStyle = paper;
+        ctx.globalAlpha = noteOpacity;
         ctx.fillRect(0, 0, mark.width, mark.lines.length * lineHeight + padding * 2);
+        ctx.globalAlpha = 1;
         ctx.fillStyle = ink;
         ctx.font = `${fontSize}px Arial, sans-serif`;
         mark.lines.forEach((line, i) => ctx.fillText(line, padding, padding + fontSize + i * lineHeight));
@@ -530,7 +533,7 @@ window.EFDPMarkup = (() => {
     });
   }
 
-  return { connect, redraw: card => canvases.get(card)?.(), fontSize, lineHeight, padding, penWidth };
+  return { connect, redraw: card => canvases.get(card)?.(), fontSize, lineHeight, padding, penWidth, noteOpacity, noteLimit };
 })();
 
 ;
@@ -846,14 +849,14 @@ window.EFDPPrint = (() => {
           page.drawLine({ start: { x, y }, end: { x: ex, y: ey }, thickness: window.EFDPMarkup.penWidth, color: ink, lineCap: window.PDFLib.LineCapStyle.Round });
         }
       } else if (mark.type === 'text') {
-        const { fontSize, lineHeight, padding } = window.EFDPMarkup;
+        const { fontSize, lineHeight, padding, noteOpacity } = window.EFDPMarkup;
         const angle = mark.angle * Math.PI / 180;
         const offset = (right, down) => ({
           x: mark.start[0] + right * Math.cos(angle) + down * Math.sin(angle),
           y: mark.start[1] + right * Math.sin(angle) - down * Math.cos(angle),
         });
         const height = mark.lines.length * lineHeight + padding * 2;
-        page.drawRectangle({ ...offset(0, height), width: mark.width, height, rotate: degrees(mark.angle), color: rgb(1, 247 / 255, 205 / 255) });
+        page.drawRectangle({ ...offset(0, height), width: mark.width, height, rotate: degrees(mark.angle), color: rgb(1, 247 / 255, 205 / 255), opacity: noteOpacity });
         for (const [index, line] of mark.lines.entries()) {
           page.drawText(safe(line), { ...offset(padding, padding + fontSize + index * lineHeight), size: fontSize,
             font: regular, color: ink, rotate: degrees(mark.angle) });
@@ -1393,10 +1396,15 @@ window.EFDPPrint = (() => {
       const dialog = document.createElement('dialog');
       dialog.className = 'markup-note-dialog';
       dialog.setAttribute('aria-label', 'Add text note');
-      dialog.innerHTML = '<form method="dialog"><label for="markup-text">Text note</label><textarea id="markup-text" rows="4" maxlength="300" class="textarea" required autofocus></textarea><div class="review-actions"><button type="submit" value="cancel" class="btn btn-secondary" formnovalidate>Cancel</button><button type="submit" value="add" class="btn btn-primary">Add note</button></div></form>';
+      dialog.innerHTML = `<form method="dialog"><label for="markup-text">Text note</label><textarea id="markup-text" rows="4" maxlength="${markup.noteLimit}" aria-describedby="markup-text-count" class="textarea" required autofocus></textarea><p id="markup-text-count" class="field-note markup-text-count">0 / ${markup.noteLimit} characters</p><div class="review-actions"><button type="submit" value="cancel" class="btn btn-secondary" formnovalidate>Cancel</button><button type="submit" value="add" class="btn btn-primary">Add note</button></div></form>`;
+      const textarea = dialog.querySelector('textarea');
+      const counter = dialog.querySelector('#markup-text-count');
+      textarea.addEventListener('input', () => {
+        counter.textContent = `${textarea.value.length} / ${markup.noteLimit} characters`;
+      });
       document.body.append(dialog);
       dialog.addEventListener('close', () => {
-        const value = dialog.returnValue === 'add' ? dialog.querySelector('textarea').value.trim() : '';
+        const value = dialog.returnValue === 'add' ? textarea.value.trim() : '';
         dialog.remove();
         resolve(value);
       }, { once: true });

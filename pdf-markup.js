@@ -2,6 +2,7 @@
 window.EFDPMarkup = (() => {
   const ink = '#0d4851', highlight = '#ffe244', paper = '#fff7cd';
   const fontSize = 12, lineHeight = 16, padding = 4, penWidth = 2;
+  const noteOpacity = .55, noteLimit = 300;
   const canvases = new WeakMap();
 
   function textAxes(mark) {
@@ -83,7 +84,9 @@ window.EFDPMarkup = (() => {
         ctx.rotate(Math.atan2(uy - y, ux - x));
         ctx.scale(viewport.scale, viewport.scale);
         ctx.fillStyle = paper;
+        ctx.globalAlpha = noteOpacity;
         ctx.fillRect(0, 0, mark.width, mark.lines.length * lineHeight + padding * 2);
+        ctx.globalAlpha = 1;
         ctx.fillStyle = ink;
         ctx.font = `${fontSize}px Arial, sans-serif`;
         mark.lines.forEach((line, i) => ctx.fillText(line, padding, padding + fontSize + i * lineHeight));
@@ -198,5 +201,5 @@ window.EFDPMarkup = (() => {
     });
   }
 
-  return { connect, redraw: card => canvases.get(card)?.(), fontSize, lineHeight, padding, penWidth };
+  return { connect, redraw: card => canvases.get(card)?.(), fontSize, lineHeight, padding, penWidth, noteOpacity, noteLimit };
 })();

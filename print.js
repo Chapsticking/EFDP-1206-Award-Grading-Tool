@@ -133,14 +133,14 @@ window.EFDPPrint = (() => {
           page.drawLine({ start: { x, y }, end: { x: ex, y: ey }, thickness: window.EFDPMarkup.penWidth, color: ink, lineCap: window.PDFLib.LineCapStyle.Round });
         }
       } else if (mark.type === 'text') {
-        const { fontSize, lineHeight, padding } = window.EFDPMarkup;
+        const { fontSize, lineHeight, padding, noteOpacity } = window.EFDPMarkup;
         const angle = mark.angle * Math.PI / 180;
         const offset = (right, down) => ({
           x: mark.start[0] + right * Math.cos(angle) + down * Math.sin(angle),
           y: mark.start[1] + right * Math.sin(angle) - down * Math.cos(angle),
         });
         const height = mark.lines.length * lineHeight + padding * 2;
-        page.drawRectangle({ ...offset(0, height), width: mark.width, height, rotate: degrees(mark.angle), color: rgb(1, 247 / 255, 205 / 255) });
+        page.drawRectangle({ ...offset(0, height), width: mark.width, height, rotate: degrees(mark.angle), color: rgb(1, 247 / 255, 205 / 255), opacity: noteOpacity });
         for (const [index, line] of mark.lines.entries()) {
           page.drawText(safe(line), { ...offset(padding, padding + fontSize + index * lineHeight), size: fontSize,
             font: regular, color: ink, rotate: degrees(mark.angle) });

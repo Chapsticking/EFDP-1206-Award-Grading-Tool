@@ -134,3 +134,4 @@
 .print-options .btn{min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:center}
 @media(max-width:440px){.print-options{grid-template-columns:1fr}}
 .markup-move .pdf-markup-layer{cursor:move}
+.markup-text-count{margin:4px 0 8px;text-align:right;font-variant-numeric:tabular-nums}
