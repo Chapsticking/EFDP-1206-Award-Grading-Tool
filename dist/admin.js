@@ -1198,16 +1198,17 @@ window.BOARD_DEMO_FEEDBACK = {
   }
 
   function commandSnapshot(row) {
-    const packageNotes = row.entries.map(entry => M.packageNote(entry.package)).filter(Boolean);
+    const notes = row.entries.filter(entry => entry.package.packageNote?.trim());
+    const votes = M.scoreValues.map(score => row.entries.filter(entry => entry.score === score).length);
+    const peak = Math.max(1, ...votes);
     return `<div class="detail-head"><span class="eyebrow">BOARD SNAPSHOT</span><h2 id="member-review-title">${esc(memberName(row.name))}</h2><button type="button" class="secondary review-close" data-action="close-member" autofocus>Close</button></div>
       <div class="command-snapshot">
-        <div class="detail-metrics">${[['Board average', fmt(row.rankingScore)], ['Final votes', row.entries.length], ['Vote spread', fmt(row.spread)]].map(([title, value]) => `<div><small>${title}</small><strong>${value}</strong></div>`).join('')}</div>
-        <section><h3>Current EPB averages</h3><div class="snapshot-areas">${M.areas.map(area => {
-          const ratings = row.entries.map(entry => entry.package.epbs?.current?.[area]?.score).filter(M.valid).map(Number);
-          return `<div><small title="${esc(label(area))}">${area}</small><strong>${fmt(M.mean(ratings))}</strong></div>`;
-        }).join('')}</div></section>
-        <section><h3>Overall package notes</h3>${packageNotes.length ? `<ul>${packageNotes.map(note => `<li>${esc(note)}</li>`).join('')}</ul>` : '<p>No overall package notes recorded.</p>'}</section>
-        <section><h3>Individual board reviews</h3>${row.entries.map(graderCard).join('')}</section>
+        <dl class="snapshot-metrics">${[['Board average', fmt(row.rankingScore)], ['Final votes', row.entries.length], ['Vote spread', fmt(row.spread)]].map(([title, value]) => `<div><dt>${title}</dt><dd>${value}</dd></div>`).join('')}</dl>
+        <figure class="snapshot-chart">
+          <figcaption>Final votes by score</figcaption>
+          <ol>${votes.map((count, i) => `<li aria-label="Score ${M.scoreValues[i]}, ${count} votes"><span class="snapshot-bar" aria-hidden="true"><span style="--bar-height:${count / peak * 100}%">${count || ''}</span></span><span aria-hidden="true">${M.scoreValues[i]}</span></li>`).join('')}</ol>
+        </figure>
+        <section><h3>Overall package notes</h3>${notes.length ? notes.map(entry => `<details class="snapshot-note"><summary>${esc(entry.grader)}</summary><p>${esc(entry.package.packageNote.trim())}</p></details>`).join('') : '<p>No overall package notes recorded.</p>'}</section>
       </div>`;
   }
 
