@@ -194,3 +194,16 @@
 .ranking-snapshot .ranking-spread-warning{color:#a12d24}
 @media screen and (prefers-color-scheme:dark){.ranking-snapshot .ranking-spread-warning{color:#ffd6a4}}
 @media(max-width:730px){.ranking-snapshot{grid-template-columns:1fr;gap:6px}.ranking-table th,.ranking-table td{padding-inline:7px}}
+
+.command-member{padding:0;border:0;background:none;color:var(--teal);font:inherit;font-weight:750;text-align:left;text-decoration:underline;text-underline-offset:3px}
+.command-review th,.command-review td{padding-inline:10px}
+.command-review textarea.command-comment{margin:0;min-width:155px}
+.command-snapshot{padding:18px 20px}
+.command-snapshot section+section{margin-top:20px}
+.command-snapshot h3{margin:0 0 8px}
+.command-snapshot li{white-space:pre-wrap;margin-bottom:8px;overflow-wrap:anywhere}
+.snapshot-areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:8px}
+.snapshot-areas div{background:var(--bg);border-radius:8px;padding:8px 10px}
+.snapshot-areas small,.snapshot-areas strong{display:block}
+.snapshot-areas small{color:var(--muted)}
+@media print{.command-member{color:inherit;text-decoration:none}}

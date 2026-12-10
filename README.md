@@ -46,17 +46,19 @@ Session files include PDFs, grades, notes, setup, and your last open package. Th
 
 1. **Review scores.** Set Promote Now and Must Promote allocation counts, then import grader exports. Imports suggest voter names and package filenames. Confirm them against the expected voters and Master Eligibility Listing (MEL). The ranking shows averages, vote coverage, score spread, projected placements, and cut lines. Missing final votes identify the affected candidate and grader.
 2. **Resolve issues and record the recommendation.** Open a row to see individual votes, current EPB scores, narratives, and notes. Use the editable regrade table to enter multiple agreed changes together, with a reason for each changed score. A gap of two points or more flags a split, including splits created during a regrade. Clear missing votes, open splits, and cut-line ties before recording the board recommendation. The briefing can be printed for leadership.
-3. **Record the Commander decision.** Chief and Commander scores and comments are recorded separately from board averages. The Commander can retain the board order or move candidates using the **Commander FD rank** menus. The Commander can choose **Promote Now**, **Must Promote**, **Promote**, or **Not Ready Now** for any candidate. FD rank supplies the default and each manual choice stays with the candidate when reordered. The app checks both allocation totals before recording. The printable final order shows the selected recommendations and the reference cut lines.
+3. **Record the Commander decision.** Chief and Commander scores stay separate from board averages. Each candidate has one shared leadership comment. Select a candidate’s name for board averages by area, overall package notes, and individual reviews. The Commander can retain the board order or move candidates using the **Commander FD rank** menus. The Commander can choose **Promote Now**, **Must Promote**, **Promote**, or **Not Ready Now** for any candidate. FD rank supplies the default and each manual choice stays with the candidate when reordered. The app checks both allocation totals before recording. The printable final order shows the selected recommendations and the reference cut lines.
 
 ![In-page member review containing individual votes and the regrade action](guides/screenshots/member-review.png)
 
 ![Commander decision table with separate leadership entries, FD rank menus, and promotion recommendations](guides/screenshots/commander-review.png)
 
+![Commander snapshot with board metrics, current EPB averages, and package notes](guides/screenshots/commander-snapshot.png)
+
 **Analytics** contains grader patterns, score history, and member feedback. Grader patterns compare scoring tendencies on shared packages and are intended as a discussion aid. Score history preserves imported scores and records subsequent revisions, reasons, and board actions. **Export board record** downloads the board data and history as an archive JSON.
 
 ## Member feedback
 
-After recording the board recommendation, open **Analytics → Member feedback**. The report places anonymous board comments next to fitted cohort curves for each current EPB ALQ and HLR. Only the recipient is marked on the curves. Reports omit exact board rank and placement. Chief and Commander comments have their own sections once a leadership decision is recorded.
+After recording the board recommendation, open **Analytics → Member feedback**. The report places anonymous board comments next to fitted cohort curves for each current EPB ALQ and HLR. Only the recipient is marked on the curves. Reports omit exact board rank and placement. Leadership feedback appears separately from board comments once a leadership decision is recorded. Earlier decisions retain their original Chief and Commander comments.
 
 Review the comments for identifying details before distribution. Print one report or all reports and choose **Save as PDF** in the browser. The member feedback print layout defaults to landscape.
 

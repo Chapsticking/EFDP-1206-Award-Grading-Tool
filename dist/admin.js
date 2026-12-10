@@ -1078,7 +1078,7 @@ window.BOARD_DEMO_FEEDBACK = {
     patterns: 'Compare each grader with peers on the same packages. Consistent differences can prompt a discussion. Review the supporting comments before drawing conclusions.',
     history: 'Open a candidate timeline to see imported scores, meeting changes, and their reasons. Export the board record if you need a local copy.',
     briefing: 'Follow the next action at the top. Confirm the rosters, collect every vote, and settle splits and cut-line ties. Record the board recommendation before the Commander reviews it.',
-    command: 'Enter optional Chief and Commander scores and comments for each candidate. Only board votes count toward the board average. Use Commander FD rank to reorder candidates. Set a promotion recommendation for any candidate and stay within the configured Promote Now and Must Promote allocations.',
+    command: 'Enter optional Chief and Commander scores and one shared leadership comment for each candidate. Only board votes count toward the board average. Use Commander FD rank to reorder candidates. Set a promotion recommendation for any candidate and stay within the configured Promote Now and Must Promote allocations.',
     feedback: 'Select a candidate and read each area’s comments beside its score curve. Review the text for identifying details. Print one member or all members and choose Save as PDF in the print dialog.',
   };
   const boardGuide = section => `<details class="section-guide"><summary>How to use this section</summary><p>${boardGuides[section]}</p></details>`;
@@ -1171,12 +1171,12 @@ window.BOARD_DEMO_FEEDBACK = {
     return `<section class="table-card ranking-card"><div class="section-head"><div><h2>Ranked packages</h2><p>Select a candidate for individual votes and comments. Vote spread is the gap between the highest and lowest final votes.</p></div><span class="table-count">${rows.length} members</span></div><table class="ranking-table"><thead><tr><th scope="col">Rank</th><th scope="col">Candidate</th><th scope="col">Board average</th><th scope="col">Scoring snapshot</th></tr></thead><tbody>${body}</tbody></table></section>`;
   }
 
-  function showMemberReview(key) {
+  function showMemberReview(key, trigger) {
     const row = M.rows(state).find(item => item.key === key);
     const dialog = document.getElementById('member-review');
     if (!row || !dialog) return;
     selected = key;
-    dialog.innerHTML = detail(row);
+    dialog.innerHTML = trigger ? commandSnapshot(row) : detail(row);
     if (dialog.open) return;
     const isBackdrop = event => {
       if (event.target !== dialog) return false;
@@ -1193,8 +1193,22 @@ window.BOARD_DEMO_FEEDBACK = {
     dialog.addEventListener('close', () => {
       const closedKey = selected;
       selected = null;
-      [...app.querySelectorAll('[data-member]')].find(item => item.dataset.member === closedKey)?.focus({ preventScroll: true });
+      (trigger || [...app.querySelectorAll('[data-member]')].find(item => item.dataset.member === closedKey))?.focus({ preventScroll: true });
     }, { once: true });
+  }
+
+  function commandSnapshot(row) {
+    const packageNotes = row.entries.map(entry => M.packageNote(entry.package)).filter(Boolean);
+    return `<div class="detail-head"><span class="eyebrow">BOARD SNAPSHOT</span><h2 id="member-review-title">${esc(memberName(row.name))}</h2><button type="button" class="secondary review-close" data-action="close-member" autofocus>Close</button></div>
+      <div class="command-snapshot">
+        <div class="detail-metrics">${[['Board average', fmt(row.rankingScore)], ['Final votes', row.entries.length], ['Vote spread', fmt(row.spread)]].map(([title, value]) => `<div><small>${title}</small><strong>${value}</strong></div>`).join('')}</div>
+        <section><h3>Current EPB averages</h3><div class="snapshot-areas">${M.areas.map(area => {
+          const ratings = row.entries.map(entry => entry.package.epbs?.current?.[area]?.score).filter(M.valid).map(Number);
+          return `<div><small title="${esc(label(area))}">${area}</small><strong>${fmt(M.mean(ratings))}</strong></div>`;
+        }).join('')}</div></section>
+        <section><h3>Overall package notes</h3>${packageNotes.length ? `<ul>${packageNotes.map(note => `<li>${esc(note)}</li>`).join('')}</ul>` : '<p>No overall package notes recorded.</p>'}</section>
+        <section><h3>Individual board reviews</h3>${row.entries.map(graderCard).join('')}</section>
+      </div>`;
   }
 
   function graderCard(e) {
@@ -1425,7 +1439,7 @@ window.BOARD_DEMO_FEEDBACK = {
       </section>
       <section class="feedback-leadership">
         <div class="feedback-section-head"><h3>Leadership feedback</h3><p>Comments from the Chief and Commander on your package.</p></div>
-        <div class="feedback-leaders">${leaderCard('Chief')}${leaderCard('Commander')}</div>
+        <div class="feedback-leaders">${Object.hasOwn(leadership || {}, 'Leadership') ? `<section class="feedback-leader"><h4>Leadership comment</h4><p class="feedback-quote">${esc(redact(leadership.Leadership || 'No written feedback recorded.'))}</p>${['Chief', 'Commander'].filter(role => ownDecision?.[role]).map(role => `<span>${role} score ${esc(ownDecision[role])} </span>`).join('')}</section>` : leaderCard('Chief') + leaderCard('Commander')}</div>
       </section>
       <section class="feedback-next"><h3>Use this in your next feedback conversation</h3><p>Pick one strength to build on and one area to improve. Ask your supervisor what a stronger result would look like and how you can document it on your next EPB.</p></section>
       <section class="feedback-board">
@@ -1499,22 +1513,24 @@ window.BOARD_DEMO_FEEDBACK = {
       return `<select name="${esc('recommendation:' + key)}" aria-label="${esc('Promotion recommendation for ' + name)}"><option value="">By FD rank · ${defaultRecommendation(index, allocations)}</option>${promotionRecommendations.map(option => `<option ${option === override ? 'selected' : ''}>${option}</option>`).join('')}</select>`;
     };
     const cutLine = rank => {
-      if (pn > 0 && rank === pn) return '<tr class="cut"><td colspan="7">Promote Now cut line (FD rank reference)</td></tr>';
-      if (mp > 0 && rank === pn + mp) return '<tr class="cut mp"><td colspan="7">Must Promote cut line (FD rank reference)</td></tr>';
+      if (pn > 0 && rank === pn) return '<tr class="cut"><td colspan="8">Promote Now cut line (FD rank reference)</td></tr>';
+      if (mp > 0 && rank === pn + mp) return '<tr class="cut mp"><td colspan="8">Must Promote cut line (FD rank reference)</td></tr>';
       return '';
     };
     const scoreInput = (key, role, value) => decision ? esc(value || '—') : `<select name="${esc(role + ':' + key)}" aria-label="${esc(role + ' score for ' + key)}"><option value="">—</option>${M.scoreValues.map(score => `<option value="${score}" ${String(score) === value ? 'selected' : ''}>${score}</option>`).join('')}</select>`;
-    const commentField = (key, name, role) => {
-      const comment = (decision || draft).comments?.[key]?.[role] || '';
+    const commentField = (key, name) => {
+      const comments = (decision || draft).comments?.[key] || {};
+      const comment = comments.Leadership ?? ['Chief', 'Commander'].filter(role => comments[role]?.trim())
+        .map(role => `${role}: ${comments[role].trim()}`).join('\n\n');
       if (decision) return comment ? `<p class="command-comment">${esc(comment)}</p>` : '';
-      return `<textarea class="command-comment" rows="2" name="${esc(role + '-comment:' + key)}" aria-label="${esc(role + ' comment for ' + name)}" placeholder="What went well? What should improve?">${esc(comment)}</textarea>`;
+      return `<textarea class="command-comment" rows="2" name="${esc('leadership-comment:' + key)}" aria-label="${esc('Leadership comment for ' + name)}" placeholder="Strengths and next steps">${esc(comment)}</textarea>`;
     };
     return `<section class="table-card command-review${decision ? ' final-order' : ''}"><div class="section-head"><div>${decision ? `<p class="eyebrow">${esc(state.config.title)} · Commander decision</p>` : ''}<h2>${decision ? 'Final force distribution' : 'Commander review'}</h2><p>${decision ? `Recorded for ${esc(decision.name)} · ${esc(date(decision.at))} · ${allocationSummary.label}` : 'Commander: Use your FD rank dropdown to move any candidate to any position. Set a promotion recommendation for any candidate. By FD rank uses the cut lines as defaults. A manual choice stays with the candidate when you reorder.'}</p></div></div>
-      <form id="command-form"><div class="table-scroll"><table><thead><tr><th>Member</th><th>Board rank</th><th>Board average</th><th>Chief score &amp; comment</th><th>Commander score &amp; comment</th><th>${decision ? 'Final FD rank' : 'Commander FD rank'}</th><th>Promotion recommendation</th></tr></thead><tbody>${order.map((key, index) => {
+      <form id="command-form"><div class="table-scroll"><table><thead><tr><th>Member</th><th>Board average</th><th>Chief score</th><th>Commander score</th><th>Board FD rank</th><th>${decision ? 'Final FD rank' : 'Commander FD rank'}</th><th>Promotion recommendation</th><th>Leadership comment</th></tr></thead><tbody>${order.map((key, index) => {
         const boardIndex = board.findIndex(row => row.key === key);
         const name = rows.find(row => row.key === key)?.name || key;
         const scores = (decision || draft).scores[key] || {};
-        return `<tr><td><strong>${esc(name)}</strong></td><td>${boardIndex + 1}</td><td>${fmt(board[boardIndex].score)}</td><td>${scoreInput(key, 'Chief', scores.Chief)}${commentField(key, name, 'Chief')}</td><td>${scoreInput(key, 'Commander', scores.Commander)}${commentField(key, name, 'Commander')}</td><td>${decision ? index + 1 : `<select data-move="${esc(key)}" aria-label="Commander FD rank for ${esc(name)}">${order.map((_, position) => `<option value="${position}" ${position === index ? 'selected' : ''}>${position + 1}</option>`).join('')}</select>`}</td><td>${recommendationField(key, name, index)}</td></tr>${cutLine(index + 1)}`;
+        return `<tr><td><button type="button" class="command-member" data-snapshot="${esc(key)}" aria-haspopup="dialog">${esc(memberName(name))}</button></td><td>${fmt(board[boardIndex].score)}</td><td>${scoreInput(key, 'Chief', scores.Chief)}</td><td>${scoreInput(key, 'Commander', scores.Commander)}</td><td>${boardIndex + 1}</td><td>${decision ? index + 1 : `<select data-move="${esc(key)}" aria-label="Commander FD rank for ${esc(name)}">${order.map((_, position) => `<option value="${position}" ${position === index ? 'selected' : ''}>${position + 1}</option>`).join('')}</select>`}</td><td>${recommendationField(key, name, index)}</td><td>${commentField(key, memberName(name))}</td></tr>${cutLine(index + 1)}`;
       }).join('')}</tbody></table></div>
       <div class="command-controls">${decision ? `${decision.note ? `<p>Previous decision note: ${esc(decision.note)}</p>` : ''}<button type="button" class="secondary" data-action="print">Print final order</button><button type="button" class="secondary" data-action="edit-command">Revise decision</button>` : `<p id="command-allocations" role="status">${allocationSummary.label}${allocationSummary.overAllocated ? ' · Reduce the selected recommendations to fit the allocations before recording.' : ''}</p><label>Commander name<input name="commander-name" value="${esc(draft.name)}" required></label>${draft.note ? `<p>Previous decision note: ${esc(draft.note)}</p>` : ''}<button type="submit" class="primary">Record final FD order</button>`}</div></form></section>`;
   }
@@ -1527,8 +1543,7 @@ window.BOARD_DEMO_FEEDBACK = {
       Commander: String(fields.get('Commander:' + key) || ''),
     }]));
     const comments = Object.fromEntries(order.map(key => [key, {
-      Chief: String(fields.get('Chief-comment:' + key) || '').trim(),
-      Commander: String(fields.get('Commander-comment:' + key) || '').trim(),
+      Leadership: String(fields.get('leadership-comment:' + key) || '').trim(),
     }]));
     const recommendations = Object.fromEntries(order
       .map(key => [key, fields.get('recommendation:' + key)])
@@ -1614,6 +1629,8 @@ window.BOARD_DEMO_FEEDBACK = {
     if (tabButton) { selected = null; tab = tabButton.dataset.tab; render(); app.querySelector(`[data-tab="${tab}"]`)?.focus(); return; }
     const row = e.target.closest('[data-member]');
     if (row) { showMemberReview(row.dataset.member); return; }
+    const snapshot = e.target.closest('[data-snapshot]');
+    if (snapshot) { showMemberReview(snapshot.dataset.snapshot, snapshot); return; }
     const action = e.target.closest('[data-action]')?.dataset.action;
     if (!action) return;
     if (action === 'close-member') { document.getElementById('member-review').close(); return; }
