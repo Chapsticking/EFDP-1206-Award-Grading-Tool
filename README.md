@@ -54,7 +54,7 @@ Session files include PDFs, grades, notes, setup, and your last open package. Th
 
 ![Commander snapshot with board metrics, a final-vote chart, and overall package notes](guides/screenshots/commander-snapshot.png)
 
-**Analytics** contains grader patterns, score history, and member feedback. Grader patterns compare scoring tendencies on shared packages and are intended as a discussion aid. Score history preserves imported scores and records subsequent revisions, reasons, and board actions. **Export board record** downloads the board data and history as an archive JSON.
+**Analytics** contains grader patterns, score history, and member feedback. Grader patterns compare scoring tendencies on shared packages and are intended as a discussion aid. Score history preserves imported scores and records subsequent revisions, reasons, and board actions. **Export board record** downloads the board data and history as an archive JSON. Select **Open board archive** to revisit a previous export in the read-only rating, recommendation, Commander, and analytics views. Use **Return to active board** to resume your current work. The archive opens locally and does not replace your saved board.
 
 ## Member feedback
 
