@@ -138,10 +138,20 @@ window.EFDPMarkup = (() => {
         canvas.setPointerCapture(event.pointerId);
         return;
       }
-      if (tool === 'text') {
+      if (tool === 'delete') {
+        const original = read().findLast(mark => hit(mark, start, 7 / viewport.scale));
+        if (original && window.confirm('Delete this mark from the page?')) {
+          replace(original, null);
+          redraw();
+        }
+        return;
+      }
+      if (tool === 'text' || tool === 'edit') {
+        const original = tool === 'edit' ? read().findLast(mark => mark.type === 'text' && hit(mark, start, 0)) : null;
+        if (tool === 'edit' && !original) return;
         const [[x, y], [xx, yy]] = [viewport.convertToPdfPoint(0, 0), viewport.convertToPdfPoint(1, 0)];
         const angle = Math.round(Math.atan2(yy - y, xx - x) * 180 / Math.PI) - (Number(body.dataset.previewRotation) || 0);
-        const value = await text();
+        const value = await text(original ? (original.text ?? original.lines.join('\n')) : null);
         if (!value) return;
         const ctx = canvas.getContext('2d');
         ctx.font = `${fontSize}px Arial, sans-serif`;
@@ -158,7 +168,9 @@ window.EFDPMarkup = (() => {
           return [...wrapped, line];
         });
         const width = Math.max(...lines.map(line => ctx.measureText(line).width)) + padding * 2;
-        add({ type: tool, start, angle, lines, width });
+        const note = { type: 'text', start: original?.start ?? start, angle: original?.angle ?? angle, text: value, lines, width };
+        if (original) replace(original, note);
+        else add(note);
         redraw();
         return;
       }

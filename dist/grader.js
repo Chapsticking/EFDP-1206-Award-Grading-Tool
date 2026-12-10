@@ -470,10 +470,20 @@ window.EFDPMarkup = (() => {
         canvas.setPointerCapture(event.pointerId);
         return;
       }
-      if (tool === 'text') {
+      if (tool === 'delete') {
+        const original = read().findLast(mark => hit(mark, start, 7 / viewport.scale));
+        if (original && window.confirm('Delete this mark from the page?')) {
+          replace(original, null);
+          redraw();
+        }
+        return;
+      }
+      if (tool === 'text' || tool === 'edit') {
+        const original = tool === 'edit' ? read().findLast(mark => mark.type === 'text' && hit(mark, start, 0)) : null;
+        if (tool === 'edit' && !original) return;
         const [[x, y], [xx, yy]] = [viewport.convertToPdfPoint(0, 0), viewport.convertToPdfPoint(1, 0)];
         const angle = Math.round(Math.atan2(yy - y, xx - x) * 180 / Math.PI) - (Number(body.dataset.previewRotation) || 0);
-        const value = await text();
+        const value = await text(original ? (original.text ?? original.lines.join('\n')) : null);
         if (!value) return;
         const ctx = canvas.getContext('2d');
         ctx.font = `${fontSize}px Arial, sans-serif`;
@@ -490,7 +500,9 @@ window.EFDPMarkup = (() => {
           return [...wrapped, line];
         });
         const width = Math.max(...lines.map(line => ctx.measureText(line).width)) + padding * 2;
-        add({ type: tool, start, angle, lines, width });
+        const note = { type: 'text', start: original?.start ?? start, angle: original?.angle ?? angle, text: value, lines, width };
+        if (original) replace(original, note);
+        else add(note);
         redraw();
         return;
       }
@@ -1228,7 +1240,7 @@ window.EFDPPrint = (() => {
     root.innerHTML = `<div class="workspace"><a class="skip-link" href="#grading-panel">Skip to grading</a><header class="topbar"><div class="workspace-nav"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div><a class="text-link" href="admin.html">President’s board room ↗</a></div><button type="button" class="topbar-center text-link" id="save-status" title="${esc(sessionFile ? `${saveLocation()} ${fileSaveDetails()}` : saveLocation())}">${esc(saveStatus || (sessionFile ? 'Session file connected' : 'No file autosave'))}</button><div class="top-actions"><button type="button" class="btn btn-secondary" id="print-all-button">Print options</button><button class="btn btn-primary${readyToExport() ? ' export-ready' : ''}" id="export-button"><span class="export-sparkle" aria-hidden="true">✦</span><span class="export-label">${exportLabel(readyToExport())}</span></button><button class="btn btn-secondary" id="settings-button">Settings</button><span class="avatar" title="${esc(state.config.name)}">${esc(initials(state.config.name))}</span></div></header>
       <div class="desk" style="--grade-width:${Number(state.config.gradeWidth) || 360}px"><aside class="sidebar"><div class="sidebar-head"><div class="section-kicker">Package queue</div><h2 id="overall-progress">${count()} of ${state.packages.length} graded</h2><div class="progress-track"><div class="progress-fill" id="overall-progress-fill" style="width:${Math.round(count() / state.packages.length * 100)}%"></div></div><p class="field-note">Choose a PDF, complete the scorecard, then save a final score.</p></div><nav class="package-list" aria-label="PDF packages">${state.packages.map(pkg => { const [statusClass, statusLabel] = packageStatus(pkg); return `<button class="package-item ${pkg.id === item.id ? 'active' : ''}" data-package="${esc(pkg.id)}" tabindex="${pkg.id === item.id ? 0 : -1}"><span class="package-icon">PDF</span><span><span class="package-name">${esc(pkg.name)}</span><span class="status"><i class="status-dot ${statusClass}"></i><span class="status-text">${statusLabel}</span></span><span class="mini-count">${progress(state.grades[gradeKey(pkg.id)]).done}/${progress(state.grades[gradeKey(pkg.id)]).total} steps</span><span class="mini-track"><span class="mini-fill" style="width:${Math.round(progress(state.grades[gradeKey(pkg.id)]).done / progress(state.grades[gradeKey(pkg.id)]).total * 100)}%"></span></span></span></button>`; }).join('')}</nav><div class="sidebar-foot"><button type="button" class="btn btn-secondary" id="next-package" style="width:100%;margin-bottom:8px" ${count() === state.packages.length ? "disabled" : ""}>Next ungraded package</button><button class="btn btn-secondary" id="add-folder" style="width:100%">Replace PDF folder</button></div></aside>
       <main class="viewer"><div class="viewer-toolbar"><div style="min-width:0"><div class="viewer-title">${esc(item.name)}</div><div class="viewer-sub">Package ${state.packages.findIndex(p => p.id === item.id) + 1} of ${state.packages.length}</div></div><div class="viewer-actions"><button class="btn btn-secondary" data-rotate="-90" aria-label="Rotate current page counterclockwise">↶</button><button class="btn btn-secondary" data-rotate="90" aria-label="Rotate current page clockwise">↷</button><div class="markup-tools" role="group" aria-label="PDF markup">
-        ${[['highlight', '▰', 'Highlight'], ['draw', '✎', 'Draw'], ['text', 'T', 'Text note'], ['move', '✥', 'Move']].map(([mode, icon, label]) => `<button type="button" class="btn btn-secondary markup-icon" data-markup-mode="${mode}" aria-label="${label}" aria-pressed="false" title="${label}"><span aria-hidden="true">${icon}</span></button>`).join('')}
+        ${[['highlight', '▰', 'Highlight'], ['draw', '✎', 'Draw'], ['text', 'T', 'Text note'], ['move', '✥', 'Move'], ['edit', 'T✎', 'Edit note'], ['delete', '×', 'Delete mark']].map(([mode, icon, label]) => `<button type="button" class="btn btn-secondary markup-icon" data-markup-mode="${mode}" aria-label="${label}" aria-pressed="false" title="${label}"><span aria-hidden="true">${icon}</span></button>`).join('')}
         <button type="button" class="btn btn-secondary markup-icon" id="undo-markup" aria-label="Undo last mark on page" title="Undo last mark on page" disabled><span aria-hidden="true">↩</span></button>
       </div><button class="btn btn-secondary" id="open-pdf">Open original ↗</button></div></div><small id="markup-hint" class="markup-hint" aria-live="polite" hidden></small><div class="viewer-guide">${guide('Select a package on the left. Read the PDF here while the scan runs. Rotate sideways pages with the arrow buttons. Review the original page before relying on a highlighted phrase.')}</div><div class="scan-summary" id="scan-summary">Scanning searchable PDF text…</div><div class="pdf-stage" id="pdf-stage"><div class="pdf-fallback">Opening PDF…</div></div></main>
       <div class="grade-divider" tabindex="0" role="separator" aria-label="Resize grading panel" aria-orientation="vertical" aria-controls="grading-panel" title="Drag to resize grading panel"><span aria-hidden="true">↔</span></div><aside class="grade-panel" id="grading-panel" tabindex="-1"><div class="grade-head"><div class="section-kicker">${state.config.type === 'awards' ? 'Award evaluation' : 'EFDP evaluation'}</div><h2>Package scoring</h2><div class="muted" style="font-size:12px">${state.config.type === 'awards' ? 'Score each AF 1206 area from 6 to 10 in half point steps.' : 'Score the current EPB; write one narrative for each earlier EPB.'}</div><div class="grade-helpers"><button class="text-link" id="score-guide-button">View scoring guide ↗</button><button class="follow-pdf" id="follow-pdf" type="button" aria-pressed="${state.followPdf}" title="Keep the scorecard aligned with the PDF page">${state.followPdf ? 'Following PDF' : 'Follow PDF off'} · page <span id="follow-page">${state.currentPdfPage}</span></button></div><div class="grade-tabs"><button class="grade-tab ${state.gradeTab === 'scores' ? 'active' : ''}" data-grade-tab="scores">Scorecard</button><button class="grade-tab ${state.gradeTab === 'signals' ? 'active' : ''}" data-grade-tab="signals">Signals <span id="signal-count">${(state.scanResults[item.id] || []).length}</span></button></div><div class="current-progress"><div><strong id="current-progress">${progress(grade()).done} of ${progress(grade()).total} steps complete</strong><span id="feedback-count">${feedbackCount(grade())} feedback notes · optional, encouraged</span></div><div class="progress-track"><div class="progress-fill" id="current-progress-fill" style="width:${Math.round(progress(grade()).done / progress(grade()).total * 100)}%"></div></div></div></div><div class="grade-scroll" id="grade-scroll"></div><div class="grade-foot"><button class="btn btn-secondary" id="save-button">${sessionFile ? 'Save progress' : 'Download checkpoint'}</button><button class="btn btn-primary" id="review-button">Review & final score</button></div></aside></div></div><div id="modal-host"></div>`;
@@ -1391,17 +1403,19 @@ window.EFDPPrint = (() => {
     if (undo) undo.disabled = !marksFor(state.currentId, state.currentPdfPage).length;
   }
 
-  function requestMarkupText() {
+  function requestMarkupText(initial) {
     return new Promise(resolve => {
       const dialog = document.createElement('dialog');
       dialog.className = 'markup-note-dialog';
-      dialog.setAttribute('aria-label', 'Add text note');
-      dialog.innerHTML = `<form method="dialog"><label for="markup-text">Text note</label><textarea id="markup-text" rows="4" maxlength="${markup.noteLimit}" aria-describedby="markup-text-count" class="textarea" required autofocus></textarea><p id="markup-text-count" class="field-note markup-text-count">0 / ${markup.noteLimit} characters</p><div class="review-actions"><button type="submit" value="cancel" class="btn btn-secondary" formnovalidate>Cancel</button><button type="submit" value="add" class="btn btn-primary">Add note</button></div></form>`;
+      const editing = initial !== null;
+      dialog.setAttribute('aria-label', editing ? 'Edit text note' : 'Add text note');
+      dialog.innerHTML = `<form method="dialog"><label for="markup-text">Text note</label><textarea id="markup-text" rows="4" maxlength="${markup.noteLimit}" aria-describedby="markup-text-count" class="textarea" required autofocus></textarea><p id="markup-text-count" class="field-note markup-text-count">0 / ${markup.noteLimit} characters</p><div class="review-actions"><button type="submit" value="cancel" class="btn btn-secondary" formnovalidate>Cancel</button><button type="submit" value="add" class="btn btn-primary">${editing ? 'Save note' : 'Add note'}</button></div></form>`;
       const textarea = dialog.querySelector('textarea');
       const counter = dialog.querySelector('#markup-text-count');
-      textarea.addEventListener('input', () => {
-        counter.textContent = `${textarea.value.length} / ${markup.noteLimit} characters`;
-      });
+      const showCount = () => { counter.textContent = `${textarea.value.length} / ${markup.noteLimit} characters`; };
+      textarea.value = initial || '';
+      showCount();
+      textarea.addEventListener('input', showCount);
       document.body.append(dialog);
       dialog.addEventListener('close', () => {
         const value = dialog.returnValue === 'add' ? textarea.value.trim() : '';
@@ -1427,14 +1441,16 @@ window.EFDPPrint = (() => {
       refreshMarkupTools();
       queueSave();
     },
-    replace: (original, moved) => {
+    replace: (original, revised) => {
       if (item.id !== state.currentId || token !== state.scanToken) return;
       const marks = marksFor(item.id, page);
       const index = marks.indexOf(original);
       if (index < 0) return;
-      marks[index] = moved;
+      if (revised) marks[index] = revised;
+      else marks.splice(index, 1);
       const displayed = document.getElementById(card.id);
       if (displayed && displayed !== card) markup.redraw(displayed);
+      refreshMarkupTools();
       queueSave();
     },
     text: requestMarkupText,
@@ -2053,7 +2069,7 @@ window.EFDPPrint = (() => {
       const hint = document.getElementById('markup-hint');
       hint.hidden = !mode;
       hint.textContent = {
-        highlight: 'Drag over the area to highlight.', draw: 'Drag to draw on the page.', text: 'Click the page where the note should start.', move: 'Drag an existing mark to reposition it.',
+        highlight: 'Drag over the area to highlight.', draw: 'Drag to draw on the page.', text: 'Click the page where the note should start.', move: 'Drag an existing mark to reposition it.', edit: 'Click a text note to edit it.', delete: 'Click a mark to delete it.',
       }[mode] || '';
       return;
     }

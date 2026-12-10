@@ -28,7 +28,7 @@ The compiled edition runs directly from the extracted files. It needs no termina
 | PDF signals and OCR | Display the pages first, then look for phrases such as award wins, nominations, coins, decorations, other recognition, and measured impact. Search embedded text where available and run bundled English OCR on image-only pages. OCR shows progress and caches results by PDF page for reuse. |
 | Export and printing | **Export Results** checks completion and points to outstanding work before downloading the grader’s JSON for the recorder. **Print options** offers the current summary, all summaries, the current PDF with markup, or the full meeting packet. |
 
-Use **Page markup** to highlight an area, draw on a page, or place a text note. Choose **Move** to drag an existing mark to a new position on its page. Your markup is included in the current marked PDF and the full meeting packet. It travels with session checkpoints and stays separate from the source PDF. The summary-only reports contain structured scores and feedback.
+Use **Page markup** to highlight an area, draw on a page, or place a text note. Choose **Move** to drag a mark, **Edit note** to change a placed note, or **Delete mark** to remove one selected item. Your markup is included in the current marked PDF and the full meeting packet. It travels with session checkpoints and stays separate from the source PDF. The summary-only reports contain structured scores and feedback.
 
 Signals help reviewers find passages worth reading. They leave the source PDF and scores untouched. Verify each match in context, especially on scanned pages. The phrases are configurable in [scan-rules.js](scan-rules.js).
 
