@@ -357,7 +357,7 @@ window.EFDPViewer = (() => {
     }
   }
 
-  async function show(file, stage, onProgress, isCurrent, rotations = {}, forceOcr = false) {
+  async function show(file, stage, onProgress, isCurrent, rotations = {}, forceOcr = false, { onlyPage, width = stage.clientWidth } = {}) {
     const pdfjsLib = window.pdfjsLib;
     if (!pdfjsLib) throw new Error('The local PDF scanner did not load.');
     pdfjsLib.GlobalWorkerOptions.workerSrc = window.EFDP_PDF_WORKER_URL;
@@ -376,15 +376,17 @@ window.EFDPViewer = (() => {
     const fingerprint = pdf.fingerprints?.[0] || `${file.name}:${file.size}:${file.lastModified}`;
     const rendered = [];
     try {
-      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      for (let pageNumber = onlyPage || 1; pageNumber <= (onlyPage || pdf.numPages); pageNumber++) {
         if (!isCurrent()) break;
         const page = await pdf.getPage(pageNumber);
-        const rotation = (page.rotate + (rotations[pageNumber] || 0) + 360) % 360;
+        const rotationOffset = rotations[pageNumber] || 0;
+        const rotation = (page.rotate + rotationOffset + 360) % 360;
         const pageWidth = page.getViewport({ scale: 1, rotation }).width;
-        const scale = Math.min(1.5, Math.max(0.55, (stage.clientWidth - 44) / pageWidth));
+        const scale = Math.min(1.5, Math.max(0.55, (width - 44) / pageWidth));
         const viewport = page.getViewport({ scale, rotation });
         const card = document.createElement('section');
         card.className = 'scanned-page'; card.id = `pdf-page-${pageNumber}`;
+        card.dataset.rotation = rotationOffset;
         card.style.width = `${viewport.width}px`;
         const label = document.createElement('div');
         label.className = 'scanned-page-label'; label.textContent = `Page ${pageNumber} of ${pdf.numPages}`;
@@ -397,9 +399,14 @@ window.EFDPViewer = (() => {
         canvas.style.width = `${viewport.width}px`; canvas.style.height = `${viewport.height}px`;
         const layer = document.createElement('div');
         layer.className = 'pdf-hit-layer'; layer.style.width = `${viewport.width}px`; layer.style.height = `${viewport.height}px`;
-        canvasWrap.append(canvas, layer); card.append(label, canvasWrap); documentBox.append(card);
+        const slot = document.createElement('div');
+        slot.className = 'scanned-page-slot';
+        canvasWrap.append(canvas, layer);
+        slot.append(canvasWrap);
+        card.append(label, slot);
+        documentBox.append(card);
         await page.render({ canvasContext: canvas.getContext('2d'), viewport, transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] }).promise;
-        rendered.push({ page, pageNumber, pageWidth, rotation, viewport, canvas, layer });
+        rendered.push({ page, pageNumber, pageWidth, rotation, rotationOffset, viewport, canvas, layer });
         onProgress({ matches: [], page: pageNumber, pages: pdf.numPages, rendering: true });
       }
       const scanStarted = performance.now();
@@ -408,7 +415,7 @@ window.EFDPViewer = (() => {
         const eta = processed > 0 ? Math.ceil((performance.now() - scanStarted) / 1000 / processed * (pdf.numPages - processed - fraction)) : null;
         onProgress({ matches: [...allMatches], page, pages: pdf.numPages, ocrPages, cachedOcrPages, ocrError, processed: processed + fraction, eta });
       };
-      for (const { page, pageNumber, pageWidth, rotation, viewport, canvas, layer } of rendered) {
+      for (const { page, pageNumber, pageWidth, rotation, rotationOffset, viewport, canvas, layer } of rendered) {
         if (!isCurrent()) break;
         const content = await page.getTextContent();
         const { text, ranges } = itemRanges(content.items);
@@ -417,7 +424,7 @@ window.EFDPViewer = (() => {
         let ocrResult = null;
         let source = 'PDF text';
         if ((forceOcr || (text.match(/[a-z]{2,}/gi) || []).length < 12) && isCurrent()) {
-          const key = `ocr-v2:${fingerprint}:${file.size}:${pageNumber}${rotations[pageNumber] ? `:${rotation}` : ''}`;
+          const key = `ocr-v2:${fingerprint}:${file.size}:${pageNumber}${rotationOffset ? `:${rotation}` : ''}`;
           try {
             let result = await window.EFDPStore.get('ocr', key);
             if (result) cachedOcrPages++;
@@ -427,6 +434,7 @@ window.EFDPViewer = (() => {
               ocrCanvas.width = Math.ceil(ocrViewport.width);
               ocrCanvas.height = Math.ceil(ocrViewport.height);
               await page.render({ canvasContext: ocrCanvas.getContext('2d'), viewport: ocrViewport }).promise;
+              if (!isCurrent()) break;
               result = await window.EFDPOCR.recognize(ocrCanvas, progress => {
                 if (isCurrent() && progress.status === 'recognizing text')
                   report(pageNumber, Math.max(0, Math.min(0.99, progress.progress || 0)));
@@ -653,7 +661,8 @@ window.EFDPPrint = (() => {
   }
   systemTheme.addEventListener('change', applyTheme);
   applyTheme();
-  let saveTimer, gradeResizeObserver;
+  let saveTimer, saveQueuedAt, gradeResizeObserver;
+  const pdfPageCounts = new WeakMap();
 
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const gradeKey = id => `${state.config?.type || 'efdp'}:${id}`;
@@ -729,6 +738,8 @@ window.EFDPPrint = (() => {
   }
   async function persist(force = false) {
     if (!state.config || (!force && !sessionFile && !state.packages.length)) return;
+    clearTimeout(saveTimer);
+    saveQueuedAt = undefined;
     const handle = sessionFile;
     const generation = ++saveGeneration;
     try {
@@ -760,7 +771,15 @@ window.EFDPPrint = (() => {
   function queueSave() {
     clearTimeout(saveTimer);
     markUnsaved();
-    saveTimer = setTimeout(() => persist(), 350);
+    const now = performance.now();
+    saveQueuedAt ??= now;
+    let delay = 350;
+    if (sessionFile) {
+      const sizeMiB = state.packages.reduce((sum, item) => sum + item.file.size, 0) / 1048576;
+      const knownPages = state.packages.reduce((sum, item) => sum + (pdfPageCounts.get(item.file) || 0), 0);
+      delay = Math.max(350, Math.min(2500, Math.max(sizeMiB * 60, knownPages * 20)));
+    }
+    saveTimer = setTimeout(() => persist(), Math.min(delay, Math.max(0, 8000 - (now - saveQueuedAt))));
   }
   function markUnsaved() {
     fileDirty = true;
@@ -803,44 +822,53 @@ window.EFDPPrint = (() => {
   const exportLabel = ready => ready ? 'Export completed results' : 'Export results';
 
   function refreshProgress() {
+    const completed = count();
+    const total = state.packages.length;
+    const ready = total > 0 && completed === total;
+    const setText = (element, value) => {
+      if (element && element.textContent !== value) element.textContent = value;
+    };
+    const setWidth = (element, done, total) => {
+      const width = `${Math.round(done / total * 100)}%`;
+      if (element && element.style.width !== width) element.style.width = width;
+    };
     const exportButton = document.getElementById('export-button');
-    const ready = readyToExport();
     if (exportButton) {
       exportButton.classList.toggle('export-ready', ready);
-      exportButton.querySelector('.export-label').textContent = exportLabel(ready);
+      setText(exportButton.querySelector('.export-label'), exportLabel(ready));
     }
-    const next = document.getElementById("next-package");
-    if (next) next.disabled = count() === state.packages.length;
-    const overall = document.getElementById('overall-progress');
-    if (overall) overall.textContent = `${count()} of ${state.packages.length} graded`;
-    const overallFill = document.getElementById('overall-progress-fill');
-    if (overallFill) overallFill.style.width = `${Math.round(count() / state.packages.length * 100)}%`;
-    for (const button of document.querySelectorAll('[data-package]')) {
-      const item = state.packages.find(pkg => pkg.id === button.dataset.package);
-      const entry = state.grades[gradeKey(item.id)];
-      const [statusClass, label] = packageStatus(item);
-      button.querySelector('.status-dot').className = `status-dot ${statusClass}`;
-      button.querySelector('.status-text').textContent = label;
-      const p = progress(entry);
-      button.querySelector('.mini-count').textContent = `${p.done}/${p.total} steps`;
-      button.querySelector('.mini-fill').style.width = `${Math.round(p.done / p.total * 100)}%`;
-    }
+    const next = document.getElementById('next-package');
+    if (next && next.disabled !== ready) next.disabled = ready;
+    setText(document.getElementById('overall-progress'), `${completed} of ${total} graded`);
+    setWidth(document.getElementById('overall-progress-fill'), completed, total);
+
     const entry = grade(), p = progress(entry);
+    const button = root.querySelector('.package-item.active');
+    if (button) {
+      const [statusClass, label] = packageStatus(selected());
+      const dot = button.querySelector('.status-dot');
+      const className = statusClass ? `status-dot ${statusClass}` : 'status-dot';
+      if (dot.className !== className) dot.className = className;
+      setText(button.querySelector('.status-text'), label);
+      setText(button.querySelector('.mini-count'), `${p.done}/${p.total} steps`);
+      setWidth(button.querySelector('.mini-fill'), p.done, p.total);
+    }
     const current = document.getElementById('current-progress');
-    if (current) current.textContent = `${p.done} of ${p.total} steps complete`;
+    setText(current, `${p.done} of ${p.total} steps complete`);
     const currentFill = document.getElementById('current-progress-fill');
-    if (currentFill) currentFill.style.width = `${Math.round(p.done / p.total * 100)}%`;
+    setWidth(currentFill, p.done, p.total);
     const feedback = document.getElementById('feedback-count');
-    if (feedback) feedback.textContent = `${feedbackCount(entry)} feedback note${feedbackCount(entry) === 1 ? '' : 's'} · optional, encouraged`;
+    const notes = feedbackCount(entry);
+    setText(feedback, `${notes} feedback note${notes === 1 ? '' : 's'} · optional, encouraged`);
     const noteStatus = document.getElementById('package-note-status');
-    if (noteStatus) noteStatus.textContent = hasPackageNote(entry) ? 'Entered' : 'Required';
+    setText(noteStatus, hasPackageNote(entry) ? 'Entered' : 'Required');
     const award = document.getElementById('award-progress');
-    if (award) award.textContent = `${requiredScoreCount(entry)}/${requiredCount()} scored`;
+    setText(award, `${requiredScoreCount(entry)}/${requiredCount()} scored`);
     for (const [period] of PERIODS) {
       const label = document.querySelector(`[data-period-progress="${period}"]`);
-      if (label) label.textContent = period === 'current'
+      setText(label, period === 'current'
         ? `${CATEGORIES.filter(([key]) => Number(entry.epbs?.current?.[key]?.score) >= 6).length}/5 scored`
-        : entry.epbs?.[period]?.narrative?.trim() ? 'Narrative added' : 'Narrative needed';
+        : entry.epbs?.[period]?.narrative?.trim() ? 'Narrative added' : 'Narrative needed');
     }
   }
   function renderWorkspace() {
@@ -973,8 +1001,60 @@ window.EFDPPrint = (() => {
     if (badge) badge.textContent = matches.length;
     if (state.gradeTab === 'signals') renderSignalsPanel();
   }
+  // Rotated pages can finish scanning before the original document scan.
+  const rotatedSignals = new Map();
+  const rotationRequests = new Map();
+  let forceCurrentOcr = false;
+  function mergeRotatedSignals(matches) {
+    if (!rotatedSignals.size) return matches;
+    return [...matches.filter(match => !rotatedSignals.has(match.page)), ...[...rotatedSignals.values()].flat()]
+      .sort((a, b) => a.page - b.page || a.start - b.start);
+  }
+
+  async function rotateCurrentPage(item, page, change) {
+    const card = document.getElementById(`pdf-page-${page}`);
+    const body = card?.querySelector('.scanned-page-body');
+    if (!body) return;
+    const stage = document.getElementById('pdf-stage');
+    const rotations = (state.config.rotations ||= {})[item.id] ||= {};
+    const rotation = rotations[page] = ((rotations[page] || 0) + change + 360) % 360;
+    const delta = (rotation - Number(card.dataset.rotation) + 360) % 360;
+    const swapped = delta % 180 !== 0;
+    const width = parseFloat(body.style.width), height = parseFloat(body.style.height);
+    card.style.width = `${swapped ? height : width}px`;
+    const slot = body.parentElement;
+    slot.style.height = `${swapped ? width : height}px`;
+    body.style.transform = `translate(-50%, -50%) rotate(${delta}deg)`;
+    body.classList.add('rotated-page-body');
+    queueSave();
+
+    const request = Symbol(), token = state.scanToken;
+    rotationRequests.set(page, request);
+    const isCurrent = () => token === state.scanToken && rotationRequests.get(page) === request;
+    const preview = document.createElement('div');
+    try {
+      const result = await window.EFDPViewer.show(item.file, preview, () => {}, isCurrent, { [page]: rotation },
+        forceCurrentOcr, { onlyPage: page, width: stage.clientWidth });
+      if (!result || !isCurrent() || result.ocrError) return;
+      const replacement = preview.querySelector('.scanned-page');
+      if (!replacement || !card.isConnected) return;
+      card.replaceWith(replacement);
+      rotatedSignals.set(page, result.matches);
+      const matches = state.scanResults[item.id] = mergeRotatedSignals(state.scanResults[item.id] || []);
+      if (state.scanStatus[item.id]?.includes('signals across')) {
+        state.scanStatus[item.id] = state.scanStatus[item.id].replace(/^\d+ signals/, `${matches.length} signals`);
+      }
+      renderScanSummary(item);
+    } catch {
+      // The visible rotation and existing highlights remain usable if a rescan fails.
+    }
+  }
+
   async function loadPdf(item, returnPage = 1, forceOcr = false) {
     const token = ++state.scanToken;
+    rotationRequests.clear();
+    rotatedSignals.clear();
+    forceCurrentOcr = forceOcr;
     state.currentPdfPage = 1;
     state.pdfPageCount = 1;
     const pageIndicator = document.getElementById('follow-page');
@@ -982,7 +1062,7 @@ window.EFDPPrint = (() => {
     scrollGradeToPage();
     closeObjectUrl();
     const stage = document.getElementById('pdf-stage');
-    stage.addEventListener('scroll', () => syncPdfScroll(stage), { passive: true });
+    stage.onscroll = () => syncPdfScroll(stage);
     if (!item?.file) { stage.innerHTML = '<div class="pdf-fallback">PDF unavailable. Replace the folder in Settings.</div>'; return; }
     state.objectUrl = URL.createObjectURL(item.file);
     state.scanResults[item.id] = [];
@@ -992,8 +1072,9 @@ window.EFDPPrint = (() => {
       const result = await window.EFDPViewer.show(item.file, stage, ({ matches, page, pages, ocrPages = 0, cachedOcrPages = 0, rendering = false, processed = 0, eta = null }) => {
         if (token !== state.scanToken) return;
         state.pdfPageCount = pages;
+        pdfPageCounts.set(item.file, pages);
         if (rendering && page === returnPage && returnPage > 1) document.getElementById(`pdf-page-${page}`)?.scrollIntoView({ block: 'start' });
-        state.scanResults[item.id] = matches;
+        state.scanResults[item.id] = mergeRotatedSignals(matches);
         state.scanStatus[item.id] = rendering
           ? `Opening PDF · ${page}/${pages} pages ready`
           : `Scanning evidence · ${Math.floor(processed)}/${pages} pages${cachedOcrPages ? ` · ${cachedOcrPages} cached` : ''}${eta > 0 ? ` · about ${eta}s left` : ''}`;
@@ -1005,8 +1086,8 @@ window.EFDPPrint = (() => {
         document.getElementById('scan-summary').append(bar);
       }, () => token === state.scanToken && state.currentId === item.id, state.config.rotations?.[item.id], forceOcr);
       if (token !== state.scanToken || !result) return;
-      state.scanResults[item.id] = result.matches;
-      state.scanStatus[item.id] = `${result.matches.length} signals across ${result.pages} page${result.pages === 1 ? '' : 's'}${result.ocrPages ? ` · OCR ${result.ocrPages} (${result.cachedOcrPages} cached)` : ''}${result.ocrError ? ` · OCR unavailable: ${result.ocrError}` : ''}`;
+      const matches = state.scanResults[item.id] = mergeRotatedSignals(result.matches);
+      state.scanStatus[item.id] = `${matches.length} signals across ${result.pages} page${result.pages === 1 ? '' : 's'}${result.ocrPages ? ` · OCR ${result.ocrPages} (${result.cachedOcrPages} cached)` : ''}${result.ocrError ? ` · OCR unavailable: ${result.ocrError}` : ''}`;
       renderScanSummary(item);
     } catch (error) {
       if (token !== state.scanToken) return;
@@ -1204,6 +1285,7 @@ window.EFDPPrint = (() => {
     });
     if (state.config && !window.confirm('Restore this backup? It will replace the grader session and PDFs currently saved in this browser.')) return;
     clearTimeout(saveTimer);
+    saveQueuedAt = undefined;
     await fileWrite;
     session.currentId = ids.has(session.currentId) ? session.currentId : restored[0].id;
     if (!handle) {
@@ -1477,17 +1559,11 @@ window.EFDPPrint = (() => {
       packageButton = next && root.querySelector(`[data-package="${CSS.escape(next.id)}"]`);
       packageButton?.scrollIntoView({ block: 'nearest' });
     }
-    if (packageButton) { state.currentId = packageButton.dataset.package; renderWorkspace(); root.querySelector(".package-item.active")?.focus({ preventScroll: true }); clearTimeout(saveTimer); await persist(); return; }
+    if (packageButton) { state.currentId = packageButton.dataset.package; renderWorkspace(); root.querySelector(".package-item.active")?.focus({ preventScroll: true }); if (sessionFile) queueSave(); else await persist(); return; }
     if (target.closest('#force-ocr')) { loadPdf(selected(), state.currentPdfPage, true); return; }
     const rotate = target.closest('[data-rotate]');
-    if (rotate && document.querySelector('.scanned-page canvas')) {
-      const item = selected(), page = state.currentPdfPage;
-      state.config.rotations ||= {};
-      const rotations = state.config.rotations[item.id] ||= {};
-      rotations[page] = ((rotations[page] || 0) + Number(rotate.dataset.rotate) + 360) % 360;
-      loadPdf(item, page);
-      markUnsaved();
-      await persist(true);
+    if (rotate) {
+      await rotateCurrentPage(selected(), state.currentPdfPage, Number(rotate.dataset.rotate));
       return;
     }
     if (target.closest('#open-pdf')) { if (state.objectUrl) window.open(state.objectUrl, '_blank', 'noopener'); return; }

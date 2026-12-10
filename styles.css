@@ -110,3 +110,6 @@
 .start-fresh{margin:16px 0}
 .start-fresh summary{cursor:pointer;font-weight:750;color:#087b80}
 [data-theme="dark"] .start-fresh summary{color:#a7ceca}
+
+.scanned-page-slot{position:relative}
+.scanned-page-slot .rotated-page-body{position:absolute;top:50%;left:50%;transform-origin:center}
