@@ -1433,12 +1433,17 @@ window.AwardsBoard = (() => {
   async function save() {
     if (activeBoard) return;
     const snapshot = structuredClone(state);
-    const database = await db();
-    return new Promise((resolve, reject) => {
-      const req = database.transaction('state', 'readwrite').objectStore('state').put(snapshot, 'board');
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-    });
+    try {
+      const database = await db();
+      await new Promise((resolve, reject) => {
+        const tx = database.transaction('state', 'readwrite');
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+        tx.objectStore('state').put(snapshot, 'board');
+      });
+    } catch {
+      // A board can still be edited and exported in this tab if browser storage is blocked.
+    }
   }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const now = () => new Date().toISOString();
@@ -1546,7 +1551,7 @@ window.AwardsBoard = (() => {
     if (!state.config) return setup();
     const rows = M.rows(state), s = stats(rows);
     if (selected && !rows.some(r => r.key === selected)) selected = null;
-    app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>${activeBoard ? 'Board archive · Read only' : practice ? 'Fictional practice board' : 'President’s workspace'}</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions">${activeBoard ? '<button data-action="close-archive" class="primary" title="Close this read-only archive and return to your current board.">Return to active board</button>' : '<span class="saved">Saved on this device</span><button data-action="export" class="ghost" title="Download a JSON snapshot of this board. Revisit its scores, decisions, and history later with Open board archive.">Export board record</button><button data-action="briefing" class="primary" title="Open the printable board recommendation with the ranked order, allocation cut lines, and score revisions.">Colonel briefing</button>'}</div></header><div class="subbar"><a href="grader.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports</span>${activeBoard ? `<span>Exported ${esc(date(state.exportedAt))} · ${esc(activeBoard.filename)}</span>` : `<button data-action="settings" title="Review or change the Promote Now and Must Promote allocations and confirm the voter and candidate rosters.">Board setup · ${state.config.pn} PN / ${state.config.mp} MP</button>`}</div><main class="main"><section class="board-toolbar" aria-label="Board status and actions"><dl class="board-status">
+    app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>${activeBoard ? 'Board archive · Read only' : practice ? 'Fictional practice board' : 'President’s workspace'}</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions">${activeBoard ? `<button data-action="close-archive" class="ghost" title="Close this read-only archive and return to your current board.">Return to active board</button>${state.version === 3 ? '<button data-action="resume-archive" class="primary">Resume board from backup</button>' : ''}` : '<span class="saved">Export a backup before closing</span><button data-action="export" class="ghost" title="Download an editable board backup. Use Open board archive and Resume board from backup after a browser reset.">Export board record</button><button data-action="briefing" class="primary" title="Open the printable board recommendation with the ranked order, allocation cut lines, and score revisions.">Colonel briefing</button>'}</div></header><div class="subbar"><a href="grader.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports</span>${activeBoard ? `<span>Exported ${esc(date(state.exportedAt))} · ${esc(activeBoard.filename)}</span>` : `<button data-action="settings" title="Review or change the Promote Now and Must Promote allocations and confirm the voter and candidate rosters.">Board setup · ${state.config.pn} PN / ${state.config.mp} MP</button>`}</div><main class="main"><section class="board-toolbar" aria-label="Board status and actions"><dl class="board-status">
       <div><dt>Packages</dt><dd>${rows.length}</dd></div><div><dt>Open splits</dt><dd class="${s.splits ? 'status-attention' : ''}">${s.splits}</dd></div><div><dt>Cut-line ties</dt><dd class="${s.ties ? 'status-attention' : ''}">${s.ties}</dd></div><div><dt>Board order</dt><dd>${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</dd></div>
       </dl><div class="board-toolbar-actions">${activeBoard ? '' : '<button data-action="import" class="primary" title="Load individual grader score exports into the active EFDP board.">Import score files</button>'}${archiveButton}${practice || activeBoard ? '' : practiceLink}${activeBoard ? '' : '<button class="secondary" data-action="awards-board">Awards board</button>'}</div></section>${importErrors.length ? `<section class="board-next import-errors" role="alert"><div><h2>Some files could not be imported</h2><ul>${importErrors.map(error => `<li>${esc(error)}</li>`).join('')}</ul></div><button class="secondary" data-action="dismiss-import-errors">Dismiss</button></section>` : ''}${workflow(s)}${activeBoard ? '' : boardGuide(tab)}${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : tab === 'command' ? commanderReview(rows) : tab === 'feedback' ? feedbackView(rows, s) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><dialog id="member-review" aria-labelledby="member-review-title"></dialog></div>`;
     if (tab === 'ranking' && selected) showMemberReview(selected);
@@ -2057,6 +2062,18 @@ window.AwardsBoard = (() => {
       app.querySelector('[data-action="open-archive"]')?.focus();
       return;
     }
+    if (action === 'resume-archive' && activeBoard && state.version === 3) {
+      if (activeBoard.state.config && !window.confirm('Replace the active board in this workspace with this backup? Cancel and export the current board first if you need to keep it.')) return;
+      const { format, version, exportedAt, ...backup } = state;
+      state = backup;
+      activeBoard = null;
+      selected = null;
+      tab = state.locked ? 'command' : 'ranking';
+      await save();
+      toast('Board resumed. Export a fresh board record after making changes.');
+      app.querySelector('[data-tab][aria-current="step"]')?.focus();
+      return;
+    }
     if (activeBoard && !['close-member', 'print', 'print-all-feedback'].includes(action)) return;
     if (action === 'close-member') { document.getElementById('member-review').close(); return; }
     if (action === 'regrade' && selected) {
@@ -2156,7 +2173,8 @@ window.AwardsBoard = (() => {
           !record.locked.order.every(row => Number.isFinite(row.score)) ||
           (record.locked.allocations && !allocations(record.locked.allocations)))) ||
           (record.commander && (!record.locked || !validOrder(record.commander.order) || !object(record.commander.scores) ||
-          (record.commander.allocations && !allocations(record.commander.allocations))))) {
+          (record.commander.allocations && !allocations(record.commander.allocations)))) ||
+          (record.commandDraft && (!record.locked || !validOrder(record.commandDraft.order) || !object(record.commandDraft.scores)))) {
         throw Error('The archive contains an incomplete board order.');
       }
       regradeWindow?.close();
