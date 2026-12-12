@@ -1822,7 +1822,7 @@ window.AwardsBoard = (() => {
 
   function distribution(scores, memberScore, metric = 'Board average') {
     if (memberScore == null) return '<p class="feedback-summary">No ratings were recorded for this area.</p>';
-    const comparison = `<p class="feedback-summary">Your average <strong>${fmt(memberScore)}</strong> · Cohort mean <strong>${fmt(M.mean(scores))}</strong></p>`;
+    const comparison = `<p class="feedback-summary">Your score <strong>${fmt(memberScore)}</strong> <span>Group average <strong>${fmt(M.mean(scores))}</strong></span></p>`;
     const mean = M.mean(scores);
     const deviation = Math.sqrt(M.mean(scores.map(score => (score - mean) ** 2)));
     if (scores.length < 3 || deviation === 0) {
@@ -1834,14 +1834,13 @@ window.AwardsBoard = (() => {
       const height = Math.exp(-0.5 * ((score - mean) / deviation) ** 2) * 82;
       return `${x(score)},${106 - height}`;
     }).join(' ');
-    return `<svg class="feedback-curve" viewBox="0 0 360 152" role="img" aria-label="Fitted bell curve. Your ${esc(metric.toLowerCase())} is ${fmt(memberScore)} and the cohort average is ${fmt(mean)}.">
+    return `<svg class="feedback-curve" viewBox="0 0 360 133" role="img" aria-label="Fitted bell curve. Your ${esc(metric.toLowerCase())} is ${fmt(memberScore)} and the cohort average is ${fmt(mean)}.">
       <polygon points="24,106 ${points} 336,106" fill="#d9efeb"/>
       <polyline points="${points}" fill="none" stroke="#087e83" stroke-width="2"/>
       <path d="M24 106 H336" stroke="#527174"/>
       <path d="M${x(memberScore)} 106 V21" stroke="#80501d" stroke-width="2" stroke-dasharray="4 2"/>
-      <text x="${Math.max(54, Math.min(306, x(memberScore)))}" y="15" text-anchor="middle" fill="#80501d">You · ${fmt(memberScore)}</text>
+      <circle cx="${x(memberScore)}" cy="21" r="4" fill="#80501d"/>
       ${[6,7,8,9,10].map(score => `<text x="${x(score)}" y="125" text-anchor="middle">${score}</text>`).join('')}
-      <text x="180" y="145" text-anchor="middle">${esc(metric)}</text>
     </svg>${comparison}`;
   }
 
@@ -1886,17 +1885,15 @@ window.AwardsBoard = (() => {
     return `<article class="feedback-report">
       <header><p class="feedback-kicker">Member development report</p><h2>${esc(memberName(row.name))}</h2><p>${esc(state.config.title)} · ${esc(new Date(state.locked.at).toLocaleDateString())}</p></header>
       <section class="feedback-overview">
-        <div class="feedback-section-head"><h3>Score overview</h3><p>Your final board average, compared with the group’s scores.</p></div>
-        <div class="feedback-overview-score"><strong>${fmt(ownScore)}</strong><span>Board average</span></div>
+        <div class="feedback-section-head"><h3>Overall board score</h3><p>The marker shows your score on each chart.</p></div>
         <div>${distribution(scores, ownScore)}</div>
       </section>
       <section class="feedback-leadership">
-        <div class="feedback-section-head"><h3>Leadership feedback</h3><p>Comments from the Chief and Commander on your package.</p></div>
-        <div class="feedback-leaders">${Object.hasOwn(leadership || {}, 'Leadership') ? `<section class="feedback-leader"><h4>Leadership comment</h4><p class="feedback-quote">${esc(redact(leadership.Leadership || 'No written feedback recorded.'))}</p>${['Chief', 'Commander'].filter(role => ownDecision?.[role]).map(role => `<span>${role} score ${esc(ownDecision[role])} </span>`).join('')}</section>` : leaderCard('Chief') + leaderCard('Commander')}</div>
+        <div class="feedback-section-head"><h3>Leadership feedback</h3></div>
+        <div class="feedback-leaders">${Object.hasOwn(leadership || {}, 'Leadership') ? `<section class="feedback-leader"><p class="feedback-quote">${esc(redact(leadership.Leadership || 'No written feedback recorded.'))}</p>${['Chief', 'Commander'].filter(role => ownDecision?.[role]).map(role => `<span>${role} score ${esc(ownDecision[role])} </span>`).join('')}</section>` : leaderCard('Chief') + leaderCard('Commander')}</div>
       </section>
-      <section class="feedback-next"><h3>Use this in your next feedback conversation</h3><p>Pick one strength to build on and one area to improve. Ask your supervisor what a stronger result would look like and how you can document it on your next EPB.</p></section>
       <section class="feedback-board">
-      <div class="feedback-section-head"><p class="feedback-kicker">${esc(memberName(row.name))}</p><h3>Anonymous board member feedback</h3><p>Current EPB feedback by area. Each curve is fitted to group scores for that area.</p></div>
+      <div class="feedback-section-head"><h3>Current EPB <span class="feedback-section-note">Anonymous board feedback</span></h3></div>
       ${M.areas.map(area => {
         const averages = areaAverages[area];
         const cohort = [...averages.values()].filter(score => score != null);
@@ -1910,7 +1907,9 @@ window.AwardsBoard = (() => {
       }).join('')}
       <section class="feedback-package"><div class="feedback-section-head"><h3>Package and earlier EPB feedback</h3></div>
         ${groups.size ? [...groups].map(([topic, comments]) => `<div class="feedback-topic"><h4>${esc(topic)}</h4>${commentList(comments)}</div>`).join('') : '<p class="feedback-summary">No additional written feedback recorded.</p>'}
-      </section></section></article>`;
+      </section></section>
+      <section class="feedback-next"><h3>Use this in your next feedback conversation</h3><p>Pick one strength to build on and one area to improve. Ask your supervisor what a stronger result would look like and how you can document it on your next EPB.</p></section>
+    </article>`;
   }
 
   const feedbackOrder = rows => [...rows].sort((a, b) => memberName(a.name).localeCompare(memberName(b.name)));

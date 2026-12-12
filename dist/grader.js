@@ -1038,13 +1038,18 @@ window.EFDPPrint = (() => {
   function saveToSessionFile(handle, session, packages) {
     const job = fileWrite.then(async () => {
       const backup = await makeBackup(session, packages);
-      const content = JSON.stringify(backup);
       const writer = await handle.createWritable();
       try {
-        await writer.write(new Blob([content], { type: 'application/json' }));
+        await writer.write(backup);
         await writer.close();
-        if (await (await handle.getFile()).text() !== content) {
-          throw Error('The file did not match the saved session when read back.');
+        const saved = await handle.getFile();
+        const mismatch = 'The file did not match the saved session when read back.';
+        if (saved.size !== backup.size) throw Error(mismatch);
+        const chunkSize = 1024 * 1024;
+        for (let offset = 0; offset < backup.size; offset += chunkSize) {
+          const [written, expected] = await Promise.all([saved, backup].map(async file =>
+            new Uint8Array(await file.slice(offset, offset + chunkSize).arrayBuffer())));
+          if (written.some((byte, index) => byte !== expected[index])) throw Error(mismatch);
         }
       } catch (error) {
         await writer.abort().catch(() => {});
@@ -1656,14 +1661,19 @@ window.EFDPPrint = (() => {
     reader.readAsDataURL(file);
   });
 
-  const encodedPdfs = new WeakMap();
+  const backupLayout = 'one-package-per-line';
+  const backupPrefix = JSON.stringify({ layout: backupLayout }).slice(0, -1) + ',';
+
   async function makeBackup(session, packages) {
-    const files = [];
+    const header = JSON.stringify({ layout: backupLayout, format: 'teal-line-grader-backup', version: 1, session });
+    const parts = [header.slice(0, -1), ',"packages":[\n'];
     for (const { id, name, path, file } of packages) {
-      if (!encodedPdfs.has(file)) encodedPdfs.set(file, await readPdf(file));
-      files.push({ id, name, path, pdf: encodedPdfs.get(file) });
+      const pdf = await readPdf(file);
+      if (parts.length > 2) parts.push(',\n');
+      parts.push(new Blob([JSON.stringify({ id, name, path, pdf })]));
     }
-    return { format: 'teal-line-grader-backup', version: 1, session, packages: files };
+    parts.push('\n]}');
+    return new Blob(parts, { type: 'application/json' });
   }
 
   function sessionFilename(boardType) {
@@ -1726,7 +1736,7 @@ window.EFDPPrint = (() => {
     button.disabled = true;
     try {
       const backup = await makeBackup(session, packages);
-      const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
+      const url = URL.createObjectURL(backup);
       const link = document.createElement('a');
       link.href = url;
       link.download = sessionFilename(session.config.type);
@@ -1749,27 +1759,94 @@ window.EFDPPrint = (() => {
     catch (error) { notify(`Could not restore backup: ${errorMessage(error)}`); }
   });
 
+  async function* backupLines(file) {
+    const reader = file.stream().pipeThrough(new TextDecoderStream('utf-8', { fatal: true })).getReader();
+    let pending = '';
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        pending += value;
+        let start = 0;
+        for (let end = pending.indexOf('\n'); end !== -1; end = pending.indexOf('\n', start)) {
+          yield pending.slice(start, end);
+          start = end + 1;
+        }
+        if (start) pending = pending.slice(start);
+      }
+      if (pending) yield pending;
+    } finally {
+      await reader.cancel();
+      reader.releaseLock();
+    }
+  }
+
+  async function* readBackup(file) {
+    if (await file.slice(0, backupPrefix.length).text() !== backupPrefix) {
+      const { packages, ...metadata } = JSON.parse(await file.text());
+      if (!Array.isArray(packages)) throw Error('Choose a valid Teal Line grader session backup.');
+      yield metadata;
+      yield* packages;
+      return;
+    }
+    const headerSuffix = ',"packages":[';
+    let needPackage = true;
+    let first = true;
+    let closed = false;
+    for await (const line of backupLines(file)) {
+      if (first && line.endsWith(headerSuffix)) {
+        first = false;
+        yield JSON.parse(line.slice(0, -headerSuffix.length) + '}');
+      } else if (!first && !needPackage && line === ']}') {
+        closed = true;
+      } else if (!first && !closed && needPackage) {
+        needPackage = line.endsWith(',');
+        yield JSON.parse(needPackage ? line.slice(0, -1) : line);
+      } else {
+        throw Error('The session backup contains an invalid PDF list.');
+      }
+    }
+    if (!closed) throw Error('The session backup is incomplete.');
+  }
+
   async function restoreSession(file, handle = null) {
-    const { format, version, session, packages } = JSON.parse(await file.text());
+    const entries = readBackup(file);
+    try {
+      const { value: metadata } = await entries.next();
+      await restoreBackupEntries(metadata, entries, handle);
+    } finally {
+      await entries.return();
+    }
+  }
+
+  async function restoreBackupEntries({ format, version, session }, entries, handle) {
     if (format !== 'teal-line-grader-backup' || version !== 1 ||
         typeof session?.config?.name !== 'string' || !session.config.name.trim() ||
         !['efdp', 'awards'].includes(session.config.type) || !session.grades ||
         typeof session.grades !== 'object' || Array.isArray(session.grades) ||
-        !Array.isArray(session.boardImports) || !Array.isArray(packages) || !packages.length) {
+        !Array.isArray(session.boardImports)) {
       throw Error('Choose a valid Teal Line grader session backup.');
     }
     const ids = new Set();
-    const restored = packages.map(({ id, name, path, pdf }) => {
+    const restored = [];
+    for await (const { id, name, path, pdf } of entries) {
       if (typeof id !== 'string' || !id || ids.has(id) || typeof name !== 'string' ||
           !/\.pdf$/i.test(name) || typeof path !== 'string' || typeof pdf !== 'string') {
         throw Error('The backup has a missing or duplicate PDF entry.');
       }
       ids.add(id);
-      const binary = atob(pdf);
-      if (!binary.slice(0, 1024).includes('%PDF-')) throw Error(`Invalid PDF: ${name}`);
-      const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
-      return { id, name, path, file: new File([bytes], name, { type: 'application/pdf' }) };
-    });
+      let bytes;
+      if (typeof Uint8Array.fromBase64 === 'function') {
+        bytes = Uint8Array.fromBase64(pdf);
+      } else {
+        const binary = atob(pdf);
+        bytes = new Uint8Array(binary.length);
+        for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+      }
+      if (!new TextDecoder().decode(bytes.subarray(0, 1024)).includes('%PDF-')) throw Error(`Invalid PDF: ${name}`);
+      restored.push({ id, name, path, file: new File([bytes], name, { type: 'application/pdf' }) });
+    }
+    if (!restored.length) throw Error('The session backup contains no PDFs.');
     if (state.config && !window.confirm('Restore this backup? It will replace the grader session and PDFs currently saved in this browser.')) return;
     clearTimeout(saveTimer);
     saveQueuedAt = undefined;
