@@ -8,7 +8,7 @@ window.AwardsBoard = (() => {
   const options = score => M.scoreValues.map(value => `<option ${value === score ? 'selected' : ''}>${value}</option>`).join('');
   const blank = () => ({ reports: [], revisions: [], decisions: [], feedback: {}, threshold: 2, expectedGraders: 2, recommendation: null, recommendationHistory: [] });
   const picker = document.getElementById('awards-import');
-  let state = blank(), demo = false, selected = null, message = '';
+  let state = blank(), demo = false, selected = null, message = '', nomineeSearch = '';
   function save() {
     if (demo) return;
     try { localStorage.setItem(storageKey, JSON.stringify(state)); }
@@ -144,6 +144,17 @@ window.AwardsBoard = (() => {
     };
   }
 
+  function filterNominees() {
+    const search = nomineeSearch.trim().toLowerCase().replace(/_/g, ' ');
+    const nominees = [...host.querySelectorAll('[data-award-nominee-row]')];
+    const shown = nominees.filter(row => {
+      row.hidden = !row.dataset.awardNomineeRow.includes(search);
+      return !row.hidden;
+    }).length;
+    const status = host.querySelector('#awards-match-count');
+    if (status) status.textContent = search ? (shown ? `${shown} of ${nominees.length} shown` : 'No nominees match') : '';
+  }
+
   function render() {
     const members = rows(), groups = ties(members);
     const template = state.reports[0]?.awardTemplate;
@@ -171,6 +182,7 @@ window.AwardsBoard = (() => {
           ${unresolved.map(group => `<li><button class="text-button" data-award-focus="award-tie-${groups.indexOf(group)}">Resolve tie · ${group[0].average.toFixed(2)}</button> · ${group.map(item => esc(item.name)).join(', ')}</li>`).join('')}
         </ul>`}</section>
       <section class="table-card"><div class="section-head"><div><h2>Ranked nominees</h2><p>Ranked by average final vote. Select a nominee to review votes, revisions, and feedback.</p></div><button class="secondary" data-award-action="print-all" ${members.some(item => item.missing.length) ? 'disabled' : ''}>Print all feedback</button></div>
+      <div class="ranking-controls"><label class="filter-search">Find a nominee<input id="awards-search" type="search" value="${esc(nomineeSearch)}" placeholder="Search by name"></label><span class="table-count" id="awards-match-count" role="status"></span></div>
       <div class="table-scroll"><table><thead><tr><th>Order</th><th>Nominee</th><th>Average final vote</th><th>Spread</th><th>Status</th></tr></thead><tbody>${ordered.map((item, index) => {
         const group = groups.find(group => group.includes(item));
         const unresolvedTie = group && !resolution(group);
@@ -179,7 +191,7 @@ window.AwardsBoard = (() => {
           item.spread >= state.threshold ? 'Open split' : '',
           unresolvedTie ? 'Unresolved tie' : '',
         ].filter(Boolean);
-        return `<tr class="${flags.length ? 'award-row-attention' : ''}"><td>${flags.length ? '—' : index + 1}</td><td><button class="command-member" data-nominee="${esc(item.key)}">${esc(item.name)}</button></td><td>${item.average?.toFixed(2) ?? '—'}</td><td>${item.spread.toFixed(2)}</td><td>${flags.length ? flags.map(flag => `<span class="award-issue">${flag}</span>`).join(' ') : group ? 'Tie resolved' : 'Ready'}</td></tr>`;
+        return `<tr class="${flags.length ? 'award-row-attention' : ''}" data-award-nominee-row="${esc(item.name.toLowerCase())}"><td>${flags.length ? '—' : index + 1}</td><td><button class="command-member" data-nominee="${esc(item.key)}">${esc(item.name)}</button></td><td>${item.average?.toFixed(2) ?? '—'}</td><td>${item.spread.toFixed(2)}</td><td>${flags.length ? flags.map(flag => `<span class="award-issue">${flag}</span>`).join(' ') : group ? 'Tie resolved' : 'Ready'}</td></tr>`;
       }).join('')}</tbody></table></div></section>
       ${groups.map((group, index) => {
         const decision = resolution(group);
@@ -199,6 +211,7 @@ window.AwardsBoard = (() => {
       <button class="secondary" ${row.votes.length ? '' : 'disabled'}>Save grader revisions</button></form>
       <form id="award-feedback" class="awards-fields"><label>Board President feedback <textarea name="comment" placeholder="What worked, and what should improve?">${esc(state.feedback[row.key])}</textarea></label><button class="secondary">Save feedback</button></form>
       <details><summary>Preview member feedback</summary>${report(row)}</details><button class="primary" data-award-action="print-one" ${row.missing.length ? 'disabled' : ''}>Print member feedback</button></div></dialog>` : ''}`;
+    filterNominees();
     const dialog = host.querySelector('dialog');
     if (dialog) { highlightVoteSplits(dialog.querySelector('#award-regrade')); dialog.showModal(); dialog.addEventListener('close', () => { selected = null; render(); }, { once: true }); }
   }
@@ -207,6 +220,7 @@ window.AwardsBoard = (() => {
     state = practice ? { ...blank(), expectedGraders: reports.length } : load();
     selected = null;
     message = '';
+    nomineeSearch = '';
     try { if (reports.length) addReports(reports); }
     catch (error) { message = error.message; }
     efdp.hidden = true;
@@ -220,6 +234,11 @@ window.AwardsBoard = (() => {
     try { addReports(await Promise.all(files.map(async file => JSON.parse(await file.text())))); message ||= `Imported ${files.length} score files.`; }
     catch (error) { message = error.message; }
     render();
+  });
+  host.addEventListener('input', event => {
+    if (event.target.id !== 'awards-search') return;
+    nomineeSearch = event.target.value;
+    filterNominees();
   });
   host.addEventListener('change', event => {
     if (event.target.matches('#award-regrade select[name="score"]')) {

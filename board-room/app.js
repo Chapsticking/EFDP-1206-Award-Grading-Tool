@@ -142,7 +142,7 @@
     if (!status.rosterReady) return '<button class="primary" data-action="confirm-rosters">Review rosters</button>';
     if (status.overAllocated) return '<button class="primary" data-action="settings">Edit allocations</button>';
     if (status.complete) return '<button class="primary" data-tab="briefing">Review recommendation →</button>';
-    return '<span>Use the ranking table below to find the affected candidates.</span>';
+    return '<button type="button" class="secondary" data-action="show-ranking-issues">Show candidates needing attention</button>';
   }
 
   function render() {
@@ -673,7 +673,7 @@
     if (!action) return;
     if (action === 'open-archive') { archiveInput.click(); return; }
     if (action === 'close-archive' && activeBoard) {
-      ({ state, tab, feedbackMember, importErrors } = activeBoard);
+      ({ state, tab, feedbackMember, importErrors, candidateSearch, attentionOnly } = activeBoard);
       activeBoard = null;
       selected = null;
       notice = '';
@@ -703,6 +703,15 @@
     if (action === 'import') input.click();
     if (action === 'awards-board') window.AwardsBoard.open();
     if (action === 'awards-demo') window.AwardsBoard.open(window.AWARD_DEMO_REPORTS, true);
+    if (action === 'show-ranking-issues') {
+      attentionOnly = true;
+      candidateSearch = '';
+      const search = document.getElementById('candidate-search');
+      if (search) search.value = '';
+      const checkbox = document.getElementById('ranking-attention-only');
+      if (checkbox) { checkbox.checked = true; checkbox.focus(); }
+      filterRanking();
+    }
     if (action === 'dismiss-import-errors') { importErrors = []; render(); }
     if (action === 'briefing') { tab = 'briefing'; render(); }
     if (action === 'settings' || action === 'confirm-rosters') {
@@ -775,7 +784,7 @@
     const file = archiveInput.files[0];
     archiveInput.value = '';
     if (!file) return;
-    const previous = { state, tab, feedbackMember, importErrors, selected, activeBoard };
+    const previous = { state, tab, feedbackMember, importErrors, selected, activeBoard, candidateSearch, attentionOnly };
     try {
       const record = JSON.parse(await file.text());
       if (record?.format !== 'efdp-board-room' || ![2, 3].includes(record.version)) {
@@ -807,7 +816,7 @@
         throw Error('The archive contains an incomplete board order.');
       }
       regradeWindow?.close();
-      activeBoard = { ...(activeBoard || { state, tab, feedbackMember, importErrors }), filename: file.name };
+      activeBoard = { ...(activeBoard || { state, tab, feedbackMember, importErrors, candidateSearch, attentionOnly }), filename: file.name };
       state = record;
       candidateSearch = '';
       attentionOnly = false;
@@ -819,7 +828,7 @@
       render();
       app.querySelector('[data-action="close-archive"]')?.focus();
     } catch (error) {
-      ({ state, tab, feedbackMember, importErrors, selected, activeBoard } = previous);
+      ({ state, tab, feedbackMember, importErrors, selected, activeBoard, candidateSearch, attentionOnly } = previous);
       toast(`Could not open board archive. ${error.message}`);
     }
   });
