@@ -211,3 +211,16 @@
 [data-theme="dark"] .save-status-chip[data-tone="pending"]{background:#46351e;border-color:#906f47;color:#ffdd9b}
 [data-theme="dark"] .save-status-chip[data-tone="error"]{background:#492e2e;border-color:#9b6560;color:#ffd0c5}
 [data-theme="dark"] .save-status-chip[data-tone="confirmed"]{background:#1e4036;border-color:#4c7c6d;color:#bdebd5}
+
+.about-dialog{width:min(100%,480px)}
+.about-title{display:flex;align-items:center;gap:12px}
+.about-description{margin:0 0 22px;color:inherit;max-width:36ch;line-height:1.55}
+.about-byline{padding:16px 0;border-block:1px solid currentColor;border-color:color-mix(in srgb,currentColor 20%,transparent)}
+.about-byline span,.about-byline strong{display:block}
+.about-byline span{font-size:.8rem}
+.about-byline strong{font-family:Georgia,serif;font-size:1.65rem;font-weight:500;font-style:italic;margin-top:4px}
+.about-links{display:flex;flex-wrap:wrap;gap:8px 18px;margin:16px 0 22px}
+.about-links a{color:inherit;font-size:.875rem;font-weight:650;text-underline-offset:3px}
+.about-extra{font-size:.8rem}
+.about-extra summary{cursor:pointer;width:fit-content}
+.about-extra p{margin:8px 0 0}

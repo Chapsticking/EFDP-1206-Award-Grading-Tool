@@ -719,7 +719,22 @@
   }
   function openCredits() {
     state.modal = 'credits';
-    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="credits-title"><div class="modal-head"><h2 id="credits-title">About Teal Line</h2><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p>Created by Nathaniel Pahlow (Chapsticking).</p><p><a href="https://github.com/Chapsticking" target="_blank" rel="noopener noreferrer">GitHub profile</a> · <a href="https://www.linkedin.com/in/nathaniel-pahlow/" target="_blank" rel="noopener noreferrer">LinkedIn profile</a> · <a href="https://github.com/Chapsticking/EFDP-1206-Award-Grading-Tool" target="_blank" rel="noopener noreferrer">Project repository</a></p><details><summary>Open the official teal assessment</summary><p>This app was graded 10 out of 10 for teal. The board is still investigating the other colors.</p></details></div></div>`;
+    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop">
+      <div class="modal about-dialog" role="dialog" aria-modal="true" aria-labelledby="credits-title">
+        <div class="modal-head">
+          <div class="about-title"><span class="brand-icon" aria-hidden="true">✦</span><h2 id="credits-title">About Teal Line</h2></div>
+          <button class="icon-btn" data-close-modal aria-label="Close">×</button>
+        </div>
+        <p class="about-description">An offline workspace for grading EFDP and AF 1206 packages and running boards.</p>
+        <div class="about-byline"><span>Designed and built by</span><strong>Nathaniel Pahlow</strong></div>
+        <nav class="about-links" aria-label="Creator and project links">
+          <a href="https://github.com/Chapsticking" target="_blank" rel="noopener noreferrer">GitHub profile <span aria-hidden="true">↗</span></a>
+          <a href="https://www.linkedin.com/in/nathaniel-pahlow/" target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span></a>
+          <a href="https://github.com/Chapsticking/EFDP-1206-Award-Grading-Tool" target="_blank" rel="noopener noreferrer">Project repository <span aria-hidden="true">↗</span></a>
+        </nav>
+        <details class="about-extra"><summary>Teal assessment</summary><p>This app was graded 10 out of 10 for teal. The board is still investigating the other colors.</p></details>
+      </div>
+    </div>`;
   }
   function openSettings() {
     state.modal = 'settings';
