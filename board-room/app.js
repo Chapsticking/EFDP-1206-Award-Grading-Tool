@@ -6,7 +6,7 @@
   const archiveInput = document.getElementById('board-archive');
   const archiveButton = '<button type="button" class="secondary" data-action="open-archive" title="Open a JSON file from Export board record in a read-only view. Your active board stays in place.">Open board archive</button>';
   let activeBoard, pendingFirstImport;
-  let candidateSearch = '', attentionOnly = false;
+  let candidateSearch = '', attentionOnly = false, commandSearch = '';
   const practice = new URLSearchParams(location.search).get('demo') === 'feedback';
   const DB = practice ? 'efdp-board-room-practice' : 'efdp-board-room';
   const initial = () => ({ config: null, imports: {}, revisions: {}, history: [], locked: null });
@@ -156,6 +156,7 @@
       filterRanking();
       if (selected) showMemberReview(selected);
     }
+    if (tab === 'command') filterCommandOrder();
   }
 
   function filterRanking() {
@@ -527,6 +528,21 @@
     };
   }
 
+  function filterCommandOrder() {
+    const form = document.getElementById('command-form');
+    if (!form) return;
+    const query = commandSearch.trim().toLowerCase().replace(/_/g, ' ');
+    const candidates = [...form.querySelectorAll('[data-command-candidate]')];
+    let shown = 0;
+    for (const row of candidates) {
+      row.hidden = !row.dataset.commandCandidate.includes(query);
+      if (!row.hidden) shown++;
+    }
+    form.querySelectorAll('.cut').forEach(row => { row.hidden = Boolean(query); });
+    const status = form.querySelector('#command-match-count');
+    status.textContent = query ? (shown ? `${shown} of ${candidates.length} shown` : 'No candidates match') : '';
+  }
+
   function commanderReview(rows) {
     const readiness = stats(rows);
     if (!state.locked || (activeBoard ? !state.commander : !readiness.complete)) return nextBoardStep(rows, readiness);
@@ -555,14 +571,14 @@
       if (decision) return comment ? `<p class="command-comment">${esc(comment)}</p>` : '';
       return `<textarea class="command-comment" rows="2" name="${esc('leadership-comment:' + key)}" aria-label="${esc('Leadership comment for ' + name)}" placeholder="Strengths and next steps">${esc(comment)}</textarea>`;
     };
-    return `<section class="table-card command-review${decision ? ' final-order' : ''}"><div class="section-head"><div>${decision ? `<p class="eyebrow">${esc(state.config.title)} · Commander decision</p>` : ''}<h2>${decision ? 'Final force distribution' : 'Commander review'}</h2><p>${decision ? `Recorded for ${esc(decision.name)} · ${esc(date(decision.at))} · ${allocationSummary.label}` : 'Commander: Use your FD rank dropdown to move any candidate to any position. Set a promotion recommendation for any candidate. By FD rank uses the cut lines as defaults. A manual choice stays with the candidate when you reorder.'}</p></div></div>
-      <form id="command-form"><div class="table-scroll"><table><thead><tr><th>Member</th><th>Board average</th><th>Chief score</th><th>Commander score</th><th>Board FD rank</th><th>${decision ? 'Final FD rank' : 'Commander FD rank'}</th><th>Promotion recommendation</th><th>Leadership comment</th></tr></thead><tbody>${order.map((key, index) => {
+    return `<section class="table-card command-review${decision ? ' final-order' : ''}"><div class="section-head"><div>${decision ? `<p class="eyebrow">${esc(state.config.title)} · Commander decision</p>` : ''}<h2>${decision ? 'Final force distribution' : 'Commander review'}</h2><p>${decision ? `Recorded for ${esc(decision.name)} · ${esc(date(decision.at))} · ${allocationSummary.label}` : 'Select a member to read the board’s feedback. Use Commander FD rank to reorder. Manual promotion recommendations stay with the member.'}</p></div></div>
+      <form id="command-form"><div class="ranking-controls command-filters"><label class="filter-search">Find a candidate<input id="command-search" type="search" value="${esc(commandSearch)}" placeholder="Search by name"></label><span id="command-match-count" class="table-count" role="status"></span></div><div class="table-scroll"><table><thead><tr><th>Member</th><th>Board average</th><th>Chief score</th><th>Commander score</th><th>Board FD rank</th><th>${decision ? 'Final FD rank' : 'Commander FD rank'}</th><th>Promotion recommendation</th><th>Leadership comment</th></tr></thead><tbody>${order.map((key, index) => {
         const boardIndex = board.findIndex(row => row.key === key);
         const name = rows.find(row => row.key === key)?.name || key;
         const scores = (decision || draft).scores[key] || {};
-        return `<tr><td><button type="button" class="command-member" data-snapshot="${esc(key)}" aria-haspopup="dialog">${esc(memberName(name))}</button></td><td>${fmt(board[boardIndex].score)}</td><td>${scoreInput(key, 'Chief', scores.Chief)}</td><td>${scoreInput(key, 'Commander', scores.Commander)}</td><td>${boardIndex + 1}</td><td>${decision ? index + 1 : `<select data-move="${esc(key)}" aria-label="Commander FD rank for ${esc(name)}">${order.map((_, position) => `<option value="${position}" ${position === index ? 'selected' : ''}>${position + 1}</option>`).join('')}</select>`}</td><td>${recommendationField(key, name, index)}</td><td>${commentField(key, memberName(name))}</td></tr>${cutLine(index + 1)}`;
+        return `<tr data-command-candidate="${esc(memberName(name).toLowerCase())}" class="${boardIndex !== index ? 'command-rank-revised' : ''}"><td><button type="button" class="command-member" data-snapshot="${esc(key)}" aria-haspopup="dialog">${esc(memberName(name))}</button></td><td>${fmt(board[boardIndex].score)}</td><td>${scoreInput(key, 'Chief', scores.Chief)}</td><td>${scoreInput(key, 'Commander', scores.Commander)}</td><td>${boardIndex + 1}</td><td>${decision ? index + 1 : `<select data-move="${esc(key)}" aria-label="Commander FD rank for ${esc(name)}">${order.map((_, position) => `<option value="${position}" ${position === index ? 'selected' : ''}>${position + 1}</option>`).join('')}</select>`}</td><td>${recommendationField(key, name, index)}</td><td>${commentField(key, memberName(name))}</td></tr>${cutLine(index + 1)}`;
       }).join('')}</tbody></table></div>
-      <div class="command-controls">${decision ? `${decision.note ? `<p>Previous decision note: ${esc(decision.note)}</p>` : ''}<button type="button" class="secondary" data-action="print">Print final order</button>${activeBoard ? '' : '<button type="button" class="secondary" data-action="edit-command">Revise decision</button>'}` : `<p id="command-allocations" role="status">${allocationSummary.label}${allocationSummary.overAllocated ? ' · Reduce the selected recommendations to fit the allocations before recording.' : ''}</p><label>Commander name<input name="commander-name" value="${esc(draft.name)}" required></label>${draft.note ? `<p>Previous decision note: ${esc(draft.note)}</p>` : ''}<button type="submit" class="primary">Record final FD order</button>`}</div></form></section>`;
+      <div class="command-controls${decision ? '' : ' command-draft-controls'}">${decision ? `${decision.note ? `<p>Previous decision note: ${esc(decision.note)}</p>` : ''}<button type="button" class="secondary" data-action="print">Print final order</button>${activeBoard ? '' : '<button type="button" class="secondary" data-action="edit-command">Revise decision</button>'}` : `<p id="command-allocations" role="status" class="${allocationSummary.overAllocated ? 'allocation-warning' : ''}">${allocationSummary.label}${allocationSummary.overAllocated ? ' · Reduce the selected recommendations to fit the allocations before recording.' : ''}</p><label>Commander name<input name="commander-name" value="${esc(draft.name)}" required></label>${draft.note ? `<p>Previous decision note: ${esc(draft.note)}</p>` : ''}<button type="submit" class="primary">Record final FD order</button>`}</div></form></section>`;
   }
 
   function captureCommand(form) {
@@ -595,7 +611,9 @@
     } else {
       state.commandDraft = draft;
       const summary = commandAllocationSummary(draft, state.locked.allocations || state.config);
-      form.querySelector('#command-allocations').textContent = summary.label +
+      const allocations = form.querySelector('#command-allocations');
+      allocations.classList.toggle('allocation-warning', summary.overAllocated);
+      allocations.textContent = summary.label +
         (summary.overAllocated ? ' · Reduce the selected recommendations to fit the allocations before recording.' : '');
     }
     await save();
@@ -673,7 +691,7 @@
     if (!action) return;
     if (action === 'open-archive') { archiveInput.click(); return; }
     if (action === 'close-archive' && activeBoard) {
-      ({ state, tab, feedbackMember, importErrors, candidateSearch, attentionOnly } = activeBoard);
+      ({ state, tab, feedbackMember, importErrors, candidateSearch, attentionOnly, commandSearch } = activeBoard);
       activeBoard = null;
       selected = null;
       notice = '';
@@ -756,9 +774,14 @@
     }
   });
   app.addEventListener('input', e => {
-    if (e.target.id !== 'candidate-search') return;
-    candidateSearch = e.target.value;
-    filterRanking();
+    if (e.target.id === 'candidate-search') {
+      candidateSearch = e.target.value;
+      filterRanking();
+    }
+    if (e.target.id === 'command-search') {
+      commandSearch = e.target.value;
+      filterCommandOrder();
+    }
   });
   app.addEventListener('change', e => {
     if (e.target.id !== 'ranking-attention-only') return;
@@ -766,6 +789,7 @@
     filterRanking();
   });
   app.addEventListener('keydown', e => {
+    if (e.target.id === 'command-search' && e.key === 'Enter') { e.preventDefault(); return; }
     if (!e.target.matches('[data-member]')) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -784,7 +808,7 @@
     const file = archiveInput.files[0];
     archiveInput.value = '';
     if (!file) return;
-    const previous = { state, tab, feedbackMember, importErrors, selected, activeBoard, candidateSearch, attentionOnly };
+    const previous = { state, tab, feedbackMember, importErrors, selected, activeBoard, candidateSearch, attentionOnly, commandSearch };
     try {
       const record = JSON.parse(await file.text());
       if (record?.format !== 'efdp-board-room' || ![2, 3].includes(record.version)) {
@@ -816,10 +840,11 @@
         throw Error('The archive contains an incomplete board order.');
       }
       regradeWindow?.close();
-      activeBoard = { ...(activeBoard || { state, tab, feedbackMember, importErrors, candidateSearch, attentionOnly }), filename: file.name };
+      activeBoard = { ...(activeBoard || { state, tab, feedbackMember, importErrors, candidateSearch, attentionOnly, commandSearch }), filename: file.name };
       state = record;
       candidateSearch = '';
       attentionOnly = false;
+      commandSearch = '';
       tab = record.commander ? 'command' : record.locked ? 'briefing' : 'ranking';
       selected = null;
       feedbackMember = null;
@@ -828,7 +853,7 @@
       render();
       app.querySelector('[data-action="close-archive"]')?.focus();
     } catch (error) {
-      ({ state, tab, feedbackMember, importErrors, selected, activeBoard, candidateSearch, attentionOnly } = previous);
+      ({ state, tab, feedbackMember, importErrors, selected, activeBoard, candidateSearch, attentionOnly, commandSearch } = previous);
       toast(`Could not open board archive. ${error.message}`);
     }
   });

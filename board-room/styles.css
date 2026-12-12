@@ -292,3 +292,18 @@
 
 #awards-board tr[hidden]{display:none}
 #awards-match-count:empty{display:none}
+
+.command-review tr[hidden]{display:none}
+.command-rank-revised td:nth-child(6){font-weight:800;color:var(--teal)}
+.command-filters #command-match-count:empty{display:none}
+#command-allocations{align-self:center;margin:0;font-weight:650;color:var(--muted)}
+#command-allocations.allocation-warning{color:#8b470d}
+@media(prefers-color-scheme:dark){#command-allocations.allocation-warning{color:#ffd6a4}}
+@media screen and (min-width:1000px){
+  .command-review{overflow:clip}
+  .command-review .command-draft-controls{position:sticky;bottom:0;z-index:2;background:var(--white);border-top:1px solid var(--line);padding:10px 16px}
+  .command-draft-controls #command-allocations{margin-inline-end:auto}
+}
+@media print{
+  .command-review tr[data-command-candidate][hidden],.command-review tr.cut[hidden]{display:table-row!important}
+}
