@@ -31,6 +31,7 @@
   systemTheme.addEventListener('change', applyTheme);
   applyTheme();
   let saveTimer, saveQueuedAt, gradeResizeObserver;
+  let queueSearch = '', queueFilter = 'all';
   const pdfPageCounts = new WeakMap();
 
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -216,16 +217,15 @@
     closeObjectUrl();
     root.innerHTML = `<main class="setup-shell">
       <aside class="setup-aside"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div>
-        <div class="aside-copy"><div class="eyebrow">Local board workspace</div><h1>Focus on the<br>whole record.</h1><p>Read each package, capture your observations, and make a considered final recommendation. Your work stays on this device.</p></div>
-        <div class="aside-footer">OFFLINE READY &nbsp;·&nbsp; NO ACCOUNT REQUIRED</div></aside>
-      <section class="setup-main"><div class="setup-card"><div class="step-label">Session setup</div><h2>Prepare your board</h2><p class="muted">Select your PDF folder and identify the grader. Setup must be complete before packages open.</p>
-        ${guide('Enter your rank and name as it should appear in the board room. Pick the correct board type, then choose the folder containing the approved package PDFs.')}<div class="settings-tools"><button type="button" class="btn btn-primary" data-open-session>Resume previous session</button></div><p class="field-note">Choose your autosave file or last downloaded checkpoint.</p><details class="start-fresh" ${state.config ? 'open' : ''}><summary>Start fresh session</summary><form id="setup-form" class="form-grid">
+        <div class="aside-copy"><h1>Grader workspace</h1><p>Review EFDP or AF 1206 packages and send your completed scorecards to the recorder.</p></div></aside>
+      <section class="setup-main"><div class="setup-card"><h2>Grading session</h2>
+        ${guide('Enter your rank and name as it should appear in the board room. Pick the correct board type, then choose the folder containing the approved package PDFs.')}<div class="session-resume"><div><strong>Resume grading</strong><p class="field-note">Open your session file or latest checkpoint.</p></div><button type="button" class="btn btn-secondary" data-open-session>Resume previous session</button></div><details class="start-fresh" ${state.config ? 'open' : ''}><summary>Start fresh session</summary><form id="setup-form" class="form-grid">
           <div><label class="field-label" for="grader-name">Rank and name</label><input class="text-input" id="grader-name" type="text" required maxlength="100" placeholder="MSgt Alex Example" value="${esc(state.config?.name || '')}"><p class="field-note">This name appears on every exported package score.</p></div>
           <div><label class="field-label" for="board-type">Board type</label><select class="select-input" id="board-type"><option value="efdp" ${state.config?.type !== 'awards' ? 'selected' : ''}>EFDP · EPB package review</option><option value="awards" ${state.config?.type === 'awards' ? 'selected' : ''}>Standard award board · AF 1206</option></select><p class="field-note">Choose the scorecard that matches the selected PDF folder.</p></div>
           ${renderAwardTemplate(state.config?.awardTemplate || (state.config?.type === 'awards' ? Awards.legacy : Awards.quarterly))}
-          <div><span class="field-label">Package folder</span><div class="folder-picker"><div><strong id="folder-name">${esc(state.folderName || (state.packages.length ? state.config?.folderName : 'No folder selected'))}</strong><small id="folder-count">${state.selectedFiles.length || state.packages.length ? `${state.selectedFiles.length || state.packages.length} PDF${(state.selectedFiles.length || state.packages.length) === 1 ? '' : 's'} ready` : 'Choose a folder containing PDF packages'}</small></div><button type="button" class="btn btn-secondary" id="choose-folder">Choose folder</button></div><p class="field-note">Browsers do not expose the full file path. Selected PDFs are copied into local browser storage for next time.</p></div>
+          <div><span class="field-label">Package folder</span><div class="folder-picker"><div><strong id="folder-name">${esc(state.folderName || (state.packages.length ? state.config?.folderName : 'No folder selected'))}</strong><small id="folder-count">${state.selectedFiles.length || state.packages.length ? `${state.selectedFiles.length || state.packages.length} PDF${(state.selectedFiles.length || state.packages.length) === 1 ? '' : 's'} ready` : 'Choose a folder containing PDF packages'}</small></div><button type="button" class="btn btn-secondary" id="choose-folder">Choose folder</button></div><p class="field-note">Select the folder for this board cycle.</p></div>
           <div><label class="field-label" for="save-mode">Save method</label><select class="select-input" id="save-mode"><option value="checkpoint">Download checkpoints manually</option>${directFileSave ? `<option value="file" ${sessionFile ? 'selected' : ''}>Autosave to a chosen file</option>` : ''}</select><p class="field-note">${directFileSave ? 'File autosave checks write and read access before confirming the file. In checkpoint mode, download a checkpoint before closing.' : 'This browser does not offer direct file saving. Download a checkpoint before closing. The browser cache may be cleared on exit.'}</p></div>
-          <div><p class="error hidden" id="setup-error"></p><div class="setup-actions"><span class="fine-print">Your data is stored on this device only.</span><button class="btn btn-primary" type="submit">Enter workspace →</button></div></div>
+          <div><p class="error hidden" id="setup-error"></p><div class="setup-actions"><button class="btn btn-primary" type="submit">Enter workspace →</button></div></div>
         </form></details><button type="button" class="text-link" data-restore-backup>Open checkpoint with standard file picker</button><p class="field-note" style="margin-top:18px">Consolidating scores? <a href="board-room/index.html">Open the separate president's board room ↗</a></p></div></section></main>`;
   }
 
@@ -268,6 +268,10 @@
     const button = root.querySelector('.package-item.active');
     if (button) {
       const [statusClass, label] = packageStatus(selected());
+      if (button.dataset.gradeStatus !== statusClass) {
+        button.dataset.gradeStatus = statusClass;
+        if (queueFilter !== 'all') filterPackageQueue();
+      }
       const dot = button.querySelector('.status-dot');
       const className = statusClass ? `status-dot ${statusClass}` : 'status-dot';
       if (dot.className !== className) dot.className = className;
@@ -296,18 +300,40 @@
         : entry.epbs?.[period]?.narrative?.trim() ? 'Narrative added' : 'Narrative needed');
     }
   }
+  function filterPackageQueue() {
+    const list = root.querySelector('.package-list');
+    if (!list) return;
+    const query = queueSearch.trim().toLowerCase().replace(/_/g, ' ');
+    const rows = [...list.querySelectorAll('[data-package]')];
+    const visible = rows.filter(row => {
+      const name = row.querySelector('.package-name').textContent.toLowerCase().replace(/_/g, ' ');
+      const matchesStatus = queueFilter === 'all' || (row.dataset.gradeStatus === 'done') === (queueFilter === 'done');
+      row.hidden = !matchesStatus || !name.includes(query);
+      row.tabIndex = -1;
+      return !row.hidden;
+    });
+    const first = visible.find(row => row.classList.contains('active')) || visible[0];
+    if (first) first.tabIndex = 0;
+    const status = document.getElementById('queue-match-count');
+    status.textContent = visible.length === rows.length ? '' : visible.length ? `${visible.length} of ${rows.length} shown` : 'No matching packages';
+  }
+
   function renderWorkspace() {
     if (!state.config || !state.packages.length) return renderSetup();
     const item = selected() || state.packages[0];
     state.currentId = item.id;
     const queueOffset = root.querySelector(".package-list")?.scrollTop || 0;
     root.innerHTML = `<div class="workspace"><a class="skip-link" href="#grading-panel">Skip to grading</a><header class="topbar"><div class="workspace-nav"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div><a class="text-link" href="board-room/index.html">President’s board room ↗</a></div><button type="button" class="topbar-center text-link" id="save-status" title="${esc(sessionFile ? `${saveLocation()} ${fileSaveDetails()}` : saveLocation())}">${esc(saveStatus || (sessionFile ? 'Session file connected' : 'No file autosave'))}</button><div class="top-actions"><button type="button" class="btn btn-secondary" id="print-all-button">Print options</button><button class="btn btn-primary${readyToExport() ? ' export-ready' : ''}" id="export-button"><span class="export-sparkle" aria-hidden="true">✦</span><span class="export-label">${exportLabel(readyToExport())}</span></button><button class="btn btn-secondary" id="settings-button">Settings</button><span class="avatar" title="${esc(state.config.name)}">${esc(initials(state.config.name))}</span></div></header>
-      <div class="desk" style="--grade-width:${Number(state.config.gradeWidth) || 360}px"><aside class="sidebar"><div class="sidebar-head"><div class="section-kicker">Package queue</div><h2 id="overall-progress">${count()} of ${state.packages.length} graded</h2><div class="progress-track"><div class="progress-fill" id="overall-progress-fill" style="width:${Math.round(count() / state.packages.length * 100)}%"></div></div><p class="field-note">Choose a PDF, complete the scorecard, then save a final score.</p></div><nav class="package-list" aria-label="PDF packages">${state.packages.map(pkg => { const [statusClass, statusLabel] = packageStatus(pkg); return `<button class="package-item ${pkg.id === item.id ? 'active' : ''}" data-package="${esc(pkg.id)}" tabindex="${pkg.id === item.id ? 0 : -1}"><span class="package-icon">PDF</span><span><span class="package-name">${esc(pkg.name)}</span><span class="status"><i class="status-dot ${statusClass}"></i><span class="status-text">${statusLabel}</span></span><span class="mini-count">${progress(state.grades[gradeKey(pkg.id)]).done}/${progress(state.grades[gradeKey(pkg.id)]).total} steps</span><span class="mini-track"><span class="mini-fill" style="width:${Math.round(progress(state.grades[gradeKey(pkg.id)]).done / progress(state.grades[gradeKey(pkg.id)]).total * 100)}%"></span></span></span></button>`; }).join('')}</nav><div class="sidebar-foot"><button type="button" class="btn btn-secondary" id="next-package" style="width:100%;margin-bottom:8px" ${count() === state.packages.length ? "disabled" : ""}>Next ungraded package</button><button class="btn btn-secondary" id="add-folder" style="width:100%">Replace PDF folder</button></div></aside>
+      <div class="desk" style="--grade-width:${Number(state.config.gradeWidth) || 360}px"><aside class="sidebar"><div class="sidebar-head"><div class="section-kicker">Package queue</div><h2 id="overall-progress">${count()} of ${state.packages.length} graded</h2><div class="progress-track"><div class="progress-fill" id="overall-progress-fill" style="width:${Math.round(count() / state.packages.length * 100)}%"></div></div></div><div class="queue-controls">
+      <label class="sr-only" for="queue-search">Find a package</label><input id="queue-search" type="search" value="${esc(queueSearch)}" placeholder="Find a package">
+      <label class="sr-only" for="queue-filter">Package status</label><select id="queue-filter"><option value="all">All packages</option><option value="unfinished" ${queueFilter === 'unfinished' ? 'selected' : ''}>Needs grading</option><option value="done" ${queueFilter === 'done' ? 'selected' : ''}>Graded</option></select>
+      <small id="queue-match-count" role="status"></small></div><nav class="package-list" aria-label="PDF packages">${state.packages.map(pkg => { const [statusClass, statusLabel] = packageStatus(pkg); return `<button class="package-item ${pkg.id === item.id ? 'active' : ''}" data-package="${esc(pkg.id)}" data-grade-status="${statusClass}" tabindex="${pkg.id === item.id ? 0 : -1}"><span class="package-icon">PDF</span><span><span class="package-name">${esc(pkg.name)}</span><span class="status"><i class="status-dot ${statusClass}"></i><span class="status-text">${statusLabel}</span></span><span class="mini-count">${progress(state.grades[gradeKey(pkg.id)]).done}/${progress(state.grades[gradeKey(pkg.id)]).total} steps</span><span class="mini-track"><span class="mini-fill" style="width:${Math.round(progress(state.grades[gradeKey(pkg.id)]).done / progress(state.grades[gradeKey(pkg.id)]).total * 100)}%"></span></span></span></button>`; }).join('')}</nav><div class="sidebar-foot"><button type="button" class="btn btn-secondary" id="next-package" style="width:100%;margin-bottom:8px" ${count() === state.packages.length ? "disabled" : ""}>Next ungraded package</button><button class="btn btn-secondary" id="add-folder" style="width:100%">Replace PDF folder</button></div></aside>
       <main class="viewer"><div class="viewer-toolbar"><div style="min-width:0"><div class="viewer-title">${esc(item.name)}</div><div class="viewer-sub">Package ${state.packages.findIndex(p => p.id === item.id) + 1} of ${state.packages.length}</div></div><div class="viewer-actions"><button class="btn btn-secondary" data-rotate="-90" aria-label="Rotate current page counterclockwise">↶</button><button class="btn btn-secondary" data-rotate="90" aria-label="Rotate current page clockwise">↷</button><div class="markup-tools" role="group" aria-label="PDF markup">
         ${[['highlight', '▰', 'Highlight'], ['draw', '✎', 'Draw'], ['text', 'T', 'Text note'], ['move', '✥', 'Move'], ['edit', 'T✎', 'Edit note'], ['delete', '×', 'Delete mark']].map(([mode, icon, label]) => `<button type="button" class="btn btn-secondary markup-icon" data-markup-mode="${mode}" aria-label="${label}" aria-pressed="false" title="${label}"><span aria-hidden="true">${icon}</span></button>`).join('')}
         <button type="button" class="btn btn-secondary markup-icon" id="undo-markup" aria-label="Undo last mark on page" title="Undo last mark on page" disabled><span aria-hidden="true">↩</span></button>
       </div><button class="btn btn-secondary" id="open-pdf">Open original ↗</button></div></div><small id="markup-hint" class="markup-hint" aria-live="polite" hidden></small><div class="viewer-guide">${guide('Select a package on the left. Read the PDF here while the scan runs. Rotate sideways pages with the arrow buttons. Review the original page before relying on a highlighted phrase.')}</div><div class="scan-summary" id="scan-summary">Scanning searchable PDF text…</div><div class="pdf-stage" id="pdf-stage"><div class="pdf-fallback">Opening PDF…</div></div></main>
       <div class="grade-divider" tabindex="0" role="separator" aria-label="Resize grading panel" aria-orientation="vertical" aria-controls="grading-panel" title="Drag to resize grading panel"><span aria-hidden="true">↔</span></div><aside class="grade-panel" id="grading-panel" tabindex="-1"><div class="grade-head"><div class="section-kicker">${state.config.type === 'awards' ? 'Award evaluation' : 'EFDP evaluation'}</div><h2>Package scoring</h2><div class="muted" style="font-size:12px">${state.config.type === 'awards' ? 'Score each AF 1206 area from 6 to 10 in half point steps.' : 'Score the current EPB; write one narrative for each earlier EPB.'}</div><div class="grade-helpers"><button class="text-link" id="score-guide-button">View scoring guide ↗</button><button class="follow-pdf" id="follow-pdf" type="button" aria-pressed="${state.followPdf}" title="Keep the scorecard aligned with the PDF page">${state.followPdf ? 'Following PDF' : 'Follow PDF off'} · page <span id="follow-page">${state.currentPdfPage}</span></button></div><div class="grade-tabs"><button class="grade-tab ${state.gradeTab === 'scores' ? 'active' : ''}" data-grade-tab="scores">Scorecard</button><button class="grade-tab ${state.gradeTab === 'signals' ? 'active' : ''}" data-grade-tab="signals">Signals <span id="signal-count">${(state.scanResults[item.id] || []).length}</span></button></div><div class="current-progress"><div><strong id="current-progress">${progress(grade()).done} of ${progress(grade()).total} steps complete</strong><span id="feedback-count">${feedbackCount(grade())} feedback notes · optional, encouraged</span></div><div class="progress-track"><div class="progress-fill" id="current-progress-fill" style="width:${Math.round(progress(grade()).done / progress(grade()).total * 100)}%"></div></div></div></div><div class="grade-scroll" id="grade-scroll"></div><div class="grade-foot"><button class="btn btn-secondary" id="save-button">${sessionFile ? 'Save progress' : 'Download checkpoint'}</button><button class="btn btn-primary" id="review-button">Review & final score</button></div></aside></div></div><div id="modal-host"></div>`;
+    filterPackageQueue();
     root.querySelector(".package-list").scrollTop = queueOffset;
     bindGradeDivider();
     renderGrade();
@@ -915,6 +941,8 @@
     try {
       if (!sessionFile) await store.replacePackages(packages);
       state.packages = packages;
+      queueSearch = '';
+      queueFilter = 'all';
       state.scanResults = {};
       state.scanStatus = {};
       state.config.folderName = state.folderName;
@@ -1002,7 +1030,7 @@
     }
     const item = event.target.closest('[data-package]');
     if (!item || !['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
-    const items = [...item.closest('.package-list').querySelectorAll('[data-package]')];
+    const items = [...item.closest('.package-list').querySelectorAll('[data-package]:not([hidden])')];
     const index = items.indexOf(item);
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 :
       Math.max(0, Math.min(items.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)));
@@ -1052,6 +1080,11 @@
 
   root.addEventListener('input', event => {
     const target = event.target;
+    if (target.id === 'queue-search') {
+      queueSearch = target.value;
+      filterPackageQueue();
+      return;
+    }
     if (target.id === 'package-note') {
       const entry = grade();
       entry.packageNote = target.value;
@@ -1070,6 +1103,11 @@
     }
   });
   root.addEventListener('change', event => {
+    if (event.target.id === 'queue-filter') {
+      queueFilter = event.target.value;
+      filterPackageQueue();
+      return;
+    }
     if (event.target.id === 'board-type') {
       const fieldset = document.getElementById('award-template');
       fieldset.hidden = fieldset.disabled = event.target.value !== 'awards';
@@ -1112,6 +1150,11 @@
       const next = [...state.packages.slice(index + 1), ...state.packages.slice(0, index + 1)]
         .find(item => !complete(state.grades[gradeKey(item.id)]));
       packageButton = next && root.querySelector(`[data-package="${CSS.escape(next.id)}"]`);
+      if (packageButton?.hidden) {
+        queueSearch = '';
+        queueFilter = 'all';
+        filterPackageQueue();
+      }
       packageButton?.scrollIntoView({ block: 'nearest' });
     }
     if (packageButton) { state.currentId = packageButton.dataset.package; renderWorkspace(); root.querySelector(".package-item.active")?.focus({ preventScroll: true }); if (sessionFile) queueSave(); else await persist(); return; }

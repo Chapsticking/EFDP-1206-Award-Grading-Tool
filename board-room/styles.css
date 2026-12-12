@@ -269,3 +269,23 @@
 .award-split-peers{display:block;font-weight:650;color:#854411}
 .award-split-peers:empty{display:none}
 @media(prefers-color-scheme:dark){.award-vote-split{background:#493426;border-inline-start-color:#e5a667}.award-split-peers{color:#ffd6a4}}
+
+/* Compact controls for reviewing large boards */
+.ranking-controls{display:flex;align-items:end;flex-wrap:wrap;gap:10px 20px;padding:0 20px 14px}
+.filter-search{display:grid;gap:4px;font-size:12px;font-weight:700}
+.filter-search input{min-width:0;width:min(250px,72vw);padding:7px 9px;border:1px solid #789799;border-radius:6px;background:var(--white);color:var(--ink);font:inherit}
+.filter-toggle{display:flex;align-items:center;gap:6px;min-height:32px;font-weight:650}
+.filter-toggle input{accent-color:#0d8587}
+.ranking-table tr[hidden]{display:none}
+.section-head{flex-wrap:wrap}
+.top-actions{flex-wrap:wrap}
+.board-status div+div{border-inline-start:1px solid var(--line);padding-inline-start:12px}
+@media(max-width:600px){
+  .ranking-controls{padding-inline:12px}
+  .board-status div+div{border-inline-start:0;padding-inline-start:0}
+  .workflow-tabs .analytics-tab{margin-left:0}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;transition-duration:0s!important;animation-duration:0s!important}
+}
+@media print{.ranking-controls{display:none}}

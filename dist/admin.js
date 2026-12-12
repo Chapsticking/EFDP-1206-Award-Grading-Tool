@@ -1409,6 +1409,7 @@ window.AwardsBoard = (() => {
   const archiveInput = document.getElementById('board-archive');
   const archiveButton = '<button type="button" class="secondary" data-action="open-archive" title="Open a JSON file from Export board record in a read-only view. Your active board stays in place.">Open board archive</button>';
   let activeBoard, pendingFirstImport;
+  let candidateSearch = '', attentionOnly = false;
   const practice = new URLSearchParams(location.search).get('demo') === 'feedback';
   const DB = practice ? 'efdp-board-room-practice' : 'efdp-board-room';
   const initial = () => ({ config: null, imports: {}, revisions: {}, history: [], locked: null });
@@ -1474,7 +1475,7 @@ window.AwardsBoard = (() => {
 
   const boardGuides = {
     setup: 'Set the Promote Now and Must Promote allocations. Import the grader exports to fill the voter and candidate lists. Review those lists against the expected voters and the MEL before recording the recommendation.',
-    ranking: 'Import one JSON export per voter. Each row is a candidate and each voter has a column. Collect any missing scores, then open a candidate to read the feedback or regrade.',
+    ranking: 'Import one JSON export per voter. Use Needs attention to find missing votes, splits, and cut-line ties. Open a candidate to review their votes, feedback, and regrade options.',
     patterns: 'Compare each grader with peers on the same packages. Consistent differences can prompt a discussion. Review the supporting comments before drawing conclusions.',
     history: 'Open a candidate timeline to see imported scores, meeting changes, and their reasons. Export the board record if you need a local copy.',
     briefing: 'Follow the next action at the top. Confirm the rosters, collect every vote, and settle splits and cut-line ties. Record the board recommendation before the Commander reviews it.',
@@ -1485,7 +1486,7 @@ window.AwardsBoard = (() => {
   const practiceLink = '<a class="secondary practice-link" title="Open a fictional board in a separate tab to explore the workflow and feedback reports." href="?demo=feedback" target="_blank" rel="noopener">Preview fictional feedback ↗</a>';
 
   function setup() {
-    app.innerHTML = `<main class="setup"><div class="setup-mark">✦ TEAL LINE</div><h1>Board room</h1><p>Import EFDP or awards scorecards, or reopen a saved board record.</p>
+    app.innerHTML = `<main class="setup"><div class="setup-mark">✦ TEAL LINE</div><h1>Board room</h1><p>Import EFDP or awards scorecards to start a board. Open a saved record to review or resume an EFDP board.</p>
       <div class="board-entry-actions"><button type="button" class="primary" data-action="import">Import scorecards</button>${archiveButton}</div>
       <details class="board-entry-practice"><summary>Practice with fictional data</summary><div class="board-entry-actions"><a class="secondary practice-link" href="?demo=feedback" target="_blank" rel="noopener" title="Opens in a new tab">Try fictional EFDP board</a><button type="button" class="secondary" data-action="awards-demo">Try fictional awards board</button></div></details>
       ${pendingFirstImport ? `${boardGuide('setup')}<form id="setup-form" class="setup-card"><h2>Set up your EFDP board</h2><p class="hint">EFDP scorecards detected. Enter the allocations to finish importing them.</p><label>Board title<input name="title" required maxlength="100" value="${esc(state.config?.title || 'EFDP Board')}"></label><div class="setup-grid"><label>Promote Now allocations<input name="pn" type="number" min="0" max="999" required value="${state.config?.pn ?? 1}"></label><label>Must Promote allocations<input name="mp" type="number" min="0" max="999" required value="${state.config?.mp ?? 1}"></label></div>${rosterFields()}<p class="hint">These are planning inputs. The board must still settle open splits and cut-line ties before recording its order.</p><button class="primary" type="submit">Create board room</button></form>` : ''}<a class="back" href="grader.html">← Grader workspace</a><div id="notice" class="notice" role="status">${esc(notice)}</div></main>`;
@@ -1554,7 +1555,27 @@ window.AwardsBoard = (() => {
     app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>${activeBoard ? 'Board archive · Read only' : practice ? 'Fictional practice board' : 'President’s workspace'}</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions">${activeBoard ? `<button data-action="close-archive" class="ghost" title="Close this read-only archive and return to your current board.">Return to active board</button>${state.version === 3 ? '<button data-action="resume-archive" class="primary">Resume board from backup</button>' : ''}` : '<span class="saved">Export a backup before closing</span><button data-action="export" class="ghost" title="Download an editable board backup. Use Open board archive and Resume board from backup after a browser reset.">Export board record</button><button data-action="briefing" class="primary" title="Open the printable board recommendation with the ranked order, allocation cut lines, and score revisions.">Colonel briefing</button>'}</div></header><div class="subbar"><a href="grader.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports</span>${activeBoard ? `<span>Exported ${esc(date(state.exportedAt))} · ${esc(activeBoard.filename)}</span>` : `<button data-action="settings" title="Review or change the Promote Now and Must Promote allocations and confirm the voter and candidate rosters.">Board setup · ${state.config.pn} PN / ${state.config.mp} MP</button>`}</div><main class="main"><section class="board-toolbar" aria-label="Board status and actions"><dl class="board-status">
       <div><dt>Packages</dt><dd>${rows.length}</dd></div><div><dt>Open splits</dt><dd class="${s.splits ? 'status-attention' : ''}">${s.splits}</dd></div><div><dt>Cut-line ties</dt><dd class="${s.ties ? 'status-attention' : ''}">${s.ties}</dd></div><div><dt>Board order</dt><dd>${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</dd></div>
       </dl><div class="board-toolbar-actions">${activeBoard ? '' : '<button data-action="import" class="primary" title="Load individual grader score exports into the active EFDP board.">Import score files</button>'}${archiveButton}${practice || activeBoard ? '' : practiceLink}${activeBoard ? '' : '<button class="secondary" data-action="awards-board">Awards board</button>'}</div></section>${importErrors.length ? `<section class="board-next import-errors" role="alert"><div><h2>Some files could not be imported</h2><ul>${importErrors.map(error => `<li>${esc(error)}</li>`).join('')}</ul></div><button class="secondary" data-action="dismiss-import-errors">Dismiss</button></section>` : ''}${workflow(s)}${activeBoard ? '' : boardGuide(tab)}${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : tab === 'command' ? commanderReview(rows) : tab === 'feedback' ? feedbackView(rows, s) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><dialog id="member-review" aria-labelledby="member-review-title"></dialog></div>`;
-    if (tab === 'ranking' && selected) showMemberReview(selected);
+    if (tab === 'ranking') {
+      filterRanking();
+      if (selected) showMemberReview(selected);
+    }
+  }
+
+  function filterRanking() {
+    const table = app.querySelector('.ranking-table');
+    if (!table) return;
+    const search = candidateSearch.trim().toLowerCase().replace(/_/g, ' ');
+    const rows = [...table.querySelectorAll('[data-member]')];
+    let shown = 0;
+    for (const row of rows) {
+      const text = row.dataset.member.toLowerCase().replace(/_/g, ' ');
+      row.hidden = Boolean((attentionOnly && !row.classList.contains('ranking-attention')) || !text.includes(search));
+      if (!row.hidden) shown++;
+    }
+    const filtered = Boolean(search || attentionOnly);
+    table.querySelectorAll('.cut').forEach(row => { row.hidden = filtered; });
+    document.getElementById('ranking-match-count').textContent = filtered ? `${shown} of ${rows.length} shown` : `${rows.length} members`;
+    document.getElementById('ranking-no-results').hidden = shown !== 0;
   }
 
   function ranking(rows, s) {
@@ -1577,7 +1598,8 @@ window.AwardsBoard = (() => {
       </dl></td></tr>
         ${pn > 0 && index + 1 === Math.min(pn, rows.length) ? cut('Promote Now cut line') : ''}${mp > 0 && index + 1 === Math.min(pn + mp, rows.length) ? cut('Must Promote cut line', 'mp') : ''}`;
     }).join('');
-    return `<section class="table-card ranking-card"><div class="section-head"><div><h2>Ranked packages</h2><p>Select a candidate for individual votes and comments. Vote spread is the gap between the highest and lowest final votes.</p></div><span class="table-count">${rows.length} members</span></div><table class="ranking-table"><thead><tr><th scope="col">Rank</th><th scope="col">Candidate</th><th scope="col">Board average</th><th scope="col">Scoring snapshot</th></tr></thead><tbody>${body}</tbody></table></section>`;
+    return `<section class="table-card ranking-card"><div class="section-head"><div><h2>Ranked packages</h2><p>Select a candidate for individual votes and comments. Vote spread is the gap between the highest and lowest final votes.</p></div><span class="table-count" id="ranking-match-count" role="status">${rows.length} members</span></div>
+      <div class="ranking-controls"><label class="filter-search">Find a candidate<input id="candidate-search" type="search" value="${esc(candidateSearch)}" placeholder="Search by name"></label><label class="filter-toggle"><input id="ranking-attention-only" type="checkbox" ${attentionOnly ? 'checked' : ''}> Needs attention</label></div><table class="ranking-table"><thead><tr><th scope="col">Rank</th><th scope="col">Candidate</th><th scope="col">Board average</th><th scope="col">Scoring snapshot</th></tr></thead><tbody>${body}</tbody></table><p id="ranking-no-results" class="pad" hidden>No candidates match these filters.</p></section>`;
   }
 
   function showMemberReview(key, trigger) {
@@ -2127,6 +2149,16 @@ window.AwardsBoard = (() => {
       const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = `efdp-board-record-${new Date().toISOString().slice(0,10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
     }
   });
+  app.addEventListener('input', e => {
+    if (e.target.id !== 'candidate-search') return;
+    candidateSearch = e.target.value;
+    filterRanking();
+  });
+  app.addEventListener('change', e => {
+    if (e.target.id !== 'ranking-attention-only') return;
+    attentionOnly = e.target.checked;
+    filterRanking();
+  });
   app.addEventListener('keydown', e => {
     if (!e.target.matches('[data-member]')) return;
     if (e.key === 'Enter' || e.key === ' ') {
@@ -2136,7 +2168,7 @@ window.AwardsBoard = (() => {
     }
     if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
     e.preventDefault();
-    const rows = [...app.querySelectorAll('[data-member]')];
+    const rows = [...app.querySelectorAll('[data-member]:not([hidden])')];
     const index = rows.indexOf(e.target);
     const next = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 :
       Math.max(0, Math.min(rows.length - 1, index + (e.key === 'ArrowDown' ? 1 : -1)));
@@ -2180,6 +2212,8 @@ window.AwardsBoard = (() => {
       regradeWindow?.close();
       activeBoard = { ...(activeBoard || { state, tab, feedbackMember, importErrors }), filename: file.name };
       state = record;
+      candidateSearch = '';
+      attentionOnly = false;
       tab = record.commander ? 'command' : record.locked ? 'briefing' : 'ranking';
       selected = null;
       feedbackMember = null;
