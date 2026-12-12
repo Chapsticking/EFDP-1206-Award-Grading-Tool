@@ -77,20 +77,55 @@ window.EFDPViewer = (() => {
     }
   }
 
+  const rangeThreshold = 16 * 1024 ** 2;
+  const rangeChunkSize = 256 * 1024;
+
+  async function openPdf(pdfjsLib, file, signal, isCurrent) {
+    let task;
+    const options = { useSystemFonts: true };
+    if (file.size >= rangeThreshold && pdfjsLib.PDFDataRangeTransport) {
+      // Read local slices on demand. PDF.js can open the cross-reference table
+      // and first page without copying the entire PDF into its worker.
+      class LocalPdfRange extends pdfjsLib.PDFDataRangeTransport {
+        stopped = false;
+        requestDataRange(begin, end) {
+          file.slice(begin, end).arrayBuffer().then(data => {
+            if (!this.stopped && !signal?.aborted) this.onDataRange(begin, new Uint8Array(data));
+          }).catch(() => {
+            if (!this.stopped) task.destroy().catch(() => {});
+          });
+        }
+        abort() { this.stopped = true; }
+      }
+      if (!isCurrent()) return;
+      options.range = new LocalPdfRange(file.size, null);
+      options.rangeChunkSize = rangeChunkSize;
+      options.disableStream = true;
+      options.disableAutoFetch = true;
+    } else {
+      options.data = new Uint8Array(await file.arrayBuffer());
+      if (!isCurrent()) return;
+    }
+
+    task = pdfjsLib.getDocument(options);
+    const cancel = () => { task.destroy().catch(() => {}); };
+    signal?.addEventListener('abort', cancel, { once: true });
+    try {
+      return await task.promise;
+    } catch (error) {
+      await task.destroy().catch(() => {});
+      throw error;
+    } finally {
+      signal?.removeEventListener('abort', cancel);
+    }
+  }
+
   async function show(file, stage, onProgress, isCurrent, rotations = {}, forceOcr = false, { onlyPage, width = stage.clientWidth, onPage, signal } = {}) {
     const pdfjsLib = window.pdfjsLib;
     if (!pdfjsLib) throw new Error('The local PDF scanner did not load.');
     pdfjsLib.GlobalWorkerOptions.workerSrc = window.EFDP_PDF_WORKER_URL || new URL('vendor/pdf.worker.min.js', document.baseURI).href;
-    const data = new Uint8Array(await file.arrayBuffer());
-    if (!isCurrent()) return;
-    const task = pdfjsLib.getDocument({ data, useSystemFonts: true });
-    let pdf;
-    try {
-      pdf = await task.promise;
-    } catch (error) {
-      await task.destroy().catch(() => {});
-      throw error;
-    }
+    const pdf = await openPdf(pdfjsLib, file, signal, isCurrent);
+    if (!pdf) return;
     if (!isCurrent()) { await pdf.destroy(); return; }
     stage.classList.add('scan-mode');
     stage.replaceChildren();

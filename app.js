@@ -776,7 +776,10 @@
           <button class="icon-btn" data-close-modal aria-label="Close">×</button>
         </div>
         <p class="about-description">An offline workspace for grading EFDP and AF 1206 packages and running boards.</p>
-        <div class="about-byline"><span>Designed and built by</span><strong>Nathaniel Pahlow</strong></div>
+        <div class="about-byline">
+          <img class="about-photo" src="assets/creator-photo.jpg" alt="Nathaniel Pahlow at the beach" width="88" height="120">
+          <div><span>Designed and built by</span><strong>Nathaniel Pahlow</strong></div>
+        </div>
         <nav class="about-links" aria-label="Creator and project links">
           <a href="https://github.com/Chapsticking" target="_blank" rel="noopener noreferrer">GitHub profile <span aria-hidden="true">↗</span></a>
           <a href="https://www.linkedin.com/in/nathaniel-pahlow/" target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span></a>
