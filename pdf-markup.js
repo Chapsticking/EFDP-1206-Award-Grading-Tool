@@ -108,33 +108,39 @@ window.EFDPMarkup = (() => {
       const marks = read();
       const display = original ? marks.map(mark => mark === original ? draft : mark) : draft ? [...marks, draft] : marks;
       if (!display.length) {
-        if (canvas.width !== 1) canvas.width = canvas.height = 1;
+        if (canvas.width !== 1 || canvas.height !== 1) canvas.width = canvas.height = 1;
         return;
       }
-      if (canvas.width !== source.width) { canvas.width = source.width; canvas.height = source.height; }
+      if (canvas.width !== source.width || canvas.height !== source.height) { canvas.width = source.width; canvas.height = source.height; }
       paint(canvas, viewport, display);
     };
     canvases.set(card, redraw);
     redraw();
 
-    function point(event, { rect, cosine, sine }) {
+    function point(event) {
+      const rect = canvas.getBoundingClientRect();
+      const rotation = Number(body.dataset.previewRotation) || 0;
+      const radians = rotation * Math.PI / 180;
+      const cosine = Math.cos(radians), sine = Math.sin(radians);
       const rx = event.clientX - (rect.left + rect.width / 2);
       const ry = event.clientY - (rect.top + rect.height / 2);
-      const x = Math.min(viewport.width, Math.max(0, viewport.width / 2 + cosine * rx + sine * ry));
-      const y = Math.min(viewport.height, Math.max(0, viewport.height / 2 - sine * rx + cosine * ry));
+      const swapped = rotation % 180 !== 0;
+      const width = swapped ? rect.height : rect.width;
+      const height = swapped ? rect.width : rect.height;
+      const clamp = ratio => Math.min(1, Math.max(0, ratio));
+      const x = clamp(0.5 + (cosine * rx + sine * ry) / width) * viewport.width;
+      const y = clamp(0.5 + (-sine * rx + cosine * ry) / height) * viewport.height;
       return viewport.convertToPdfPoint(x, y);
     }
     canvas.addEventListener('pointerdown', async event => {
       const tool = mode();
       if (gesture || !tool || event.button !== 0) return;
       event.preventDefault();
-      const rotation = (Number(body.dataset.previewRotation) || 0) * Math.PI / 180;
-      const bounds = { rect: canvas.getBoundingClientRect(), cosine: Math.cos(rotation), sine: Math.sin(rotation) };
-      const start = point(event, bounds);
+      const start = point(event);
       if (tool === 'move') {
         const original = read().findLast(mark => hit(mark, start, 7 / viewport.scale));
         if (!original) return;
-        gesture = { id: event.pointerId, bounds, start, original };
+        gesture = { id: event.pointerId, start, original };
         canvas.setPointerCapture(event.pointerId);
         return;
       }
@@ -175,13 +181,13 @@ window.EFDPMarkup = (() => {
         return;
       }
       const draft = tool === 'draw' ? { type: tool, points: [start] } : { type: tool, start, end: start };
-      gesture = { id: event.pointerId, bounds, draft };
+      gesture = { id: event.pointerId, draft };
       canvas.setPointerCapture(event.pointerId);
     });
     canvas.addEventListener('pointermove', event => {
       if (event.pointerId !== gesture?.id) return;
-      const { bounds, draft, start, original } = gesture;
-      const next = point(event, bounds);
+      const { draft, start, original } = gesture;
+      const next = point(event);
       if (original) { redraw(moveMark(original, start, next, viewport), original); return; }
       if (draft.type === 'draw') draft.points.push(next);
       else draft.end = next;
@@ -189,9 +195,9 @@ window.EFDPMarkup = (() => {
     });
     canvas.addEventListener('pointerup', event => {
       if (event.pointerId !== gesture?.id) return;
-      const { bounds, draft, start, original } = gesture;
+      const { draft, start, original } = gesture;
       gesture = null;
-      const end = point(event, bounds);
+      const end = point(event);
       if (original) {
         if (Math.hypot(end[0] - start[0], end[1] - start[1]) > 0.5) replace(original, moveMark(original, start, end, viewport));
         redraw();

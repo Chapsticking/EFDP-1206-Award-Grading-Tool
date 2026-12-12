@@ -427,33 +427,39 @@ window.EFDPMarkup = (() => {
       const marks = read();
       const display = original ? marks.map(mark => mark === original ? draft : mark) : draft ? [...marks, draft] : marks;
       if (!display.length) {
-        if (canvas.width !== 1) canvas.width = canvas.height = 1;
+        if (canvas.width !== 1 || canvas.height !== 1) canvas.width = canvas.height = 1;
         return;
       }
-      if (canvas.width !== source.width) { canvas.width = source.width; canvas.height = source.height; }
+      if (canvas.width !== source.width || canvas.height !== source.height) { canvas.width = source.width; canvas.height = source.height; }
       paint(canvas, viewport, display);
     };
     canvases.set(card, redraw);
     redraw();
 
-    function point(event, { rect, cosine, sine }) {
+    function point(event) {
+      const rect = canvas.getBoundingClientRect();
+      const rotation = Number(body.dataset.previewRotation) || 0;
+      const radians = rotation * Math.PI / 180;
+      const cosine = Math.cos(radians), sine = Math.sin(radians);
       const rx = event.clientX - (rect.left + rect.width / 2);
       const ry = event.clientY - (rect.top + rect.height / 2);
-      const x = Math.min(viewport.width, Math.max(0, viewport.width / 2 + cosine * rx + sine * ry));
-      const y = Math.min(viewport.height, Math.max(0, viewport.height / 2 - sine * rx + cosine * ry));
+      const swapped = rotation % 180 !== 0;
+      const width = swapped ? rect.height : rect.width;
+      const height = swapped ? rect.width : rect.height;
+      const clamp = ratio => Math.min(1, Math.max(0, ratio));
+      const x = clamp(0.5 + (cosine * rx + sine * ry) / width) * viewport.width;
+      const y = clamp(0.5 + (-sine * rx + cosine * ry) / height) * viewport.height;
       return viewport.convertToPdfPoint(x, y);
     }
     canvas.addEventListener('pointerdown', async event => {
       const tool = mode();
       if (gesture || !tool || event.button !== 0) return;
       event.preventDefault();
-      const rotation = (Number(body.dataset.previewRotation) || 0) * Math.PI / 180;
-      const bounds = { rect: canvas.getBoundingClientRect(), cosine: Math.cos(rotation), sine: Math.sin(rotation) };
-      const start = point(event, bounds);
+      const start = point(event);
       if (tool === 'move') {
         const original = read().findLast(mark => hit(mark, start, 7 / viewport.scale));
         if (!original) return;
-        gesture = { id: event.pointerId, bounds, start, original };
+        gesture = { id: event.pointerId, start, original };
         canvas.setPointerCapture(event.pointerId);
         return;
       }
@@ -494,13 +500,13 @@ window.EFDPMarkup = (() => {
         return;
       }
       const draft = tool === 'draw' ? { type: tool, points: [start] } : { type: tool, start, end: start };
-      gesture = { id: event.pointerId, bounds, draft };
+      gesture = { id: event.pointerId, draft };
       canvas.setPointerCapture(event.pointerId);
     });
     canvas.addEventListener('pointermove', event => {
       if (event.pointerId !== gesture?.id) return;
-      const { bounds, draft, start, original } = gesture;
-      const next = point(event, bounds);
+      const { draft, start, original } = gesture;
+      const next = point(event);
       if (original) { redraw(moveMark(original, start, next, viewport), original); return; }
       if (draft.type === 'draw') draft.points.push(next);
       else draft.end = next;
@@ -508,9 +514,9 @@ window.EFDPMarkup = (() => {
     });
     canvas.addEventListener('pointerup', event => {
       if (event.pointerId !== gesture?.id) return;
-      const { bounds, draft, start, original } = gesture;
+      const { draft, start, original } = gesture;
       gesture = null;
-      const end = point(event, bounds);
+      const end = point(event);
       if (original) {
         if (Math.hypot(end[0] - start[0], end[1] - start[1]) > 0.5) replace(original, moveMark(original, start, end, viewport));
         redraw();
@@ -966,7 +972,6 @@ window.EFDPPrint = (() => {
   const store = window.EFDPStore;
   const root = document.getElementById('app');
   const folderInput = document.getElementById('folder-input');
-  const importInput = document.getElementById('import-input');
   const CATEGORIES = [
     ['EM', 'Executing the Mission'], ['LP', 'Leading People'],
     ['MR', 'Managing Resources'], ['IU', 'Improving the Unit'],
@@ -1765,13 +1770,14 @@ window.EFDPPrint = (() => {
   const backupLayout = 'one-package-per-line';
   const backupPrefix = JSON.stringify({ layout: backupLayout }).slice(0, -1) + ',';
 
-  async function makeBackup(session, packages) {
+  async function makeBackup(session, packages, onProgress) {
     const header = JSON.stringify({ layout: backupLayout, format: 'teal-line-grader-backup', version: 1, session });
     const parts = [header.slice(0, -1), ',"packages":[\n'];
-    for (const { id, name, path, file } of packages) {
+    for (const [index, { id, name, path, file }] of packages.entries()) {
       const pdf = await readPdf(file);
       if (parts.length > 2) parts.push(',\n');
       parts.push(new Blob([JSON.stringify({ id, name, path, pdf })]));
+      onProgress?.(index + 1, packages.length);
     }
     parts.push('\n]}');
     return new Blob(parts, { type: 'application/json' });
@@ -1830,13 +1836,22 @@ window.EFDPPrint = (() => {
     }
   }
 
+  let checkpointInProgress = false;
   async function downloadBackup(button) {
+    if (checkpointInProgress) { notify('A checkpoint is already being prepared.'); return; }
     const generation = saveGeneration;
     const session = structuredClone(sessionData());
     const packages = [...state.packages];
+    const label = button.textContent;
+    checkpointInProgress = true;
     button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    button.textContent = 'Preparing checkpoint…';
     try {
-      const backup = await makeBackup(session, packages);
+      const backup = await makeBackup(session, packages, (completed, total) => {
+        const next = `Preparing checkpoint · ${Math.floor(completed / total * 100)}%`;
+        if (button.textContent !== next) button.textContent = next;
+      });
       const url = URL.createObjectURL(backup);
       const link = document.createElement('a');
       link.href = url;
@@ -1848,6 +1863,9 @@ window.EFDPPrint = (() => {
     } catch (error) {
       notify(`Could not create backup: ${errorMessage(error)}`);
     } finally {
+      checkpointInProgress = false;
+      button.textContent = label;
+      button.removeAttribute('aria-busy');
       button.disabled = false;
     }
   }
@@ -2064,20 +2082,6 @@ window.EFDPPrint = (() => {
     document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal export-handoff" role="dialog" aria-modal="true" aria-labelledby="export-complete-title"><div class="modal-head"><div><div class="section-kicker">Grading complete</div><h2 id="export-complete-title">Send your results to the meeting recorder</h2></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><p>Look for this file in your Downloads folder, or wherever your browser saves downloads:</p><p class="export-filename"><strong>${esc(link.download)}</strong></p><p>Send that JSON file to the meeting recorder so they can import your scores into the board room.</p><div class="review-actions"><button class="btn btn-primary" data-close-modal>Done</button></div></div></div>`;
 
   }
-  function boardRows() {
-    const rows = new Map();
-    for (const report of state.boardImports.filter(item => (item.boardType || 'efdp') === state.config.type)) for (const pkg of report.packages) {
-      const key = (pkg.path?.split('/').slice(1).join('/') || pkg.name).toLowerCase();
-      if (!rows.has(key)) rows.set(key, { name: pkg.name, scores: [], graders: [] });
-      if (Number(pkg.finalScore) >= 6 && Number(pkg.finalScore) <= 10) { rows.get(key).scores.push(Number(pkg.finalScore)); rows.get(key).graders.push(report.grader); }
-    }
-    return [...rows.values()].sort((a,b) => a.name.localeCompare(b.name));
-  }
-  function openBoard() {
-    state.modal = 'board'; const rows = boardRows();
-    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Board analysis"><div class="modal-head"><div><div class="section-kicker">President's workspace · ${state.config.type === 'awards' ? 'awards' : 'EFDP'}</div><h2>Board analysis</h2><div class="muted" style="font-size:12px">Import score exports from board members to compare final package scores.</div></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div><div style="display:flex;gap:8px;align-items:center;margin-bottom:16px"><button class="btn btn-primary" id="import-button">Import score files</button><span class="muted" style="font-size:12px">${state.boardImports.filter(item => (item.boardType || 'efdp') === state.config.type).length} grader export${state.boardImports.length === 1 ? '' : 's'} loaded</span></div>${rows.length ? `<table class="board-table"><thead><tr><th>Package</th><th>Final scores</th><th>Average</th><th>Spread</th></tr></thead><tbody>${rows.map(row => { const spread = row.scores.length > 1 ? Math.max(...row.scores) - Math.min(...row.scores) : 0; return `<tr><td><strong>${esc(row.name)}</strong><br><span class="muted">${esc(row.graders.map((name,i) => `${name}: ${row.scores[i]}`).join(' · '))}</span></td><td>${esc(row.scores.join(' · '))}</td><td><strong>${average(row.scores)}</strong></td><td style="color:${spread >= 2 ? '#b15b39' : '#537c61'}">${spread.toFixed(1)}${spread >= 2 ? ' · review split' : ''}</td></tr>`; }).join('')}</tbody></table>` : '<div class="empty">Import at least one grader export to see consolidated scores.</div>'}<p class="field-note" style="margin-top:15px">A spread of 2 or more points is flagged for discussion. Import a grader’s revised export to update their scores.</p></div></div>`;
-  }
-
   folderInput.addEventListener('change', () => {
     const files = [...folderInput.files].filter(file => file.name.toLowerCase().endsWith('.pdf')).sort((a,b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name, undefined, { numeric: true }));
     if (!files.length) return notify('No PDF files were found in that folder.');
@@ -2120,20 +2124,6 @@ window.EFDPPrint = (() => {
     }
   }
 
-  importInput.addEventListener('change', async () => {
-    let imported = 0;
-    for (const file of importInput.files) {
-      try {
-        const data = JSON.parse(await file.text());
-        if (data.format !== 'efdp-board-desk' || !data.grader || !Array.isArray(data.packages)) throw new Error('Not an EFDP score export');
-        const existing = state.boardImports.findIndex(item => item.grader === data.grader && (item.boardType || 'efdp') === (data.boardType || 'efdp'));
-        if (existing >= 0) state.boardImports[existing] = data; else state.boardImports.push(data);
-        imported++;
-      } catch (error) { notify(`${file.name}: ${errorMessage(error)}`); }
-    }
-    importInput.value = '';
-    if (imported) { await persist(true); openBoard(); notify(`${imported} score export${imported === 1 ? '' : 's'} imported.`); }
-  });
 
   let activeDialog, dialogOpener;
   new MutationObserver(() => {
@@ -2484,8 +2474,6 @@ window.EFDPPrint = (() => {
       if (sessionFile) queueSave(); else persist();
       return;
     }
-    if (target.closest('#board-button')) { openBoard(); return; }
-    if (target.closest('#import-button')) { importInput.click(); return; }
   });
 
   async function start() {
