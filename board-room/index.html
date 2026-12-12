@@ -14,6 +14,12 @@
 </head>
 <body>
   <div id="app"></div>
+  <dialog class="board-preferences" id="board-preferences" aria-labelledby="board-preferences-title">
+    <header><h2 id="board-preferences-title">Settings</h2><form method="dialog"><button class="secondary" aria-label="Close settings">Close</button></form></header>
+    <label for="board-appearance">Appearance <select id="board-appearance">
+      <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
+    </select></label>
+  </dialog>
   <div id="awards-board" hidden></div>
   <div id="awards-print" hidden></div>
   <input id="awards-import" type="file" accept=".json,application/json" multiple hidden>

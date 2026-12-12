@@ -59,11 +59,24 @@ window.EFDPViewer = (() => {
     }
   }
 
-  async function show(file, stage, onProgress, isCurrent, rotations = {}, forceOcr = false, { onlyPage, width = stage.clientWidth, onPage } = {}) {
+  async function renderPage(page, options, signal) {
+    signal?.throwIfAborted();
+    const task = page.render(options);
+    const cancel = () => task.cancel();
+    signal?.addEventListener('abort', cancel, { once: true });
+    try {
+      await task.promise;
+    } finally {
+      signal?.removeEventListener('abort', cancel);
+    }
+  }
+
+  async function show(file, stage, onProgress, isCurrent, rotations = {}, forceOcr = false, { onlyPage, width = stage.clientWidth, onPage, signal } = {}) {
     const pdfjsLib = window.pdfjsLib;
     if (!pdfjsLib) throw new Error('The local PDF scanner did not load.');
     pdfjsLib.GlobalWorkerOptions.workerSrc = window.EFDP_PDF_WORKER_URL || new URL('vendor/pdf.worker.min.js', document.baseURI).href;
     const data = new Uint8Array(await file.arrayBuffer());
+    if (!isCurrent()) return;
     const task = pdfjsLib.getDocument({ data, useSystemFonts: true });
     const pdf = await task.promise;
     if (!isCurrent()) { await pdf.destroy(); return; }
@@ -108,7 +121,9 @@ window.EFDPViewer = (() => {
         card.append(label, slot);
         documentBox.append(card);
         onPage?.(card, viewport, pageNumber);
-        await page.render({ canvasContext: canvas.getContext('2d'), viewport, transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] }).promise;
+        await renderPage(page, { canvasContext: canvas.getContext('2d'), viewport,
+          transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] }, signal);
+        if (!isCurrent()) break;
         rendered.push({ page, pageNumber, pageWidth, rotation, rotationOffset, viewport, canvas, layer });
         onProgress({ matches: [], page: pageNumber, pages: pdf.numPages, rendering: true });
       }
@@ -121,6 +136,7 @@ window.EFDPViewer = (() => {
       for (const { page, pageNumber, pageWidth, rotation, rotationOffset, viewport, canvas, layer } of rendered) {
         if (!isCurrent()) break;
         const content = await page.getTextContent();
+        if (!isCurrent()) break;
         const { text, ranges } = itemRanges(content.items);
         let scanText = text;
         let ocrWords = [];
@@ -129,21 +145,29 @@ window.EFDPViewer = (() => {
         if ((forceOcr || (text.match(/[a-z]{2,}/gi) || []).length < 12) && isCurrent()) {
           const key = `ocr-v2:${fingerprint}:${file.size}:${pageNumber}${rotationOffset ? `:${rotation}` : ''}`;
           try {
-            let result = await window.EFDPStore.get('ocr', key);
+            let result;
+            try { result = await window.EFDPStore.get('ocr', key); }
+            catch { /* OCR can run without a cache. */ }
+            if (!isCurrent()) break;
             if (result) cachedOcrPages++;
             else {
               const ocrViewport = page.getViewport({ scale: Math.min(300 / 72, 2550 / pageWidth), rotation });
               const ocrCanvas = document.createElement('canvas');
               ocrCanvas.width = Math.ceil(ocrViewport.width);
               ocrCanvas.height = Math.ceil(ocrViewport.height);
-              await page.render({ canvasContext: ocrCanvas.getContext('2d'), viewport: ocrViewport }).promise;
-              if (!isCurrent()) break;
-              result = await window.EFDPOCR.recognize(ocrCanvas, progress => {
-                if (isCurrent() && progress.status === 'recognizing text')
-                  report(pageNumber, Math.max(0, Math.min(0.99, progress.progress || 0)));
-              });
-              result.width = ocrCanvas.width;
-              result.height = ocrCanvas.height;
+              try {
+                await renderPage(page, { canvasContext: ocrCanvas.getContext('2d'), viewport: ocrViewport }, signal);
+                if (!isCurrent()) break;
+                result = await window.EFDPOCR.recognize(ocrCanvas, progress => {
+                  if (isCurrent() && progress.status === 'recognizing text')
+                    report(pageNumber, Math.max(0, Math.min(0.99, progress.progress || 0)));
+                }, isCurrent);
+                if (!result) break;
+                result.width = ocrCanvas.width;
+                result.height = ocrCanvas.height;
+              } finally {
+                ocrCanvas.width = ocrCanvas.height = 0;
+              }
               try { await window.EFDPStore.put('ocr', result, key); } catch { /* Cache storage is optional. */ }
             }
             scanText = result.text?.trim() ? result.text : text;
@@ -153,6 +177,7 @@ window.EFDPViewer = (() => {
             ocrPages++;
           } catch (error) { ocrError = error.message || 'OCR unavailable'; }
         }
+        if (!isCurrent()) break;
         extractedCharacters += scanText.trim().length;
         const matches = window.EFDPScanner.scanText(scanText).map(match => ({ ...match, page: pageNumber, source }));
         allMatches.push(...matches);

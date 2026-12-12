@@ -166,56 +166,41 @@ window.EFDP_OCR_ASSETS = Object.freeze({workerScript:"\nvar TesseractCore = (() 
 /* Local OCR. Tesseract's worker, engine, and English data are bundled with the app. */
 window.EFDPOCR = (() => {
   const assets = window.EFDP_OCR_ASSETS;
-  const cacheKey = 'teal-line-ocr-v1/eng.traineddata';
+  const languagePath = 'file:///teal-line-offline-language';
   let workerPromise;
   let progressListener;
   let workerURL;
 
-  async function prepareLanguage() {
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open('keyval-store');
-      request.onupgradeneeded = () => {
-        if (!request.result.objectStoreNames.contains('keyval')) request.result.createObjectStore('keyval');
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    try {
-      const existing = await new Promise((resolve, reject) => {
-        const request = db.transaction('keyval').objectStore('keyval').get(cacheKey);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      if (existing) return;
-      const binary = atob(assets.languageBase64);
-      const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
-      await new Promise((resolve, reject) => {
-        const transaction = db.transaction('keyval', 'readwrite');
-        transaction.objectStore('keyval').put(bytes, cacheKey);
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-      });
-    } finally { db.close(); }
+  function releaseWorkerUrls() {
+    if (workerURL) URL.revokeObjectURL(workerURL);
+    workerURL = null;
   }
 
   async function getWorker() {
     if (!workerPromise) workerPromise = (async () => {
       if (!assets?.workerScript || !window.Tesseract) throw Error('Offline OCR assets are missing.');
-      await prepareLanguage();
-      workerURL = URL.createObjectURL(new Blob([assets.workerScript], { type: 'text/javascript' }));
+      // Serve the bundled worker's language request from bytes inside the worker.
+      const languageLoader = `const fetchAsset = self.fetch.bind(self);
+        self.fetch = (url, options) => {
+          if (url !== ${JSON.stringify(languagePath + '/eng.traineddata.gz')}) return fetchAsset(url, options);
+          const binary = atob(${JSON.stringify(assets.languageBase64)});
+          const bytes = new Uint8Array(binary.length);
+          for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+          return Promise.resolve(new Response(bytes));
+        };
+      `;
+      workerURL = URL.createObjectURL(new Blob([languageLoader, assets.workerScript], { type: 'text/javascript' }));
       try {
         return await Tesseract.createWorker('eng', 1, {
           workerPath: workerURL,
           workerBlobURL: false,
           corePath: 'file:///teal-line-offline-core',
-          langPath: 'file:///teal-line-offline-language',
-          cachePath: 'teal-line-ocr-v1',
-          cacheMethod: 'readOnly',
+          langPath: languagePath,
+          cacheMethod: 'none',
           logger: message => progressListener?.(message),
         });
       } catch (error) {
-        URL.revokeObjectURL(workerURL);
-        workerURL = null;
+        releaseWorkerUrls();
         throw error;
       }
     })().catch(error => { workerPromise = null; throw error; });
@@ -223,16 +208,18 @@ window.EFDPOCR = (() => {
   }
 
   let pending = Promise.resolve();
-  function recognize(canvas, onProgress) {
-    const job = pending.then(() => recognizePage(canvas, onProgress));
+  function recognize(canvas, onProgress, isCurrent) {
+    const job = pending.then(() => recognizePage(canvas, onProgress, isCurrent));
     pending = job.catch(() => {});
     return job;
   }
 
-  async function recognizePage(canvas, onProgress) {
+  async function recognizePage(canvas, onProgress, isCurrent) {
+    if (!isCurrent()) return null;
     progressListener = onProgress;
     try {
       const worker = await getWorker();
+      if (!isCurrent()) return null;
       const result = await worker.recognize(canvas, { tessedit_pageseg_mode: "3" }, { text: true, blocks: true });
       const words = (result.data.blocks || []).flatMap(block =>
         (block.paragraphs || []).flatMap(paragraph =>
@@ -245,7 +232,7 @@ window.EFDPOCR = (() => {
 
   window.addEventListener('pagehide', () => {
     if (workerPromise) workerPromise.then(worker => worker.terminate()).catch(() => {});
-    if (workerURL) URL.revokeObjectURL(workerURL);
+    releaseWorkerUrls();
   }, { once: true });
   return { recognize };
 })();
@@ -612,11 +599,24 @@ window.EFDPViewer = (() => {
     }
   }
 
-  async function show(file, stage, onProgress, isCurrent, rotations = {}, forceOcr = false, { onlyPage, width = stage.clientWidth, onPage } = {}) {
+  async function renderPage(page, options, signal) {
+    signal?.throwIfAborted();
+    const task = page.render(options);
+    const cancel = () => task.cancel();
+    signal?.addEventListener('abort', cancel, { once: true });
+    try {
+      await task.promise;
+    } finally {
+      signal?.removeEventListener('abort', cancel);
+    }
+  }
+
+  async function show(file, stage, onProgress, isCurrent, rotations = {}, forceOcr = false, { onlyPage, width = stage.clientWidth, onPage, signal } = {}) {
     const pdfjsLib = window.pdfjsLib;
     if (!pdfjsLib) throw new Error('The local PDF scanner did not load.');
     pdfjsLib.GlobalWorkerOptions.workerSrc = window.EFDP_PDF_WORKER_URL;
     const data = new Uint8Array(await file.arrayBuffer());
+    if (!isCurrent()) return;
     const task = pdfjsLib.getDocument({ data, useSystemFonts: true });
     const pdf = await task.promise;
     if (!isCurrent()) { await pdf.destroy(); return; }
@@ -661,7 +661,9 @@ window.EFDPViewer = (() => {
         card.append(label, slot);
         documentBox.append(card);
         onPage?.(card, viewport, pageNumber);
-        await page.render({ canvasContext: canvas.getContext('2d'), viewport, transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] }).promise;
+        await renderPage(page, { canvasContext: canvas.getContext('2d'), viewport,
+          transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] }, signal);
+        if (!isCurrent()) break;
         rendered.push({ page, pageNumber, pageWidth, rotation, rotationOffset, viewport, canvas, layer });
         onProgress({ matches: [], page: pageNumber, pages: pdf.numPages, rendering: true });
       }
@@ -674,6 +676,7 @@ window.EFDPViewer = (() => {
       for (const { page, pageNumber, pageWidth, rotation, rotationOffset, viewport, canvas, layer } of rendered) {
         if (!isCurrent()) break;
         const content = await page.getTextContent();
+        if (!isCurrent()) break;
         const { text, ranges } = itemRanges(content.items);
         let scanText = text;
         let ocrWords = [];
@@ -682,21 +685,29 @@ window.EFDPViewer = (() => {
         if ((forceOcr || (text.match(/[a-z]{2,}/gi) || []).length < 12) && isCurrent()) {
           const key = `ocr-v2:${fingerprint}:${file.size}:${pageNumber}${rotationOffset ? `:${rotation}` : ''}`;
           try {
-            let result = await window.EFDPStore.get('ocr', key);
+            let result;
+            try { result = await window.EFDPStore.get('ocr', key); }
+            catch { /* OCR can run without a cache. */ }
+            if (!isCurrent()) break;
             if (result) cachedOcrPages++;
             else {
               const ocrViewport = page.getViewport({ scale: Math.min(300 / 72, 2550 / pageWidth), rotation });
               const ocrCanvas = document.createElement('canvas');
               ocrCanvas.width = Math.ceil(ocrViewport.width);
               ocrCanvas.height = Math.ceil(ocrViewport.height);
-              await page.render({ canvasContext: ocrCanvas.getContext('2d'), viewport: ocrViewport }).promise;
-              if (!isCurrent()) break;
-              result = await window.EFDPOCR.recognize(ocrCanvas, progress => {
-                if (isCurrent() && progress.status === 'recognizing text')
-                  report(pageNumber, Math.max(0, Math.min(0.99, progress.progress || 0)));
-              });
-              result.width = ocrCanvas.width;
-              result.height = ocrCanvas.height;
+              try {
+                await renderPage(page, { canvasContext: ocrCanvas.getContext('2d'), viewport: ocrViewport }, signal);
+                if (!isCurrent()) break;
+                result = await window.EFDPOCR.recognize(ocrCanvas, progress => {
+                  if (isCurrent() && progress.status === 'recognizing text')
+                    report(pageNumber, Math.max(0, Math.min(0.99, progress.progress || 0)));
+                }, isCurrent);
+                if (!result) break;
+                result.width = ocrCanvas.width;
+                result.height = ocrCanvas.height;
+              } finally {
+                ocrCanvas.width = ocrCanvas.height = 0;
+              }
               try { await window.EFDPStore.put('ocr', result, key); } catch { /* Cache storage is optional. */ }
             }
             scanText = result.text?.trim() ? result.text : text;
@@ -706,6 +717,7 @@ window.EFDPViewer = (() => {
             ocrPages++;
           } catch (error) { ocrError = error.message || 'OCR unavailable'; }
         }
+        if (!isCurrent()) break;
         extractedCharacters += scanText.trim().length;
         const matches = window.EFDPScanner.scanText(scanText).map(match => ({ ...match, page: pageNumber, source }));
         allMatches.push(...matches);
@@ -1175,6 +1187,7 @@ window.EFDPPrint = (() => {
 
   function renderSetup() {
     gradeResizeObserver?.disconnect();
+    cancelPdfWork();
     closeObjectUrl();
     root.innerHTML = `<main class="setup-shell">
       <aside class="setup-aside"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div>
@@ -1419,25 +1432,52 @@ window.EFDPPrint = (() => {
   function renderSignalsPanel() {
     const matches = state.scanResults[state.currentId] || [];
     const status = state.scanStatus[state.currentId] || 'Scanning this PDF…';
-    document.getElementById('grade-scroll').innerHTML = guide('Open a result to read the phrase on its page. Use Scan all pages as images if the PDF text looks incomplete. Signals help you find evidence during your review.') + `<section class="grade-section"><div class="epb-header"><span class="epb-title">Evidence signals</span><span class="epb-pill">${matches.length} FOUND</span></div><p class="muted" style="font-size:12px">Color flags mark language for your review. A mention is not proof of an award or an automatic score. Check the surrounding passage and the member it refers to.</p><p class="scan-status">${esc(status)}</p><button type="button" class="text-link" id="force-ocr">Scan all pages as images</button>${window.EFDPScanner.BUCKETS.map(bucket => { const hits = matches.map((match, index) => ({ ...match, index })).filter(match => match.bucket === bucket.id); return hits.length ? `<section class="signal-group"><h3><i style="background:${bucket.color}"></i>${esc(bucket.label)} <span>${hits.length}</span></h3><p>${esc(bucket.description)}</p>${hits.map(hit => `<article class="signal-card"><div class="signal-card-top"><strong>Page ${hit.page}${hit.source === 'OCR' ? ' · OCR' : ''}</strong><button class="text-link" data-jump-page="${hit.page}">Go to page ↗</button></div><div class="signal-phrase">${esc(hit.phrase)}</div><p>${esc(hit.context)}</p></article>`).join('')}</section>` : ''; }).join('')}${!matches.length && !status.startsWith('Scanning') && !status.startsWith('Scanned') ? '<div class="empty">No rule matches in searchable text. Read the package in full before deciding a score.</div>' : ''}</section>`;
+    document.getElementById('grade-scroll').innerHTML = guide('Open a result to read the phrase on its page. Use Scan all pages as images if the PDF text looks incomplete. Signals help you find evidence during your review.') + `<section class="grade-section"><div class="epb-header"><span class="epb-title">Evidence signals</span><span class="epb-pill">${matches.length} FOUND</span></div><p class="muted" style="font-size:12px">Color flags mark language for your review. A mention is not proof of an award or an automatic score. Check the surrounding passage and the member it refers to.</p><p class="scan-status">${esc(status)}</p><button type="button" class="text-link" id="force-ocr">Scan all pages as images</button>${window.EFDPScanner.BUCKETS.map(bucket => { const hits = matches.map((match, index) => ({ ...match, index })).filter(match => match.bucket === bucket.id); return hits.length ? `<section class="signal-group"><h3><i style="background:${bucket.color}"></i>${esc(bucket.label)} <span>${hits.length}</span></h3><p>${esc(bucket.description)}</p>${hits.map(hit => `<article class="signal-card"><div class="signal-card-top"><strong>Page ${hit.page}${hit.source === 'OCR' ? ' · OCR' : ''}</strong><button class="text-link" data-jump-page="${hit.page}">Go to page ↗</button></div><div class="signal-phrase">${esc(hit.phrase)}</div><p>${esc(hit.context)}</p></article>`).join('')}</section>` : ''; }).join('')}${!matches.length && !status.startsWith('Scanning') && !status.startsWith('Opening PDF') ? '<div class="empty">No rule matches in searchable text. Read the package in full before deciding a score.</div>' : ''}</section>`;
   }
   function decorationHtml(decoration, index) {
     return `<div class="decoration-card" data-decoration="${index}"><input class="text-input" data-decoration-field="name" placeholder="Decoration name" aria-label="Decoration name" value="${esc(decoration.name || '')}"><textarea class="comment-input decoration-note" rows="1" data-decoration-field="note" placeholder="Your thoughts on this decoration…" aria-label="Decoration note">${esc(decoration.note || '')}</textarea><button class="text-link" data-remove-decoration="${index}" style="color:#ac6353">Remove</button></div>`;
   }
-  function renderScanSummary(item) {
+  const displayedScanMatches = new WeakMap();
+  function renderScanSummary(item, progress) {
     const summary = document.getElementById('scan-summary');
     if (!summary) return;
     const matches = state.scanResults[item.id] || [];
     const status = state.scanStatus[item.id] || 'Scanning…';
-    const chips = window.EFDPScanner.BUCKETS.map(bucket => ({ bucket, count: matches.filter(match => match.bucket === bucket.id).length })).filter(item => item.count);
-    summary.innerHTML = `<span class="scan-summary-status">${esc(status)}</span>${chips.map(({ bucket, count }) => `<span class="scan-chip"><i style="background:${bucket.color}"></i>${esc(bucket.label)} ${count}</span>`).join('')}`;
-    const badge = document.getElementById('signal-count');
-    if (badge) badge.textContent = matches.length;
-    if (state.gradeTab === 'signals') renderSignalsPanel();
+    const previous = displayedScanMatches.get(summary);
+    const changed = !previous || matches.length !== previous.length || matches.some((match, index) => match !== previous[index]);
+    if (changed) {
+      const counts = new Map();
+      for (const match of matches) counts.set(match.bucket, (counts.get(match.bucket) || 0) + 1);
+      summary.innerHTML = `<span class="scan-summary-status"></span>${window.EFDPScanner.BUCKETS.filter(bucket => counts.has(bucket.id)).map(bucket => `<span class="scan-chip"><i style="background:${bucket.color}"></i>${esc(bucket.label)} ${counts.get(bucket.id)}</span>`).join('')}`;
+      displayedScanMatches.set(summary, matches);
+      const badge = document.getElementById('signal-count');
+      if (badge) badge.textContent = matches.length;
+    }
+    summary.querySelector('.scan-summary-status').textContent = status;
+    let bar = summary.querySelector('progress');
+    if (progress) {
+      if (!bar) { bar = document.createElement('progress'); summary.append(bar); }
+      bar.max = progress.pages;
+      bar.value = progress.value;
+      bar.setAttribute('aria-label', progress.rendering ? 'PDF rendering progress' : 'Evidence scan progress');
+    } else {
+      bar?.remove();
+    }
+    if (state.gradeTab === 'signals') {
+      const panelStatus = document.querySelector('#grade-scroll .scan-status');
+      if (changed || (!progress && !matches.length) || !panelStatus) renderSignalsPanel();
+      else panelStatus.textContent = status;
+    }
   }
   // Rotated pages can finish scanning before the original document scan.
   const rotatedSignals = new Map();
   const rotationRequests = new Map();
+  let pdfRequest;
+  function cancelPdfWork() {
+    pdfRequest?.abort();
+    for (const request of rotationRequests.values()) request.abort();
+    rotationRequests.clear();
+  }
   let forceCurrentOcr = false;
   function mergeRotatedSignals(matches) {
     if (!rotatedSignals.size) return matches;
@@ -1526,13 +1566,14 @@ window.EFDPPrint = (() => {
     body.classList.add('rotated-page-body');
     queueSave();
 
-    const request = Symbol(), token = state.scanToken;
+    rotationRequests.get(page)?.abort();
+    const request = new AbortController(), token = state.scanToken;
     rotationRequests.set(page, request);
-    const isCurrent = () => token === state.scanToken && rotationRequests.get(page) === request;
+    const isCurrent = () => !request.signal.aborted && token === state.scanToken;
     const preview = document.createElement('div');
     try {
       const result = await window.EFDPViewer.show(item.file, preview, () => {}, isCurrent, { [page]: rotation },
-        forceCurrentOcr, { onlyPage: page, width: stage.clientWidth, onPage: connectMarkup(item) });
+        forceCurrentOcr, { onlyPage: page, width: stage.clientWidth, onPage: connectMarkup(item), signal: request.signal });
       if (!result || !isCurrent() || result.ocrError) return;
       const replacement = preview.querySelector('.scanned-page');
       if (!replacement || !card.isConnected) return;
@@ -1546,12 +1587,15 @@ window.EFDPPrint = (() => {
       renderScanSummary(item);
     } catch {
       // The visible rotation and existing highlights remain usable if a rescan fails.
+    } finally {
+      if (rotationRequests.get(page) === request) rotationRequests.delete(page);
     }
   }
 
   async function loadPdf(item, returnPage = 1, forceOcr = false) {
     const token = ++state.scanToken;
-    rotationRequests.clear();
+    cancelPdfWork();
+    const { signal } = pdfRequest = new AbortController();
     rotatedSignals.clear();
     forceCurrentOcr = forceOcr;
     state.currentPdfPage = 1;
@@ -1578,19 +1622,14 @@ window.EFDPPrint = (() => {
         state.scanStatus[item.id] = rendering
           ? `Opening PDF · ${page}/${pages} pages ready`
           : `Scanning evidence · ${Math.floor(processed)}/${pages} pages${cachedOcrPages ? ` · ${cachedOcrPages} cached` : ''}${eta > 0 ? ` · about ${eta}s left` : ''}`;
-        renderScanSummary(item);
-        const bar = document.createElement('progress');
-        bar.max = pages;
-        bar.value = rendering ? page : processed;
-        bar.setAttribute('aria-label', rendering ? 'PDF rendering progress' : 'Evidence scan progress');
-        document.getElementById('scan-summary').append(bar);
-      }, () => token === state.scanToken && state.currentId === item.id, state.config.rotations?.[item.id], forceOcr, { onPage: connectMarkup(item) });
+        renderScanSummary(item, { pages, value: rendering ? page : processed, rendering });
+      }, () => !signal.aborted && token === state.scanToken && state.currentId === item.id, state.config.rotations?.[item.id], forceOcr, { onPage: connectMarkup(item), signal });
       if (token !== state.scanToken || !result) return;
       const matches = state.scanResults[item.id] = mergeRotatedSignals(result.matches);
       state.scanStatus[item.id] = `${matches.length} signals across ${result.pages} page${result.pages === 1 ? '' : 's'}${result.ocrPages ? ` · OCR ${result.ocrPages} (${result.cachedOcrPages} cached)` : ''}${result.ocrError ? ` · OCR unavailable: ${result.ocrError}` : ''}`;
       renderScanSummary(item);
     } catch (error) {
-      if (token !== state.scanToken) return;
+      if (signal.aborted || token !== state.scanToken) return;
       stage.classList.remove('scan-mode');
       const frame = document.createElement('iframe');
       frame.className = 'pdf-frame'; frame.title = `PDF: ${item.name}`;

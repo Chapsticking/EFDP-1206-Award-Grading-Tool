@@ -239,6 +239,7 @@
 
   function renderSetup() {
     gradeResizeObserver?.disconnect();
+    cancelPdfWork();
     closeObjectUrl();
     root.innerHTML = `<main class="setup-shell">
       <aside class="setup-aside"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div>
@@ -483,25 +484,52 @@
   function renderSignalsPanel() {
     const matches = state.scanResults[state.currentId] || [];
     const status = state.scanStatus[state.currentId] || 'Scanning this PDF…';
-    document.getElementById('grade-scroll').innerHTML = guide('Open a result to read the phrase on its page. Use Scan all pages as images if the PDF text looks incomplete. Signals help you find evidence during your review.') + `<section class="grade-section"><div class="epb-header"><span class="epb-title">Evidence signals</span><span class="epb-pill">${matches.length} FOUND</span></div><p class="muted" style="font-size:12px">Color flags mark language for your review. A mention is not proof of an award or an automatic score. Check the surrounding passage and the member it refers to.</p><p class="scan-status">${esc(status)}</p><button type="button" class="text-link" id="force-ocr">Scan all pages as images</button>${window.EFDPScanner.BUCKETS.map(bucket => { const hits = matches.map((match, index) => ({ ...match, index })).filter(match => match.bucket === bucket.id); return hits.length ? `<section class="signal-group"><h3><i style="background:${bucket.color}"></i>${esc(bucket.label)} <span>${hits.length}</span></h3><p>${esc(bucket.description)}</p>${hits.map(hit => `<article class="signal-card"><div class="signal-card-top"><strong>Page ${hit.page}${hit.source === 'OCR' ? ' · OCR' : ''}</strong><button class="text-link" data-jump-page="${hit.page}">Go to page ↗</button></div><div class="signal-phrase">${esc(hit.phrase)}</div><p>${esc(hit.context)}</p></article>`).join('')}</section>` : ''; }).join('')}${!matches.length && !status.startsWith('Scanning') && !status.startsWith('Scanned') ? '<div class="empty">No rule matches in searchable text. Read the package in full before deciding a score.</div>' : ''}</section>`;
+    document.getElementById('grade-scroll').innerHTML = guide('Open a result to read the phrase on its page. Use Scan all pages as images if the PDF text looks incomplete. Signals help you find evidence during your review.') + `<section class="grade-section"><div class="epb-header"><span class="epb-title">Evidence signals</span><span class="epb-pill">${matches.length} FOUND</span></div><p class="muted" style="font-size:12px">Color flags mark language for your review. A mention is not proof of an award or an automatic score. Check the surrounding passage and the member it refers to.</p><p class="scan-status">${esc(status)}</p><button type="button" class="text-link" id="force-ocr">Scan all pages as images</button>${window.EFDPScanner.BUCKETS.map(bucket => { const hits = matches.map((match, index) => ({ ...match, index })).filter(match => match.bucket === bucket.id); return hits.length ? `<section class="signal-group"><h3><i style="background:${bucket.color}"></i>${esc(bucket.label)} <span>${hits.length}</span></h3><p>${esc(bucket.description)}</p>${hits.map(hit => `<article class="signal-card"><div class="signal-card-top"><strong>Page ${hit.page}${hit.source === 'OCR' ? ' · OCR' : ''}</strong><button class="text-link" data-jump-page="${hit.page}">Go to page ↗</button></div><div class="signal-phrase">${esc(hit.phrase)}</div><p>${esc(hit.context)}</p></article>`).join('')}</section>` : ''; }).join('')}${!matches.length && !status.startsWith('Scanning') && !status.startsWith('Opening PDF') ? '<div class="empty">No rule matches in searchable text. Read the package in full before deciding a score.</div>' : ''}</section>`;
   }
   function decorationHtml(decoration, index) {
     return `<div class="decoration-card" data-decoration="${index}"><input class="text-input" data-decoration-field="name" placeholder="Decoration name" aria-label="Decoration name" value="${esc(decoration.name || '')}"><textarea class="comment-input decoration-note" rows="1" data-decoration-field="note" placeholder="Your thoughts on this decoration…" aria-label="Decoration note">${esc(decoration.note || '')}</textarea><button class="text-link" data-remove-decoration="${index}" style="color:#ac6353">Remove</button></div>`;
   }
-  function renderScanSummary(item) {
+  const displayedScanMatches = new WeakMap();
+  function renderScanSummary(item, progress) {
     const summary = document.getElementById('scan-summary');
     if (!summary) return;
     const matches = state.scanResults[item.id] || [];
     const status = state.scanStatus[item.id] || 'Scanning…';
-    const chips = window.EFDPScanner.BUCKETS.map(bucket => ({ bucket, count: matches.filter(match => match.bucket === bucket.id).length })).filter(item => item.count);
-    summary.innerHTML = `<span class="scan-summary-status">${esc(status)}</span>${chips.map(({ bucket, count }) => `<span class="scan-chip"><i style="background:${bucket.color}"></i>${esc(bucket.label)} ${count}</span>`).join('')}`;
-    const badge = document.getElementById('signal-count');
-    if (badge) badge.textContent = matches.length;
-    if (state.gradeTab === 'signals') renderSignalsPanel();
+    const previous = displayedScanMatches.get(summary);
+    const changed = !previous || matches.length !== previous.length || matches.some((match, index) => match !== previous[index]);
+    if (changed) {
+      const counts = new Map();
+      for (const match of matches) counts.set(match.bucket, (counts.get(match.bucket) || 0) + 1);
+      summary.innerHTML = `<span class="scan-summary-status"></span>${window.EFDPScanner.BUCKETS.filter(bucket => counts.has(bucket.id)).map(bucket => `<span class="scan-chip"><i style="background:${bucket.color}"></i>${esc(bucket.label)} ${counts.get(bucket.id)}</span>`).join('')}`;
+      displayedScanMatches.set(summary, matches);
+      const badge = document.getElementById('signal-count');
+      if (badge) badge.textContent = matches.length;
+    }
+    summary.querySelector('.scan-summary-status').textContent = status;
+    let bar = summary.querySelector('progress');
+    if (progress) {
+      if (!bar) { bar = document.createElement('progress'); summary.append(bar); }
+      bar.max = progress.pages;
+      bar.value = progress.value;
+      bar.setAttribute('aria-label', progress.rendering ? 'PDF rendering progress' : 'Evidence scan progress');
+    } else {
+      bar?.remove();
+    }
+    if (state.gradeTab === 'signals') {
+      const panelStatus = document.querySelector('#grade-scroll .scan-status');
+      if (changed || (!progress && !matches.length) || !panelStatus) renderSignalsPanel();
+      else panelStatus.textContent = status;
+    }
   }
   // Rotated pages can finish scanning before the original document scan.
   const rotatedSignals = new Map();
   const rotationRequests = new Map();
+  let pdfRequest;
+  function cancelPdfWork() {
+    pdfRequest?.abort();
+    for (const request of rotationRequests.values()) request.abort();
+    rotationRequests.clear();
+  }
   let forceCurrentOcr = false;
   function mergeRotatedSignals(matches) {
     if (!rotatedSignals.size) return matches;
@@ -590,13 +618,14 @@
     body.classList.add('rotated-page-body');
     queueSave();
 
-    const request = Symbol(), token = state.scanToken;
+    rotationRequests.get(page)?.abort();
+    const request = new AbortController(), token = state.scanToken;
     rotationRequests.set(page, request);
-    const isCurrent = () => token === state.scanToken && rotationRequests.get(page) === request;
+    const isCurrent = () => !request.signal.aborted && token === state.scanToken;
     const preview = document.createElement('div');
     try {
       const result = await window.EFDPViewer.show(item.file, preview, () => {}, isCurrent, { [page]: rotation },
-        forceCurrentOcr, { onlyPage: page, width: stage.clientWidth, onPage: connectMarkup(item) });
+        forceCurrentOcr, { onlyPage: page, width: stage.clientWidth, onPage: connectMarkup(item), signal: request.signal });
       if (!result || !isCurrent() || result.ocrError) return;
       const replacement = preview.querySelector('.scanned-page');
       if (!replacement || !card.isConnected) return;
@@ -610,12 +639,15 @@
       renderScanSummary(item);
     } catch {
       // The visible rotation and existing highlights remain usable if a rescan fails.
+    } finally {
+      if (rotationRequests.get(page) === request) rotationRequests.delete(page);
     }
   }
 
   async function loadPdf(item, returnPage = 1, forceOcr = false) {
     const token = ++state.scanToken;
-    rotationRequests.clear();
+    cancelPdfWork();
+    const { signal } = pdfRequest = new AbortController();
     rotatedSignals.clear();
     forceCurrentOcr = forceOcr;
     state.currentPdfPage = 1;
@@ -642,19 +674,14 @@
         state.scanStatus[item.id] = rendering
           ? `Opening PDF · ${page}/${pages} pages ready`
           : `Scanning evidence · ${Math.floor(processed)}/${pages} pages${cachedOcrPages ? ` · ${cachedOcrPages} cached` : ''}${eta > 0 ? ` · about ${eta}s left` : ''}`;
-        renderScanSummary(item);
-        const bar = document.createElement('progress');
-        bar.max = pages;
-        bar.value = rendering ? page : processed;
-        bar.setAttribute('aria-label', rendering ? 'PDF rendering progress' : 'Evidence scan progress');
-        document.getElementById('scan-summary').append(bar);
-      }, () => token === state.scanToken && state.currentId === item.id, state.config.rotations?.[item.id], forceOcr, { onPage: connectMarkup(item) });
+        renderScanSummary(item, { pages, value: rendering ? page : processed, rendering });
+      }, () => !signal.aborted && token === state.scanToken && state.currentId === item.id, state.config.rotations?.[item.id], forceOcr, { onPage: connectMarkup(item), signal });
       if (token !== state.scanToken || !result) return;
       const matches = state.scanResults[item.id] = mergeRotatedSignals(result.matches);
       state.scanStatus[item.id] = `${matches.length} signals across ${result.pages} page${result.pages === 1 ? '' : 's'}${result.ocrPages ? ` · OCR ${result.ocrPages} (${result.cachedOcrPages} cached)` : ''}${result.ocrError ? ` · OCR unavailable: ${result.ocrError}` : ''}`;
       renderScanSummary(item);
     } catch (error) {
-      if (token !== state.scanToken) return;
+      if (signal.aborted || token !== state.scanToken) return;
       stage.classList.remove('scan-mode');
       const frame = document.createElement('iframe');
       frame.className = 'pdf-frame'; frame.title = `PDF: ${item.name}`;
