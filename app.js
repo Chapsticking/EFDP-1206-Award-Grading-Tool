@@ -21,7 +21,7 @@
     [9, 'Few could be better', 'Outstanding'], [9.5, 'Outstanding', 'Outstanding'],
     [10, 'Absolutely superior', 'Outstanding']
   ];
-  const state = { config: null, packages: [], grades: {}, currentId: null, selectedFiles: [], folderName: '', boardImports: [], modal: '', gradeTab: 'scores', followPdf: false, currentPdfPage: 1, pdfPageCount: 1, objectUrl: null, packetUrl: null, scanToken: 0, scanResults: {}, scanStatus: {}, saving: false };
+  const state = { config: null, packages: [], grades: {}, currentId: null, selectedFiles: [], folderName: '', boardImports: [], modal: '', gradeTab: 'scores', followPdf: false, currentPdfPage: 1, pdfPageCount: 1, objectUrl: null, packetUrl: null, scanToken: 0, scanResults: [], scanStatus: '', saving: false };
   const systemTheme = matchMedia('(prefers-color-scheme: dark)');
   function applyTheme() {
     const theme = state.config?.theme;
@@ -351,7 +351,7 @@
     const queueOffset = root.querySelector(".package-list")?.scrollTop || 0;
     root.innerHTML = `<div class="workspace" data-pane="${narrowPane}"><a class="skip-link" href="#grading-panel">Skip to grading</a><header class="topbar"><div class="workspace-nav"><div class="brand"><span class="brand-icon">✦</span> Teal Line</div><a class="text-link" href="board-room/index.html">President’s board room ↗</a></div><button type="button" class="topbar-center save-status-chip" id="save-status" data-tone="${saveStatusTone(saveStatus)}" title="${esc(sessionFile ? `${saveLocation()} ${fileSaveDetails()}` : saveLocation())}">${esc(saveStatus || (sessionFile ? 'Session file connected' : 'No file autosave'))}</button><div class="top-actions"><button type="button" class="btn btn-secondary" id="print-all-button">Print options</button><button class="btn btn-primary${readyToExport() ? ' export-ready' : ''}" id="export-button"><span class="export-sparkle" aria-hidden="true">✦</span><span class="export-label">${exportLabel(readyToExport())}</span></button><button class="btn btn-secondary" id="settings-button">Settings</button><span class="avatar" title="${esc(state.config.name)}">${esc(initials(state.config.name))}</span></div></header>
       <nav class="narrow-workspace-nav" aria-label="Grader panels">${[['queue', 'Packages', 'package-queue'], ['pdf', 'PDF', 'package-viewer'], ['score', 'Scorecard', 'grading-panel']].map(([pane, label, id]) => `<button type="button" data-narrow-pane="${pane}" aria-controls="${id}" aria-pressed="${pane === narrowPane}">${label}</button>`).join('')}</nav>
-      <div class="desk" style="--grade-width:${Number(state.config.gradeWidth) || 360}px"><aside class="sidebar" id="package-queue"><div class="sidebar-head"><div class="section-kicker">Package queue</div><h2 id="overall-progress">${count()} of ${state.packages.length} graded</h2><div class="progress-track"><div class="progress-fill" id="overall-progress-fill" style="width:${Math.round(count() / state.packages.length * 100)}%"></div></div></div><div class="queue-controls">
+      <div class="desk" style="--grade-width:${Number(state.config.gradeWidth) || 360}px"><aside class="sidebar" id="package-queue"><div class="sidebar-head"><div class="queue-heading"><div class="section-kicker">Package queue</div><button type="button" class="text-link" id="my-rankings">My rankings</button></div><h2 id="overall-progress">${count()} of ${state.packages.length} graded</h2><div class="progress-track"><div class="progress-fill" id="overall-progress-fill" style="width:${Math.round(count() / state.packages.length * 100)}%"></div></div></div><div class="queue-controls">
       <label class="sr-only" for="queue-search">Find a package</label><input id="queue-search" type="search" value="${esc(queueSearch)}" placeholder="Find a package">
       <label class="sr-only" for="queue-filter">Package status</label><select id="queue-filter"><option value="all">All packages</option><option value="unfinished" ${queueFilter === 'unfinished' ? 'selected' : ''}>Needs grading</option><option value="done" ${queueFilter === 'done' ? 'selected' : ''}>Graded</option></select>
       <small id="queue-match-count" role="status"></small></div><nav class="package-list" aria-label="PDF packages">${state.packages.map(pkg => { const [statusClass, statusLabel] = packageStatus(pkg); return `<button class="package-item ${pkg.id === item.id ? 'active' : ''}" data-package="${esc(pkg.id)}" data-grade-status="${statusClass}" tabindex="${pkg.id === item.id ? 0 : -1}"><span class="package-icon">PDF</span><span><span class="package-name">${esc(pkg.name)}</span><span class="status"><i class="status-dot ${statusClass}"></i><span class="status-text">${statusLabel}</span></span><span class="mini-count">${progress(state.grades[gradeKey(pkg.id)]).done}/${progress(state.grades[gradeKey(pkg.id)]).total} steps</span><span class="mini-track"><span class="mini-fill" style="width:${Math.round(progress(state.grades[gradeKey(pkg.id)]).done / progress(state.grades[gradeKey(pkg.id)]).total * 100)}%"></span></span></span></button>`; }).join('')}</nav><div class="sidebar-foot"><button type="button" class="btn btn-secondary" id="next-package" style="width:100%;margin-bottom:8px" ${count() === state.packages.length ? "disabled" : ""}>Next ungraded package</button><button class="btn btn-secondary" id="add-folder" style="width:100%">Replace PDF folder</button></div></aside>
@@ -359,7 +359,7 @@
         ${[['highlight', '▰', 'Highlight'], ['draw', '✎', 'Draw'], ['text', 'T', 'Text note'], ['move', '✥', 'Move'], ['edit', 'T✎', 'Edit note'], ['delete', '×', 'Delete mark']].map(([mode, icon, label]) => `<button type="button" class="btn btn-secondary markup-icon" data-markup-mode="${mode}" aria-label="${label}" aria-pressed="false" title="${label}"><span aria-hidden="true">${icon}</span></button>`).join('')}
         <button type="button" class="btn btn-secondary markup-icon" id="undo-markup" aria-label="Undo last mark on page" title="Undo last mark on page" disabled><span aria-hidden="true">↩</span></button>
       </div><button class="btn btn-secondary" id="open-pdf">Open original ↗</button></div></div><small id="markup-hint" class="markup-hint" aria-live="polite" hidden></small><div class="viewer-guide">${guide('Select a package on the left. Read the PDF here while the scan runs. Rotate sideways pages with the arrow buttons. Review the original page before relying on a highlighted phrase.')}</div><div class="scan-summary" id="scan-summary">Scanning searchable PDF text…</div><div class="pdf-stage" id="pdf-stage"><div class="pdf-fallback">Opening PDF…</div></div></main>
-      <div class="grade-divider" tabindex="0" role="separator" aria-label="Resize grading panel" aria-orientation="vertical" aria-controls="grading-panel" title="Drag to resize grading panel"><span aria-hidden="true">↔</span></div><aside class="grade-panel" id="grading-panel" tabindex="-1"><div class="grade-head"><div class="section-kicker">${state.config.type === 'awards' ? 'Award evaluation' : 'EFDP evaluation'}</div><h2>Package scoring</h2><div class="muted" style="font-size:12px">${state.config.type === 'awards' ? 'Score each AF 1206 area from 6 to 10 in half point steps.' : 'Score the current EPB and narrate the two earlier EPBs.'}</div><div class="grade-helpers"><button class="text-link" id="score-guide-button">View scoring guide ↗</button><button class="follow-pdf" id="follow-pdf" type="button" aria-pressed="${state.followPdf}" title="Keep the scorecard aligned with the PDF page">${state.followPdf ? 'Following PDF' : 'Follow PDF off'} · page <span id="follow-page">${state.currentPdfPage}</span></button></div><div class="grade-tabs"><button class="grade-tab ${state.gradeTab === 'scores' ? 'active' : ''}" data-grade-tab="scores">Scorecard</button><button class="grade-tab ${state.gradeTab === 'signals' ? 'active' : ''}" data-grade-tab="signals">Signals <span id="signal-count">${(state.scanResults[item.id] || []).length}</span></button></div><div class="current-progress"><div><strong id="current-progress">${progress(grade()).done} of ${progress(grade()).total} steps complete</strong><span id="feedback-count">${feedbackCount(grade())} feedback notes · optional, encouraged</span></div><div class="progress-track"><div class="progress-fill" id="current-progress-fill" style="width:${Math.round(progress(grade()).done / progress(grade()).total * 100)}%"></div></div></div></div><div class="grade-scroll" id="grade-scroll"></div><div class="grade-foot"><button class="btn btn-secondary" id="save-button">${sessionFile ? 'Save progress' : 'Download checkpoint'}</button><button class="btn btn-primary" id="review-button">Review & final score</button></div></aside></div></div><div id="modal-host"></div>`;
+      <div class="grade-divider" tabindex="0" role="separator" aria-label="Resize grading panel" aria-orientation="vertical" aria-controls="grading-panel" title="Drag to resize grading panel"><span aria-hidden="true">↔</span></div><aside class="grade-panel" id="grading-panel" tabindex="-1"><div class="grade-head"><div class="section-kicker">${state.config.type === 'awards' ? 'Award evaluation' : 'EFDP evaluation'}</div><h2>Package scoring</h2><div class="muted" style="font-size:12px">${state.config.type === 'awards' ? 'Score each AF 1206 area from 6 to 10 in half point steps.' : 'Score the current EPB and narrate the two earlier EPBs.'}</div><div class="grade-helpers"><button class="text-link" id="score-guide-button">View scoring guide ↗</button><button class="follow-pdf" id="follow-pdf" type="button" aria-pressed="${state.followPdf}" title="Keep the scorecard aligned with the PDF page">${state.followPdf ? 'Following PDF' : 'Follow PDF off'} · page <span id="follow-page">${state.currentPdfPage}</span></button></div><div class="grade-tabs"><button class="grade-tab ${state.gradeTab === 'scores' ? 'active' : ''}" data-grade-tab="scores">Scorecard</button><button class="grade-tab ${state.gradeTab === 'signals' ? 'active' : ''}" data-grade-tab="signals">Signals <span id="signal-count">${(state.scanResults || []).length}</span></button></div><div class="current-progress"><div><strong id="current-progress">${progress(grade()).done} of ${progress(grade()).total} steps complete</strong><span id="feedback-count">${feedbackCount(grade())} feedback notes · optional, encouraged</span></div><div class="progress-track"><div class="progress-fill" id="current-progress-fill" style="width:${Math.round(progress(grade()).done / progress(grade()).total * 100)}%"></div></div></div></div><div class="grade-scroll" id="grade-scroll"></div><div class="grade-foot"><button class="btn btn-secondary" id="save-button">${sessionFile ? 'Save progress' : 'Download checkpoint'}</button><button class="btn btn-primary" id="review-button">Review & final score</button></div></aside></div></div><div id="modal-host"></div>`;
     filterPackageQueue();
     root.querySelector(".package-list").scrollTop = queueOffset;
     bindGradeDivider();
@@ -482,19 +482,19 @@
     </section>`;
   }
   function renderSignalsPanel() {
-    const matches = state.scanResults[state.currentId] || [];
-    const status = state.scanStatus[state.currentId] || 'Scanning this PDF…';
+    const matches = state.scanResults || [];
+    const status = state.scanStatus || 'Scanning this PDF…';
     document.getElementById('grade-scroll').innerHTML = guide('Open a result to read the phrase on its page. Use Scan all pages as images if the PDF text looks incomplete. Signals help you find evidence during your review.') + `<section class="grade-section"><div class="epb-header"><span class="epb-title">Evidence signals</span><span class="epb-pill">${matches.length} FOUND</span></div><p class="muted" style="font-size:12px">Color flags mark language for your review. A mention is not proof of an award or an automatic score. Check the surrounding passage and the member it refers to.</p><p class="scan-status">${esc(status)}</p><button type="button" class="text-link" id="force-ocr">Scan all pages as images</button>${window.EFDPScanner.BUCKETS.map(bucket => { const hits = matches.map((match, index) => ({ ...match, index })).filter(match => match.bucket === bucket.id); return hits.length ? `<section class="signal-group"><h3><i style="background:${bucket.color}"></i>${esc(bucket.label)} <span>${hits.length}</span></h3><p>${esc(bucket.description)}</p>${hits.map(hit => `<article class="signal-card"><div class="signal-card-top"><strong>Page ${hit.page}${hit.source === 'OCR' ? ' · OCR' : ''}</strong><button class="text-link" data-jump-page="${hit.page}">Go to page ↗</button></div><div class="signal-phrase">${esc(hit.phrase)}</div><p>${esc(hit.context)}</p></article>`).join('')}</section>` : ''; }).join('')}${!matches.length && !status.startsWith('Scanning') && !status.startsWith('Opening PDF') ? '<div class="empty">No rule matches in searchable text. Read the package in full before deciding a score.</div>' : ''}</section>`;
   }
   function decorationHtml(decoration, index) {
     return `<div class="decoration-card" data-decoration="${index}"><input class="text-input" data-decoration-field="name" placeholder="Decoration name" aria-label="Decoration name" value="${esc(decoration.name || '')}"><textarea class="comment-input decoration-note" rows="1" data-decoration-field="note" placeholder="Your thoughts on this decoration…" aria-label="Decoration note">${esc(decoration.note || '')}</textarea><button class="text-link" data-remove-decoration="${index}" style="color:#ac6353">Remove</button></div>`;
   }
   const displayedScanMatches = new WeakMap();
-  function renderScanSummary(item, progress) {
+  function renderScanSummary(progress) {
     const summary = document.getElementById('scan-summary');
     if (!summary) return;
-    const matches = state.scanResults[item.id] || [];
-    const status = state.scanStatus[item.id] || 'Scanning…';
+    const matches = state.scanResults || [];
+    const status = state.scanStatus || 'Scanning…';
     const previous = displayedScanMatches.get(summary);
     const changed = !previous || matches.length !== previous.length || matches.some((match, index) => match !== previous[index]);
     if (changed) {
@@ -632,11 +632,11 @@
       card.replaceWith(replacement);
       markup.redraw(replacement);
       rotatedSignals.set(page, result.matches);
-      const matches = state.scanResults[item.id] = mergeRotatedSignals(state.scanResults[item.id] || []);
-      if (state.scanStatus[item.id]?.includes('signals across')) {
-        state.scanStatus[item.id] = state.scanStatus[item.id].replace(/^\d+ signals/, `${matches.length} signals`);
+      const matches = state.scanResults = mergeRotatedSignals(state.scanResults || []);
+      if (state.scanStatus?.includes('signals across')) {
+        state.scanStatus = state.scanStatus.replace(/^\d+ signals/, `${matches.length} signals`);
       }
-      renderScanSummary(item);
+      renderScanSummary();
     } catch {
       // The visible rotation and existing highlights remain usable if a rescan fails.
     } finally {
@@ -661,25 +661,25 @@
     stage.onscroll = () => syncPdfScroll(stage);
     if (!item?.file) { stage.innerHTML = '<div class="pdf-fallback">PDF unavailable. Replace the folder in Settings.</div>'; return; }
     state.objectUrl = URL.createObjectURL(item.file);
-    state.scanResults[item.id] = [];
-    state.scanStatus[item.id] = 'Scanning pages…';
-    renderScanSummary(item);
+    state.scanResults = [];
+    state.scanStatus = 'Scanning pages…';
+    renderScanSummary();
     try {
       const result = await window.EFDPViewer.show(item.file, stage, ({ matches, page, pages, ocrPages = 0, cachedOcrPages = 0, rendering = false, processed = 0, eta = null }) => {
         if (token !== state.scanToken) return;
         state.pdfPageCount = pages;
         pdfPageCounts.set(item.file, pages);
         if (rendering && page === returnPage && returnPage > 1) document.getElementById(`pdf-page-${page}`)?.scrollIntoView({ block: 'start' });
-        state.scanResults[item.id] = mergeRotatedSignals(matches);
-        state.scanStatus[item.id] = rendering
+        state.scanResults = mergeRotatedSignals(matches);
+        state.scanStatus = rendering
           ? `Opening PDF · ${page}/${pages} pages ready`
           : `Scanning evidence · ${Math.floor(processed)}/${pages} pages${cachedOcrPages ? ` · ${cachedOcrPages} cached` : ''}${eta > 0 ? ` · about ${eta}s left` : ''}`;
-        renderScanSummary(item, { pages, value: rendering ? page : processed, rendering });
+        renderScanSummary({ pages, value: rendering ? page : processed, rendering });
       }, () => !signal.aborted && token === state.scanToken && state.currentId === item.id, state.config.rotations?.[item.id], forceOcr, { onPage: connectMarkup(item), signal });
       if (token !== state.scanToken || !result) return;
-      const matches = state.scanResults[item.id] = mergeRotatedSignals(result.matches);
-      state.scanStatus[item.id] = `${matches.length} signals across ${result.pages} page${result.pages === 1 ? '' : 's'}${result.ocrPages ? ` · OCR ${result.ocrPages} (${result.cachedOcrPages} cached)` : ''}${result.ocrError ? ` · OCR unavailable: ${result.ocrError}` : ''}`;
-      renderScanSummary(item);
+      const matches = state.scanResults = mergeRotatedSignals(result.matches);
+      state.scanStatus = `${matches.length} signals across ${result.pages} page${result.pages === 1 ? '' : 's'}${result.ocrPages ? ` · OCR ${result.ocrPages} (${result.cachedOcrPages} cached)` : ''}${result.ocrError ? ` · OCR unavailable: ${result.ocrError}` : ''}`;
+      renderScanSummary();
     } catch (error) {
       if (signal.aborted || token !== state.scanToken) return;
       stage.classList.remove('scan-mode');
@@ -687,8 +687,8 @@
       frame.className = 'pdf-frame'; frame.title = `PDF: ${item.name}`;
       frame.src = `${state.objectUrl}#toolbar=1&navpanes=0`;
       stage.replaceChildren(frame);
-      state.scanStatus[item.id] = `Scan unavailable: ${errorMessage(error)}. Original PDF shown.`;
-      renderScanSummary(item);
+      state.scanStatus = `Scan unavailable: ${errorMessage(error)}. Original PDF shown.`;
+      renderScanSummary();
     }
   }
   function updateGradeField(target) {
@@ -744,6 +744,30 @@
       ${decorationNotes(entry).length ? `<div class="review-section"><h3>Decorations</h3>${decorationNotes(entry).map(d => `<div class="review-line"><span>${esc(d.name || 'Untitled decoration')}</span></div>${d.note ? `<div class="review-note">${esc(d.note)}</div>` : ''}`).join('')}</div>` : ''}
       ${reviewPackageNote(entry)}<div class="review-section"><label class="field-label" for="final-score">Final package score · 6–10 in half points</label><select class="select-input final-score" id="final-score">${scoreOptions(entry.finalScore)}</select><div class="score-meaning" id="final-score-meaning">${esc(scoreMeaning(entry.finalScore))}</div><p class="field-note">Your final judgment can differ from the entered score average.</p><p class="error hidden" id="review-error"></p></div><div class="review-actions"><button class="btn btn-secondary" data-close-modal>Back to grading</button><button class="btn btn-primary" id="finalize-button">Save final score</button></div></div></div>`;
   }
+  function openRankings() {
+    state.modal = 'rankings';
+    const ranked = state.packages.map(pkg => ({ pkg, entry: state.grades[gradeKey(pkg.id)] }))
+      .filter(({ entry }) => complete(entry))
+      .sort((a, b) => Number(b.entry.finalScore) - Number(a.entry.finalScore) ||
+        a.pkg.name.localeCompare(b.pkg.name, undefined, { numeric: true }));
+    let rank = 0;
+    const rows = ranked.map(({ pkg, entry }, index) => {
+      if (!index || Number(entry.finalScore) !== Number(ranked[index - 1].entry.finalScore)) rank = index + 1;
+      const name = pkg.name.replace(/\.pdf$/i, '').replace(/^\d+_/, '').replace(/_/g, ' ');
+      return `<li><button type="button" class="personal-rank-row" data-ranked-package="${esc(pkg.id)}" title="${esc(pkg.name)}">
+        <span class="personal-rank-position"><span class="sr-only">Rank </span>${rank}</span><span class="personal-rank-name">${esc(name)}</span>
+        <strong><span class="sr-only">Final score </span>${esc(entry.finalScore)}</strong><span aria-hidden="true">›</span>
+      </button></li>`;
+    }).join('');
+    document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop">
+      <div class="modal personal-rank-dialog" role="dialog" aria-modal="true" aria-labelledby="personal-rank-title">
+        <div class="modal-head"><div><h2 id="personal-rank-title">My rankings</h2><p class="field-note">${ranked.length} of ${state.packages.length} packages graded</p></div><button class="icon-btn" data-close-modal aria-label="Close">×</button></div>
+        ${ranked.length ? `<p>Sorted by your final scores. Select a package to reopen it.</p><ul class="personal-rank-list">${rows}</ul>`
+          : '<p>Finalize a package score to see it here.</p>'}
+      </div>
+    </div>`;
+  }
+
   function openCredits() {
     state.modal = 'credits';
     document.getElementById('modal-host').innerHTML = `<div class="modal-backdrop">
@@ -974,7 +998,7 @@
     fileDirty = false;
     saveStatus = handle ? 'Session file connected' : 'Checkpoint restored';
     fileHealth = '';
-    Object.assign(state, session, { packages: restored, scanResults: {}, scanStatus: {}, modal: '' });
+    Object.assign(state, session, { packages: restored, scanResults: [], scanStatus: '', modal: '' });
     applyTheme();
     renderWorkspace();
     if (handle) await persist(true);
@@ -1111,8 +1135,8 @@
     state.packages = packages;
     queueSearch = '';
     queueFilter = 'all';
-    state.scanResults = {};
-    state.scanStatus = {};
+    state.scanResults = [];
+    state.scanStatus = '';
     state.config.folderName = state.folderName;
     state.currentId = packages[0].id;
     state.selectedFiles = [];
@@ -1322,7 +1346,20 @@
       return;
     }
     if (target.closest('#choose-folder,#add-folder,#settings-replace-folder')) { folderInput.click(); return; }
+    if (target.closest('#my-rankings')) { openRankings(); return; }
     let packageButton = target.closest('[data-package]');
+    const ranked = target.closest('[data-ranked-package]');
+    if (ranked) {
+      packageButton = root.querySelector(`[data-package="${CSS.escape(ranked.dataset.rankedPackage)}"]`);
+      if (packageButton?.hidden) {
+        queueSearch = '';
+        queueFilter = 'all';
+        filterPackageQueue();
+      }
+      state.gradeTab = 'scores';
+      state.modal = '';
+      packageButton?.scrollIntoView({ block: 'nearest' });
+    }
     if (target.closest('#next-package')) {
       const index = state.packages.findIndex(item => item.id === state.currentId);
       const next = [...state.packages.slice(index + 1), ...state.packages.slice(0, index + 1)]

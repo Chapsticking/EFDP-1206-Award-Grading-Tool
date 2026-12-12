@@ -1169,13 +1169,27 @@ window.AwardsBoard = (() => {
       return pattern ? value.replace(new RegExp(pattern, 'gi'), '[name removed]') : value;
     };
     const list = values => [...new Set(values.filter(value => value?.trim()).map(anonymize))].sort().map(value => `<li>${esc(value)}</li>`).join('');
-    return `<article class="awards-report"><span class="eyebrow">AWARD FEEDBACK</span><h2>${esc(row.name)}</h2><p>${esc(template.name)} · ${esc(template.cycle)}</p>
-      ${Object.hasOwn(state.feedback, row.key) && state.feedback[row.key] ? `<h3>Board President feedback</h3><p>${esc(anonymize(state.feedback[row.key]))}</p>` : ''}
-      <h3>Performance statements</h3><table><thead><tr><th>Statement</th><th>Average</th><th>Board feedback</th></tr></thead><tbody>${T.entries(template).map(([key, label]) => {
-        const average = M.mean(row.votes.map(vote => vote.pkg.awards?.[key]?.score).filter(M.valid).map(Number));
-        const comments = list(row.votes.map(vote => vote.pkg.awards?.[key]?.comment));
-        return `<tr><td>${esc(label)}</td><td>${average?.toFixed(2) ?? '—'}</td><td>${comments ? `<ul>${comments}</ul>` : '—'}</td></tr>`;
-      }).join('')}</tbody></table><h3>Overall board feedback</h3><ul>${list(row.votes.map(vote => vote.pkg.packageNote)) || '<li>No overall comments recorded.</li>'}</ul></article>`;
+    const overall = list(row.votes.map(vote => vote.pkg.packageNote));
+    return `<article class="awards-report feedback-report awards-member-report">
+      <header><p class="feedback-kicker">Member development report</p><h2>${esc(row.name)}</h2><p>${esc(template.name)} · ${esc(template.cycle)}</p></header>
+      ${Object.hasOwn(state.feedback, row.key) && state.feedback[row.key] ? `<section class="feedback-leader">
+        <div class="feedback-role"><h4>Board President feedback</h4></div><p class="feedback-quote">${esc(anonymize(state.feedback[row.key]))}</p>
+      </section>` : ''}
+      <section class="awards-member-statements">
+        <div class="feedback-section-head"><h3>Performance statements <span class="feedback-section-note">Anonymous board feedback</span></h3></div>
+        ${T.entries(template).map(([key, label]) => {
+          const average = M.mean(row.votes.map(vote => vote.pkg.awards?.[key]?.score).filter(M.valid).map(Number));
+          const comments = list(row.votes.map(vote => vote.pkg.awards?.[key]?.comment));
+          return `<section class="feedback-area awards-member-statement">
+            <div><h4>${esc(label)}</h4>${average == null ? '' : `<p class="feedback-summary">Average <strong>${average.toFixed(2)}</strong></p>`}</div>
+            <div class="feedback-topic">${comments ? `<ul>${comments}</ul>` : '<p class="feedback-summary">No written feedback recorded.</p>'}</div>
+          </section>`;
+        }).join('')}
+      </section>
+      <section class="feedback-package"><div class="feedback-section-head"><h3>Overall board feedback</h3></div>
+        <div class="feedback-topic">${overall ? `<ul>${overall}</ul>` : '<p class="feedback-summary">No overall comments recorded.</p>'}</div>
+      </section>
+    </article>`;
   }
   function highlightVoteSplits(form) {
     const rows = [...form.querySelectorAll('.award-vote')];
@@ -1452,8 +1466,22 @@ window.AwardsBoard = (() => {
     try { localStorage.setItem(appearanceKey, appearance.value); } catch { /* Settings still work in this tab. */ }
   });
   systemTheme.addEventListener('change', applyAppearance);
+  const boardSetupPreference = document.getElementById('board-setup-preference');
   document.addEventListener('click', event => {
-    if (event.target.closest('[data-open-board-preferences]')) preferences.showModal();
+    const opener = event.target.closest('[data-open-board-preferences]');
+    if (!opener) return;
+    const canEditBoard = state.config && !activeBoard && app.querySelector('.shell')?.contains(opener);
+    boardSetupPreference.hidden = !canEditBoard;
+    if (canEditBoard) {
+      document.getElementById('board-setup-allocation-summary').textContent =
+        `${state.config.pn} Promote Now · ${state.config.mp} Must Promote`;
+    }
+    preferences.showModal();
+  });
+  document.getElementById('open-board-setup').addEventListener('click', () => {
+    if (boardSetupPreference.hidden || activeBoard || !state.config) return;
+    preferences.close();
+    showBoardSetup();
   });
   applyAppearance();
 
@@ -1534,6 +1562,11 @@ window.AwardsBoard = (() => {
       ${pendingFirstImport ? `${boardGuide('setup')}<form id="setup-form" class="setup-card"><h2>Set up your EFDP board</h2><p class="hint">EFDP scorecards detected. Enter the allocations to finish importing them.</p><label>Board title<input name="title" required maxlength="100" value="${esc(state.config?.title || 'EFDP Board')}"></label><div class="setup-grid"><label>Promote Now allocations<input name="pn" type="number" min="0" max="999" required value="${state.config?.pn ?? 1}"></label><label>Must Promote allocations<input name="mp" type="number" min="0" max="999" required value="${state.config?.mp ?? 1}"></label></div>${rosterFields()}<p class="hint">These are planning inputs. The board must still settle open splits and cut-line ties before recording its order.</p><button class="primary" type="submit">Create board room</button></form>` : ''}<div class="board-entry-footer"><a class="back" href="grader.html">← Grader workspace</a><button type="button" class="secondary" data-open-board-preferences>Settings</button></div><div id="notice" class="notice" role="status">${esc(notice)}</div></main>`;
   }
 
+  function showBoardSetup(reviewing = false) {
+    app.innerHTML = `<main class="setup"><div class="setup-mark">✦ EFDP BOARD ROOM</div><h1 tabindex="-1">${reviewing ? 'Review the voter and MEL rosters' : 'Board setup'}</h1><form id="settings-form" class="setup-card"><label>Board title<input name="title" required maxlength="100" value="${esc(state.config.title)}"></label><div class="setup-grid"><label>Promote Now allocations<input name="pn" type="number" min="0" max="999" required value="${state.config.pn}"></label><label>Must Promote allocations<input name="mp" type="number" min="0" max="999" required value="${state.config.mp}"></label></div>${rosterFields()}<button class="primary" type="submit">${reviewing ? 'Confirm rosters' : 'Save board setup'}</button></form><button class="text-button" data-action="cancel-settings">← Return to board</button></main>`;
+    app.querySelector('h1').focus();
+  }
+
   function stats(rows) {
     const splits = rows.filter(r => r.openSplit).length;
     const boundaries = [Number(state.config.pn), Number(state.config.pn) + Number(state.config.mp)];
@@ -1594,7 +1627,7 @@ window.AwardsBoard = (() => {
     if (!state.config) return setup();
     const rows = M.rows(state), s = stats(rows);
     if (selected && !rows.some(r => r.key === selected)) selected = null;
-    app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>${activeBoard ? 'Board archive · Read only' : practice ? 'Fictional practice board' : 'President’s workspace'}</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions">${activeBoard ? `<button data-action="close-archive" class="ghost" title="Close this read-only archive and return to your current board.">Return to active board</button>${state.version === 3 ? '<button data-action="resume-archive" class="primary">Resume board from backup</button>' : ''}` : '<span class="saved">Export a backup before closing</span><button data-action="export" class="ghost" title="Download an editable board backup. Use Open board archive and Resume board from backup after a browser reset.">Export board record</button><button data-action="briefing" class="primary" title="Open the printable board recommendation with the ranked order, allocation cut lines, and score revisions.">Colonel briefing</button>'}<button type="button" class="ghost" data-open-board-preferences>Settings</button></div></header><div class="subbar"><a href="grader.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports</span>${activeBoard ? `<span>Exported ${esc(date(state.exportedAt))} · ${esc(activeBoard.filename)}</span>` : `<button data-action="settings" title="Review or change the Promote Now and Must Promote allocations and confirm the voter and candidate rosters.">Board setup · ${state.config.pn} PN / ${state.config.mp} MP</button>`}</div><main class="main"><section class="board-toolbar" aria-label="Board status and actions"><dl class="board-status">
+    app.innerHTML = `<div class="shell"><header class="topbar"><div class="brand"><span class="brand-icon">✦</span><div><small>${activeBoard ? 'Board archive · Read only' : practice ? 'Fictional practice board' : 'President’s workspace'}</small><strong>${esc(state.config.title)}</strong></div></div><div class="top-actions">${activeBoard ? `<button data-action="close-archive" class="ghost" title="Close this read-only archive and return to your current board.">Return to active board</button>${state.version === 3 ? '<button data-action="resume-archive" class="primary">Resume board from backup</button>' : ''}` : '<span class="saved">Export a backup before closing</span><button data-action="export" class="ghost" title="Download an editable board backup. Use Open board archive and Resume board from backup after a browser reset.">Export board record</button><button data-action="briefing" class="primary" title="Open the printable board recommendation with the ranked order, allocation cut lines, and score revisions.">Colonel briefing</button>'}<button type="button" class="ghost" data-open-board-preferences>Settings</button></div></header><div class="subbar"><a href="grader.html">← Grader workspace</a><span>EFDP · ${Object.keys(state.imports).length} grader exports</span>${activeBoard ? `<span>Exported ${esc(date(state.exportedAt))} · ${esc(activeBoard.filename)}</span>` : ''}</div><main class="main"><section class="board-toolbar" aria-label="Board status and actions"><dl class="board-status">
       <div><dt>Packages</dt><dd>${rows.length}</dd></div><div><dt>Open splits</dt><dd class="${s.splits ? 'status-attention' : ''}">${s.splits}</dd></div><div><dt>Cut-line ties</dt><dd class="${s.ties ? 'status-attention' : ''}">${s.ties}</dd></div><div><dt>Board order</dt><dd>${state.locked ? 'Recorded' : s.complete ? 'Ready to record' : 'Provisional'}</dd></div>
       </dl><div class="board-toolbar-actions">${activeBoard ? '' : '<button data-action="import" class="primary" title="Load individual grader score exports into the active EFDP board.">Import score files</button>'}${archiveButton}${practice || activeBoard ? '' : practiceLink}${activeBoard ? '' : '<button class="secondary" data-action="awards-board">Awards board</button>'}</div></section>${importErrors.length ? `<section class="board-next import-errors" role="alert"><div><h2>Some files could not be imported</h2><ul>${importErrors.map(error => `<li>${esc(error)}</li>`).join('')}</ul></div><button class="secondary" data-action="dismiss-import-errors">Dismiss</button></section>` : ''}${workflow(s)}${activeBoard ? '' : boardGuide(tab)}${tab === 'ranking' ? ranking(rows,s) : tab === 'patterns' ? patterns(rows) : tab === 'history' ? history(rows) : tab === 'command' ? commanderReview(rows) : tab === 'feedback' ? feedbackView(rows, s) : briefing(rows,s)}</main><div id="notice" class="notice" role="status">${esc(notice)}</div><dialog id="member-review" aria-labelledby="member-review-title"></dialog></div>`;
     if (tab === 'ranking') {
@@ -2177,10 +2210,7 @@ window.AwardsBoard = (() => {
     }
     if (action === 'dismiss-import-errors') { importErrors = []; render(); }
     if (action === 'briefing') { tab = 'briefing'; render(); }
-    if (action === 'settings' || action === 'confirm-rosters') {
-      const reviewing = action === 'confirm-rosters';
-      app.innerHTML = `<main class="setup"><div class="setup-mark">✦ EFDP BOARD ROOM</div><h1>${reviewing ? 'Review the voter and MEL rosters' : 'Board setup'}</h1><form id="settings-form" class="setup-card"><label>Board title<input name="title" required maxlength="100" value="${esc(state.config.title)}"></label><div class="setup-grid"><label>Promote Now allocations<input name="pn" type="number" min="0" max="999" required value="${state.config.pn}"></label><label>Must Promote allocations<input name="mp" type="number" min="0" max="999" required value="${state.config.mp}"></label></div>${rosterFields()}<button class="primary" type="submit">${reviewing ? 'Confirm rosters' : 'Save board setup'}</button></form><button class="text-button" data-action="cancel-settings">← Return to board</button></main>`;
-    }
+    if (action === 'settings' || action === 'confirm-rosters') showBoardSetup(action === 'confirm-rosters');
     if (action === 'cancel-settings') render();
     if (action === 'undo-revision' && selected) {
       const grader = e.target.closest('[data-grader]')?.dataset.grader;

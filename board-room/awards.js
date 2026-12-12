@@ -101,13 +101,27 @@ window.AwardsBoard = (() => {
       return pattern ? value.replace(new RegExp(pattern, 'gi'), '[name removed]') : value;
     };
     const list = values => [...new Set(values.filter(value => value?.trim()).map(anonymize))].sort().map(value => `<li>${esc(value)}</li>`).join('');
-    return `<article class="awards-report"><span class="eyebrow">AWARD FEEDBACK</span><h2>${esc(row.name)}</h2><p>${esc(template.name)} · ${esc(template.cycle)}</p>
-      ${Object.hasOwn(state.feedback, row.key) && state.feedback[row.key] ? `<h3>Board President feedback</h3><p>${esc(anonymize(state.feedback[row.key]))}</p>` : ''}
-      <h3>Performance statements</h3><table><thead><tr><th>Statement</th><th>Average</th><th>Board feedback</th></tr></thead><tbody>${T.entries(template).map(([key, label]) => {
-        const average = M.mean(row.votes.map(vote => vote.pkg.awards?.[key]?.score).filter(M.valid).map(Number));
-        const comments = list(row.votes.map(vote => vote.pkg.awards?.[key]?.comment));
-        return `<tr><td>${esc(label)}</td><td>${average?.toFixed(2) ?? '—'}</td><td>${comments ? `<ul>${comments}</ul>` : '—'}</td></tr>`;
-      }).join('')}</tbody></table><h3>Overall board feedback</h3><ul>${list(row.votes.map(vote => vote.pkg.packageNote)) || '<li>No overall comments recorded.</li>'}</ul></article>`;
+    const overall = list(row.votes.map(vote => vote.pkg.packageNote));
+    return `<article class="awards-report feedback-report awards-member-report">
+      <header><p class="feedback-kicker">Member development report</p><h2>${esc(row.name)}</h2><p>${esc(template.name)} · ${esc(template.cycle)}</p></header>
+      ${Object.hasOwn(state.feedback, row.key) && state.feedback[row.key] ? `<section class="feedback-leader">
+        <div class="feedback-role"><h4>Board President feedback</h4></div><p class="feedback-quote">${esc(anonymize(state.feedback[row.key]))}</p>
+      </section>` : ''}
+      <section class="awards-member-statements">
+        <div class="feedback-section-head"><h3>Performance statements <span class="feedback-section-note">Anonymous board feedback</span></h3></div>
+        ${T.entries(template).map(([key, label]) => {
+          const average = M.mean(row.votes.map(vote => vote.pkg.awards?.[key]?.score).filter(M.valid).map(Number));
+          const comments = list(row.votes.map(vote => vote.pkg.awards?.[key]?.comment));
+          return `<section class="feedback-area awards-member-statement">
+            <div><h4>${esc(label)}</h4>${average == null ? '' : `<p class="feedback-summary">Average <strong>${average.toFixed(2)}</strong></p>`}</div>
+            <div class="feedback-topic">${comments ? `<ul>${comments}</ul>` : '<p class="feedback-summary">No written feedback recorded.</p>'}</div>
+          </section>`;
+        }).join('')}
+      </section>
+      <section class="feedback-package"><div class="feedback-section-head"><h3>Overall board feedback</h3></div>
+        <div class="feedback-topic">${overall ? `<ul>${overall}</ul>` : '<p class="feedback-summary">No overall comments recorded.</p>'}</div>
+      </section>
+    </article>`;
   }
   function highlightVoteSplits(form) {
     const rows = [...form.querySelectorAll('.award-vote')];

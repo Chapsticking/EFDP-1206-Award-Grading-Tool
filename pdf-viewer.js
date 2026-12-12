@@ -59,6 +59,12 @@ window.EFDPViewer = (() => {
     }
   }
 
+  // Keep display memory predictable even on high-DPI monitors and oversize scans.
+  const displayPixels = 24_000_000;
+  const maxDisplayPixelsPerPage = 3_000_000;
+  const maxDisplayEdge = 4096;
+  const maxOcrEdge = 3600;
+
   async function renderPage(page, options, signal) {
     signal?.throwIfAborted();
     const task = page.render(options);
@@ -78,7 +84,13 @@ window.EFDPViewer = (() => {
     const data = new Uint8Array(await file.arrayBuffer());
     if (!isCurrent()) return;
     const task = pdfjsLib.getDocument({ data, useSystemFonts: true });
-    const pdf = await task.promise;
+    let pdf;
+    try {
+      pdf = await task.promise;
+    } catch (error) {
+      await task.destroy().catch(() => {});
+      throw error;
+    }
     if (!isCurrent()) { await pdf.destroy(); return; }
     stage.classList.add('scan-mode');
     stage.replaceChildren();
@@ -90,13 +102,14 @@ window.EFDPViewer = (() => {
     let ocrError = '';
     const fingerprint = pdf.fingerprints?.[0] || `${file.name}:${file.size}:${file.lastModified}`;
     const rendered = [];
+    const pagePixelBudget = Math.min(maxDisplayPixelsPerPage, displayPixels / (onlyPage ? 1 : pdf.numPages));
     try {
       for (let pageNumber = onlyPage || 1; pageNumber <= (onlyPage || pdf.numPages); pageNumber++) {
         if (!isCurrent()) break;
         const page = await pdf.getPage(pageNumber);
         const rotationOffset = rotations[pageNumber] || 0;
         const rotation = (page.rotate + rotationOffset + 360) % 360;
-        const pageWidth = page.getViewport({ scale: 1, rotation }).width;
+        const { width: pageWidth, height: pageHeight } = page.getViewport({ scale: 1, rotation });
         const scale = Math.min(1.5, Math.max(0.55, (width - 44) / pageWidth));
         const viewport = page.getViewport({ scale, rotation });
         const card = document.createElement('section');
@@ -109,8 +122,10 @@ window.EFDPViewer = (() => {
         canvasWrap.className = 'scanned-page-body';
         canvasWrap.style.width = `${viewport.width}px`; canvasWrap.style.height = `${viewport.height}px`;
         const canvas = document.createElement('canvas');
-        const ratio = Math.min(2, window.devicePixelRatio || 1);
-        canvas.width = Math.ceil(viewport.width * ratio); canvas.height = Math.ceil(viewport.height * ratio);
+        const ratio = Math.min(2, window.devicePixelRatio || 1,
+          Math.sqrt(pagePixelBudget / (viewport.width * viewport.height)),
+          maxDisplayEdge / Math.max(viewport.width, viewport.height));
+        canvas.width = Math.max(1, Math.floor(viewport.width * ratio)); canvas.height = Math.max(1, Math.floor(viewport.height * ratio));
         canvas.style.width = `${viewport.width}px`; canvas.style.height = `${viewport.height}px`;
         const layer = document.createElement('div');
         layer.className = 'pdf-hit-layer'; layer.style.width = `${viewport.width}px`; layer.style.height = `${viewport.height}px`;
@@ -124,7 +139,7 @@ window.EFDPViewer = (() => {
         await renderPage(page, { canvasContext: canvas.getContext('2d'), viewport,
           transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] }, signal);
         if (!isCurrent()) break;
-        rendered.push({ page, pageNumber, pageWidth, rotation, rotationOffset, viewport, canvas, layer });
+        rendered.push({ page, pageNumber, pageWidth, pageHeight, rotation, rotationOffset, viewport, canvas, layer });
         onProgress({ matches: [], page: pageNumber, pages: pdf.numPages, rendering: true });
       }
       const scanStarted = performance.now();
@@ -133,7 +148,7 @@ window.EFDPViewer = (() => {
         const eta = processed > 0 ? Math.ceil((performance.now() - scanStarted) / 1000 / processed * (pdf.numPages - processed - fraction)) : null;
         onProgress({ matches: [...allMatches], page, pages: pdf.numPages, ocrPages, cachedOcrPages, ocrError, processed: processed + fraction, eta });
       };
-      for (const { page, pageNumber, pageWidth, rotation, rotationOffset, viewport, canvas, layer } of rendered) {
+      for (const { page, pageNumber, pageWidth, pageHeight, rotation, rotationOffset, viewport, canvas, layer } of rendered) {
         if (!isCurrent()) break;
         const content = await page.getTextContent();
         if (!isCurrent()) break;
@@ -151,7 +166,7 @@ window.EFDPViewer = (() => {
             if (!isCurrent()) break;
             if (result) cachedOcrPages++;
             else {
-              const ocrViewport = page.getViewport({ scale: Math.min(300 / 72, 2550 / pageWidth), rotation });
+              const ocrViewport = page.getViewport({ scale: Math.min(300 / 72, 2550 / pageWidth, maxOcrEdge / pageHeight), rotation });
               const ocrCanvas = document.createElement('canvas');
               ocrCanvas.width = Math.ceil(ocrViewport.width);
               ocrCanvas.height = Math.ceil(ocrViewport.height);
