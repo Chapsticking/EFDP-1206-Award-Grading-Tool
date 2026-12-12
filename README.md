@@ -2,7 +2,7 @@
 
 **An offline workspace for Air Force promotion and awards boards.** Read packages, record consistent scores and useful comments, reconcile board votes, and turn the results into a command briefing and individual feedback.
 
-Teal Line addresses three recurring problems: grading across PDFs and spreadsheets, reconstructing how a recommendation changed during deliberations, and getting specific feedback back to the Airman. The grader and President’s board room are separate tools that exchange score files.
+Teal Line addresses three recurring problems: grading across PDFs and spreadsheets, reconstructing how a recommendation changed during deliberations, and getting specific feedback back to the Airman. The grader and Board room are separate tools that exchange score files.
 
 ![Grader workspace with a fictional EFDP package, PDF viewer, and structured scorecard](guides/screenshots/grader-workspace.png)
 
@@ -11,8 +11,8 @@ Teal Line addresses three recurring problems: grading across PDFs and spreadshee
 ## Get started offline
 
 1. Download and extract [Teal-Line-offline-six-files.zip](Teal-Line-offline-six-files.zip). Keep all six files in the same folder.
-2. Open **grader.html** to grade packages or **admin.html** to consolidate EFDP results. You can also open the President’s board room from the grader header.
-3. To try the grader, select one of the [fictional PDF folders](sample-packages/). To see a completed board immediately, choose **Preview fictional feedback** in the board room. To practice the actual import flow, use the [five current-format fictional exports](simulation/current-board-import/).
+2. Open **grader.html** to grade packages or **admin.html** to consolidate EFDP or awards results. You can also open the Board room from the grader header.
+3. To try the grader, select one of the [fictional PDF folders](sample-packages/). To see a completed board immediately, choose **Practice with fictional data → Try fictional EFDP board** in the Board room. To practice the actual import flow, use the [five current-format fictional exports](simulation/current-board-import/).
 
 The compiled edition runs directly from the extracted files. It needs no terminal, sign-in, hosting, or runtime network connection. PDF packages are selected separately.
 
@@ -40,13 +40,15 @@ Signals help reviewers find passages worth reading. They leave the source PDF an
 | **File save failed** | The most recent write could not be verified. Use **Check file health** or **Download checkpoint** before closing. |
 | **Manual checkpoints** | Download a checkpoint to save your work. If the browser or organization prevents direct writes, **Choose save file** is disabled. Browser storage may be cleared on exit. |
 
-Session files include PDFs, grades, notes, setup, and your last open package. They default to `Session_EFDP_YYYY-MM-DD.json` or `Session_1206_YYYY-MM-DD.json`. To recover, choose **Resume previous session** and open that JSON. The separate **Export Results** JSON contains the scores and notes for board consolidation and excludes PDFs.
+Full checkpoints include PDFs, grades, notes, setup, and your last open package. They default to `Session_EFDP_YYYY-MM-DD.json` or `Session_1206_YYYY-MM-DD.json`. To recover, choose **Resume previous session** and open that JSON. The separate **Export Results** JSON contains the scores and notes for board consolidation and excludes PDFs.
 
-## President’s board room
+**Settings → Download progress only** saves grades, notes, markup, and the package list in a smaller `_Progress.json` file. Large folders default to this option. Keep the original PDF folder. To resume, open the progress checkpoint and choose the folder when prompted. Teal Line verifies each PDF before it restores your work.
+
+## Board room
 
 ![Ranked packages with vote coverage, scoring snapshot, and allocation cut lines](guides/screenshots/ranked-packages.png)
 
-1. **Review scores.** Set Promote Now and Must Promote allocation counts, then import grader exports. Imports suggest voter names and package filenames. Confirm them against the expected voters and Master Eligibility Listing (MEL). The ranking shows averages, vote coverage, score spread, projected placements, and cut lines. Missing final votes identify the affected candidate and grader.
+1. **Review scores.** Import grader exports and set the Promote Now and Must Promote allocations. To edit allocations or rosters later, open **Settings → Board setup**. Imports suggest voter names and package filenames. Confirm them against the expected voters and Master Eligibility Listing (MEL). The ranking shows averages, vote coverage, score spread, projected placements, and cut lines. Missing final votes identify the affected candidate and grader.
 2. **Resolve issues and record the recommendation.** Open a row to see individual votes, current EPB scores, narratives, and notes. Use the editable regrade table to enter multiple agreed changes together, with a reason for each changed score. A gap of two points or more flags a split, including splits created during a regrade. Clear missing votes, open splits, and cut-line ties before recording the board recommendation. The briefing can be printed for leadership.
 3. **Record the Commander decision.** Chief and Commander scores stay separate from board averages. Each candidate has one shared leadership comment. Select a candidate’s name for the board average, a chart of final votes, and each grader’s overall package note. The Commander can retain the board order or move candidates using the **Commander FD rank** menus. The Commander can choose **Promote Now**, **Must Promote**, **Promote**, or **Not Ready Now** for any candidate. FD rank supplies the default and each manual choice stays with the candidate when reordered. The app checks both allocation totals before recording. The printable final order shows the selected recommendations and the reference cut lines.
 
@@ -80,7 +82,7 @@ This pilot ranks nominees by average final numerical vote. President tie decisio
 
 ## Scope and goals
 
-- **Reduce duplicate entry.** A grader’s export carries the scores and notes into deliberations. The board room routes EFDP and AF 1206 exports to their own workspaces.
+- **Reduce duplicate entry.** A grader’s export carries the scores and notes into deliberations. The Board room routes EFDP and AF 1206 exports to their own workspaces.
 - **Keep deliberations traceable.** The board recommendation, individual vote revisions, and Commander decision remain visible for review. The app records the names entered by users and does not authenticate them.
 - **Make feedback specific.** Preserve observations from the people who reviewed the package and give the Airman concrete topics to work on for the next cycle.
 - **Keep records local.** HTML, CSS, and JavaScript run on the user’s machine. PDF.js, pdf-lib, Tesseract.js, and the English OCR data are bundled. OCR and PDF processing run locally.
