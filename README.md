@@ -42,7 +42,7 @@ Signals help reviewers find passages worth reading. They leave the source PDF an
 
 Full checkpoints include PDFs, grades, notes, setup, and your last open package. They default to `Session_EFDP_YYYY-MM-DD.json` or `Session_1206_YYYY-MM-DD.json`. To recover, choose **Resume previous session** and open that JSON. The separate **Export Results** JSON contains the scores and notes for board consolidation and excludes PDFs.
 
-**Settings → Download progress only** saves grades, notes, markup, and the package list in a smaller `_Progress.json` file. Large folders default to this option. Keep the original PDF folder. To resume, open the progress checkpoint and choose the folder when prompted. Teal Line verifies each PDF before it restores your work.
+**Settings → Download progress only** saves grades, notes, markup, and the package list in a smaller `_Progress.json` file. For large PDF folders, the grader uses this format for its main checkpoint button and linked-file autosave. Keep the original PDF folder. To resume, open the progress checkpoint and choose the folder when prompted. Teal Line verifies each PDF before it restores your work.
 
 ## Board room
 

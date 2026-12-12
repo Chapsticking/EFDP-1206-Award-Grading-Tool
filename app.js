@@ -77,7 +77,8 @@
   const saveLocation = () => sessionFile ? `Autosave file: ${sessionFile.name}. Click for recovery options.` : browserSaveLocation;
   function fileSaveDetails() {
     const confirmed = lastVerifiedFile?.handle === sessionFile && lastVerifiedFile;
-    return [saveStatus, confirmed ? `Last verified write: ${confirmed.at.toLocaleString()}.` : 'No verified write to this file yet.', fileHealth]
+    return [saveStatus, confirmed ? `Last verified write: ${confirmed.at.toLocaleString()}.` : 'No verified write to this file yet.',
+      confirmed?.progressOnly ? 'This file saves progress only. Keep the original PDF folder to resume.' : '', fileHealth]
       .filter(Boolean).join(' ');
   }
   function saveStatusTone(status) {
@@ -102,7 +103,9 @@
 
   function saveToSessionFile(handle, session, packages) {
     const job = fileWrite.then(async () => {
-      const backup = await makeBackup(session, packages);
+      const progressOnly = progressSessionFiles.has(handle) || preferProgressCheckpoint(packages);
+      const prepare = progressOnly ? makeProgressCheckpoint : makeBackup;
+      const backup = await prepare(session, packages);
       const writer = await handle.createWritable();
       try {
         await writer.write(backup);
@@ -116,6 +119,8 @@
             new Uint8Array(await file.slice(offset, offset + chunkSize).arrayBuffer())));
           if (written.some((byte, index) => byte !== expected[index])) throw Error(mismatch);
         }
+        if (progressOnly) progressSessionFiles.add(handle);
+        return progressOnly;
       } catch (error) {
         await writer.abort().catch(() => {});
         throw error;
@@ -134,9 +139,9 @@
       if (handle) {
         fileDirty = true;
         showSaveStatus('Saving to session file…');
-        await saveToSessionFile(handle, structuredClone(sessionData()), state.packages);
+        const progressOnly = await saveToSessionFile(handle, structuredClone(sessionData()), state.packages);
         if (handle === sessionFile) {
-          lastVerifiedFile = { handle, at: new Date() };
+          lastVerifiedFile = { handle, at: new Date(), progressOnly };
           fileHealth = '';
         }
       } else if (browserCacheAvailable) {
@@ -353,7 +358,7 @@
       <div class="desk" style="--grade-width:${Number(state.config.gradeWidth) || 360}px"><aside class="sidebar" id="package-queue"><div class="sidebar-head"><div class="queue-heading"><div class="section-kicker">Package queue</div><button type="button" class="text-link" id="my-rankings">My rankings</button></div><h2 id="overall-progress">${count()} of ${state.packages.length} graded</h2><div class="progress-track"><div class="progress-fill" id="overall-progress-fill" style="width:${Math.round(count() / state.packages.length * 100)}%"></div></div></div><div class="queue-controls">
       <label class="sr-only" for="queue-search">Find a package</label><input id="queue-search" type="search" value="${esc(queueSearch)}" placeholder="Find a package">
       <label class="sr-only" for="queue-filter">Package status</label><select id="queue-filter"><option value="all">All packages</option><option value="unfinished" ${queueFilter === 'unfinished' ? 'selected' : ''}>Needs grading</option><option value="done" ${queueFilter === 'done' ? 'selected' : ''}>Graded</option></select>
-      <small id="queue-match-count" role="status"></small></div><nav class="package-list" aria-label="PDF packages">${state.packages.map(pkg => { const [statusClass, statusLabel] = packageStatus(pkg); return `<button class="package-item ${pkg.id === item.id ? 'active' : ''}" data-package="${esc(pkg.id)}" data-grade-status="${statusClass}" tabindex="${pkg.id === item.id ? 0 : -1}"><span class="package-icon">PDF</span><span><span class="package-name">${esc(pkg.name)}</span><span class="status"><i class="status-dot ${statusClass}"></i><span class="status-text">${statusLabel}</span></span><span class="mini-count">${progress(state.grades[gradeKey(pkg.id)]).done}/${progress(state.grades[gradeKey(pkg.id)]).total} steps</span><span class="mini-track"><span class="mini-fill" style="width:${Math.round(progress(state.grades[gradeKey(pkg.id)]).done / progress(state.grades[gradeKey(pkg.id)]).total * 100)}%"></span></span></span></button>`; }).join('')}</nav><div class="sidebar-foot"><button type="button" class="btn btn-secondary" id="next-package" style="width:100%;margin-bottom:8px" ${count() === state.packages.length ? "disabled" : ""}>Next ungraded package</button><button class="btn btn-secondary" id="add-folder" style="width:100%">Replace PDF folder</button></div></aside>
+      <small id="queue-match-count" role="status"></small></div><nav class="package-list" aria-label="PDF packages">${state.packages.map(pkg => { const [statusClass, statusLabel] = packageStatus(pkg); return `<button class="package-item ${pkg.id === item.id ? 'active' : ''}" data-package="${esc(pkg.id)}" aria-current="${pkg.id === item.id}" data-grade-status="${statusClass}" tabindex="${pkg.id === item.id ? 0 : -1}"><span class="package-icon">PDF</span><span><span class="package-name">${esc(pkg.name)}</span><span class="status"><i class="status-dot ${statusClass}"></i><span class="status-text">${statusLabel}</span></span><span class="mini-count">${progress(state.grades[gradeKey(pkg.id)]).done}/${progress(state.grades[gradeKey(pkg.id)]).total} steps</span><span class="mini-track"><span class="mini-fill" style="width:${Math.round(progress(state.grades[gradeKey(pkg.id)]).done / progress(state.grades[gradeKey(pkg.id)]).total * 100)}%"></span></span></span></button>`; }).join('')}</nav><div class="sidebar-foot"><button type="button" class="btn btn-secondary" id="next-package" style="width:100%;margin-bottom:8px" ${count() === state.packages.length ? "disabled" : ""}>Next ungraded package</button><button class="btn btn-secondary" id="add-folder" style="width:100%">Replace PDF folder</button></div></aside>
       <main class="viewer" id="package-viewer"><div class="viewer-toolbar"><div style="min-width:0"><div class="viewer-title">${esc(item.name)}</div><div class="viewer-sub">Package ${state.packages.findIndex(p => p.id === item.id) + 1} of ${state.packages.length}</div></div><div class="viewer-actions"><button class="btn btn-secondary" data-rotate="-90" aria-label="Rotate current page counterclockwise">↶</button><button class="btn btn-secondary" data-rotate="90" aria-label="Rotate current page clockwise">↷</button><div class="markup-tools" role="group" aria-label="PDF markup">
         ${[['highlight', '▰', 'Highlight'], ['draw', '✎', 'Draw'], ['text', 'T', 'Text note'], ['move', '✥', 'Move'], ['edit', 'T✎', 'Edit note'], ['delete', '×', 'Delete mark']].map(([mode, icon, label]) => `<button type="button" class="btn btn-secondary markup-icon" data-markup-mode="${mode}" aria-label="${label}" aria-pressed="false" title="${label}"><span aria-hidden="true">${icon}</span></button>`).join('')}
         <button type="button" class="btn btn-secondary markup-icon" id="undo-markup" aria-label="Undo last mark on page" title="Undo last mark on page" disabled><span aria-hidden="true">↩</span></button>
@@ -365,6 +370,53 @@
     renderGrade();
     loadPdf(item);
   }
+  function setWorkspacePane(pane) {
+    narrowPane = pane;
+    root.querySelector('.workspace').dataset.pane = pane;
+    root.querySelectorAll('[data-narrow-pane]').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.narrowPane === pane)));
+  }
+
+  function revealQueuePackage(button) {
+    if (!button?.hidden) return;
+    queueSearch = '';
+    queueFilter = 'all';
+    document.getElementById('queue-search').value = queueSearch;
+    document.getElementById('queue-filter').value = queueFilter;
+    filterPackageQueue();
+  }
+
+  function selectWorkspacePackage(button, pane = 'pdf') {
+    const current = root.querySelector('.package-item.active');
+    current?.classList.remove('active');
+    current?.setAttribute('aria-current', 'false');
+    const tabStop = root.querySelector('.package-item[tabindex="0"]');
+    if (tabStop) tabStop.tabIndex = -1;
+    button.classList.add('active');
+    button.setAttribute('aria-current', 'true');
+    button.tabIndex = 0;
+    state.currentId = button.dataset.package;
+    const item = selected();
+    setWorkspacePane(pane);
+    root.querySelector('.viewer-title').textContent = item.name;
+    root.querySelector('.viewer-sub').textContent = `Package ${state.packages.indexOf(item) + 1} of ${state.packages.length}`;
+    const stage = document.getElementById('pdf-stage');
+    delete stage.dataset.activeMarkup;
+    stage.classList.remove('markup-active', 'markup-move', 'scan-mode');
+    stage.innerHTML = '<div class="pdf-fallback">Opening PDF…</div>';
+    stage.scrollTop = 0;
+    stage.scrollLeft = 0;
+    const hint = document.getElementById('markup-hint');
+    hint.hidden = true;
+    hint.textContent = '';
+    root.querySelectorAll('[data-markup-mode]').forEach(tool => tool.setAttribute('aria-pressed', 'false'));
+    root.querySelectorAll('[data-grade-tab]').forEach(tab => tab.classList.toggle('active', tab.dataset.gradeTab === state.gradeTab));
+    document.getElementById('grade-scroll').scrollTop = 0;
+    renderGrade();
+    refreshProgress();
+    loadPdf(item);
+  }
+
   function bindGradeDivider() {
     const divider = root.querySelector('.grade-divider');
     const desk = divider.closest('.desk');
@@ -821,9 +873,10 @@
   // Base64 brings 1.5 GiB of PDFs to roughly 2 GiB before checkpoint metadata.
   const fullCheckpointThreshold = 1536 * 1024 ** 2;
   const pdfDigests = new WeakMap();
+  const progressSessionFiles = new WeakSet();
 
-  function preferProgressCheckpoint() {
-    return Boolean(window.crypto?.subtle && state.packages.reduce((size, pkg) => size + pkg.file.size, 0) >= fullCheckpointThreshold);
+  function preferProgressCheckpoint(packages = state.packages) {
+    return Boolean(window.crypto?.subtle && packages.reduce((size, pkg) => size + pkg.file.size, 0) >= fullCheckpointThreshold);
   }
 
   function checkpointButtonLabel() {
@@ -843,7 +896,7 @@
     const manifest = [];
     for (const [index, { id, name, path, file }] of packages.entries()) {
       manifest.push({ id, name, path, size: file.size, digest: await pdfDigest(file) });
-      onProgress(index + 1, packages.length);
+      onProgress?.(index + 1, packages.length);
     }
     return new Blob([JSON.stringify({ format: 'teal-line-grader-backup', version: 1,
       layout: progressLayout, session, packages: manifest })], { type: 'application/json' });
@@ -1030,7 +1083,7 @@
         manifest.push(pkg);
       }
       if (!manifest.length) throw Error('The progress checkpoint lists no PDFs.');
-      reconnectCheckpoint(session, manifest);
+      reconnectCheckpoint(session, manifest, handle);
       return;
     }
     const ids = new Set();
@@ -1058,7 +1111,7 @@
 
   const checkpointFolder = document.getElementById('checkpoint-folder');
   let reconnecting;
-  function reconnectCheckpoint(session, manifest) {
+  function reconnectCheckpoint(session, manifest, handle) {
     if (!window.crypto?.subtle) throw Error('Open this progress checkpoint in a browser that supports local file verification.');
     reconnecting?.dialog.close();
     const dialog = document.createElement('dialog');
@@ -1071,7 +1124,7 @@
       if (reconnecting?.dialog === dialog) reconnecting = null;
       dialog.remove();
     }, { once: true });
-    reconnecting = { dialog, session, manifest };
+    reconnecting = { dialog, session, manifest, handle };
     document.body.append(dialog);
     dialog.showModal();
   }
@@ -1081,7 +1134,7 @@
     checkpointFolder.value = '';
     if (!files.length || !reconnecting) return;
     const request = reconnecting;
-    const { dialog, session, manifest } = request;
+    const { dialog, session, manifest, handle } = request;
     const button = dialog.querySelector('[data-choose-checkpoint-folder]');
     const status = dialog.querySelector('[role=status]');
     button.disabled = true;
@@ -1100,7 +1153,8 @@
       }
       if (request !== reconnecting || !dialog.open) return;
       dialog.close();
-      await activateRestoredSession(session, packages, null);
+      if (handle) progressSessionFiles.add(handle);
+      await activateRestoredSession(session, packages, handle);
     } catch (error) {
       status.textContent = errorMessage(error);
     } finally {
@@ -1447,40 +1501,35 @@
     const ranked = target.closest('[data-ranked-package]');
     if (ranked) {
       packageButton = root.querySelector(`[data-package="${CSS.escape(ranked.dataset.rankedPackage)}"]`);
-      if (packageButton?.hidden) {
-        queueSearch = '';
-        queueFilter = 'all';
-        filterPackageQueue();
-      }
       state.gradeTab = 'scores';
-      state.modal = '';
-      packageButton?.scrollIntoView({ block: 'nearest' });
+      dialogOpener = null;
+      closeModal();
     }
-    if (target.closest('#next-package')) {
+    const nextPackage = target.closest('#next-package');
+    if (nextPackage) {
       const index = state.packages.findIndex(item => item.id === state.currentId);
       const next = [...state.packages.slice(index + 1), ...state.packages.slice(0, index + 1)]
         .find(item => !complete(state.grades[gradeKey(item.id)]));
       packageButton = next && root.querySelector(`[data-package="${CSS.escape(next.id)}"]`);
-      if (packageButton?.hidden) {
-        queueSearch = '';
-        queueFilter = 'all';
-        filterPackageQueue();
-      }
-      packageButton?.scrollIntoView({ block: 'nearest' });
     }
     if (packageButton) {
-      state.currentId = packageButton.dataset.package;
-      narrowPane = 'pdf';
-      renderWorkspace();
-      const focus = matchMedia('(max-width: 800px)').matches ? root.querySelector('[data-narrow-pane="pdf"]') : root.querySelector('.package-item.active');
-      focus?.focus({ preventScroll: true }); if (sessionFile) queueSave(); else await persist(); return; }
+      revealQueuePackage(packageButton);
+      selectWorkspacePackage(packageButton);
+      requestAnimationFrame(() => {
+        if (!packageButton.isConnected || state.currentId !== packageButton.dataset.package) return;
+        const narrow = matchMedia('(max-width: 800px)').matches;
+        if (!narrow && (ranked || nextPackage)) packageButton.scrollIntoView({ block: 'nearest' });
+        const focus = narrow ? root.querySelector('[data-narrow-pane="pdf"]') : packageButton;
+        focus?.focus({ preventScroll: true });
+      });
+      if (sessionFile) queueSave(); else await persist();
+      return;
+    }
     const pane = target.closest('[data-narrow-pane]');
     if (pane || target.closest('.skip-link')) {
       if (pane || matchMedia('(max-width: 800px)').matches) {
         event.preventDefault();
-        narrowPane = pane?.dataset.narrowPane || 'score';
-        root.querySelector('.workspace').dataset.pane = narrowPane;
-        root.querySelectorAll('[data-narrow-pane]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.narrowPane === narrowPane)));
+        setWorkspacePane(pane?.dataset.narrowPane || 'score');
         if (!pane) document.getElementById('grading-panel')?.focus();
       }
       return;
@@ -1602,11 +1651,13 @@
     }
     const unfinished = target.closest('[data-export-package]');
     if (unfinished) {
-      state.currentId = unfinished.dataset.exportPackage;
+      const button = root.querySelector(`[data-package="${CSS.escape(unfinished.dataset.exportPackage)}"]`);
+      if (!button) return;
       state.gradeTab = 'scores';
-      state.modal = '';
-      narrowPane = 'score';
-      renderWorkspace();
+      dialogOpener = null;
+      closeModal();
+      revealQueuePackage(button);
+      selectWorkspacePackage(button, 'score');
       const next = missingGradeEntries(grade())[0];
       const field = next && root.querySelector(next.selector);
       if (field?.closest('details')) field.closest('details').open = true;
