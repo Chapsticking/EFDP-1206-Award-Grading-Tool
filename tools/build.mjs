@@ -12,14 +12,14 @@ const sources = [
   'vendor/pdfjs-LICENSE.txt', 'vendor/tesseract.min.js', 'vendor/ocr-bundle.js',
   'vendor/ocr-LICENSE.md', 'ocr.js', 'scan-rules.js', 'pdf-markup.js', 'pdf-viewer.js', 'print.js', 'app.js',
   'board-room/index.html', 'board-room/styles.css', 'board-room/model.js',
-  'board-room/demo.js', 'board-room/awards.js', 'board-room/app.js'
+  'board-room/demo.js', 'board-room/awards.js', 'board-room/feedback-export.js', 'board-room/app.js'
 ];
 const graderParts = [
   'award-template.js', 'store.js', 'vendor/pdf-lib.min.js', 'vendor/pdf.min.js',
   'vendor/tesseract.min.js', 'vendor/ocr-bundle.js', 'ocr.js',
   'scan-rules.js', 'pdf-markup.js', 'pdf-viewer.js', 'print.js', 'app.js'
 ];
-const adminParts = ['award-template.js', 'board-room/model.js', 'board-room/demo.js', 'board-room/awards.js', 'board-room/app.js'];
+const adminParts = ['vendor/pdf-lib.min.js', 'award-template.js', 'board-room/model.js', 'board-room/demo.js', 'board-room/awards.js', 'board-room/feedback-export.js', 'board-room/app.js'];
 
 let output = join(root, 'dist');
 let watching = false;
@@ -87,7 +87,7 @@ function compileAdmin() {
       content = content.replaceAll('../index.html', 'grader.html');
     }
     return part(name, content);
-  }).join('');
+  }).join('') + `\n/* PDF-Lib license\n${read('vendor/pdf-lib-LICENSE.md')}\n*/\n`;
 }
 function write(name, contents) {
   const path = join(output, name);
@@ -113,7 +113,7 @@ function build() {
     ['grader.html', compileHtml('index.html', 'grader.css', 'grader.js', 12)],
     ['grader.js', compileGrader()],
     ['grader.css', read('styles.css')],
-    ['admin.html', compileHtml('board-room/index.html', 'admin.css', 'admin.js', 5)],
+    ['admin.html', compileHtml('board-room/index.html', 'admin.css', 'admin.js', 7)],
     ['admin.js', compileAdmin()],
     ['admin.css', read('board-room/styles.css')]
   ];

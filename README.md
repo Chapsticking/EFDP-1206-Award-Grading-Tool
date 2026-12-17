@@ -62,9 +62,9 @@ Full checkpoints include PDFs, grades, notes, setup, and your last open package.
 
 ## Member feedback
 
-After recording the board recommendation, open **Analytics → Member feedback**. The report places anonymous board comments next to fitted cohort curves for each current EPB ALQ and HLR. Only the recipient is marked on the curves. Reports omit exact board rank and placement. Leadership feedback appears separately from board comments once a leadership decision is recorded. Earlier decisions retain their original Chief and Commander comments.
+After recording the board recommendation, open **Analytics → Member feedback**. The EFDP report shows the raw vote range and pairs each anonymous score with its comment for the overall package, current EPB ALQs, and HLR. Each chart shows the vote count at every score. A dashed curve describes the recipient’s own votes when those scores vary. Select **Show EFDP cohort curve** to fit the dashed curve to the board’s candidate averages and mark the recipient’s average with a solid line. The setting carries through to printed and downloaded PDFs. Reports omit board rank and placement. The leadership section appears when written feedback is available, including saved Chief and Commander comments from earlier decisions.
 
-Review the comments for identifying details before distribution. Print one report or all reports and choose **Save as PDF** in the browser. The member feedback print layout defaults to landscape.
+Review the comments for identifying details before distribution. Use **Print this member** to open the browser print dialog, or select **Download member PDFs (ZIP)** to save one landscape PDF per member. Filenames include the member name and board date.
 
 ![Fictional member feedback report with a score overview and separate Chief and Commander comments](guides/screenshots/member-feedback.png)
 

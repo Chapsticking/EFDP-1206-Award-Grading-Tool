@@ -114,7 +114,7 @@
     history: 'Open a candidate timeline to see imported scores, meeting changes, and their reasons. Export the board record if you need a local copy.',
     briefing: 'Follow the next action at the top. Confirm the rosters, collect every vote, and settle splits and cut-line ties. Record the board recommendation before the Commander reviews it.',
     command: 'Enter optional Chief and Commander scores and one shared leadership comment for each candidate. Only board votes count toward the board average. Use Commander FD rank to reorder candidates. Set a promotion recommendation for any candidate and stay within the configured Promote Now and Must Promote allocations.',
-    feedback: 'Select a candidate and read each area’s comments beside its score curve. Review the text for identifying details. Print one member or all members and choose Save as PDF in the print dialog.',
+    feedback: 'Select a candidate and read each vote beside its comment. Review the text for identifying details. Print one member or download individual PDFs together as a ZIP.',
   };
   const boardGuide = section => `<details class="section-guide"><summary>How to use this section</summary><p>${boardGuides[section]}</p></details>`;
   const practiceLink = '<a class="secondary practice-link" title="Open a fictional board in a separate tab to explore the workflow and feedback reports." href="?demo=feedback" target="_blank" rel="noopener">Preview fictional feedback ↗</a>';
@@ -268,17 +268,42 @@
     }, { once: true });
   }
 
+  function voteChart(scores, { caption, fit = false, cohort }) {
+    const counts = M.scoreValues.map(score => scores.filter(vote => vote === score).length);
+    const fitScores = cohort ?? (fit ? scores : []);
+    const mean = M.mean(fitScores);
+    const deviation = fitScores.length > 1 && new Set(fitScores).size > 1
+      ? Math.sqrt(M.mean(fitScores.map(score => (score - mean) ** 2))) : 0;
+    const memberAverage = cohort ? M.mean(scores) : null;
+    const memberX = memberAverage == null ? null : 50 + (memberAverage - 6) * 200;
+    const density = deviation > 0 ? scores.length * 0.5 / (deviation * Math.sqrt(2 * Math.PI)) : 0;
+    const peak = Math.max(1, density, ...counts);
+    const curve = density ? Array.from({ length: 81 }, (_, i) => {
+      const score = 6 + i / 20;
+      const height = density * Math.exp(-0.5 * ((score - mean) / deviation) ** 2);
+      return `${50 + i * 10},${(100 - height / peak * 100).toFixed(2)}`;
+    }).join(' ') : '';
+    return `<figure class="snapshot-chart${fit ? ' snapshot-chart-fit' : ''}"${caption ? '' : ' aria-label="Vote counts by score"'}>
+      ${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}
+      <div class="snapshot-plot">
+        <ol>${counts.map((count, i) => `<li aria-label="Score ${M.scoreValues[i]}, ${count} votes"><span class="snapshot-bar" aria-hidden="true"><span style="--bar-height:${count / peak * 100}%">${count ? `<b>${count}</b>` : ''}</span></span><span aria-hidden="true">${M.scoreValues[i]}</span></li>`).join('')}</ol>
+        ${curve || memberX != null ? `<svg class="snapshot-curve" viewBox="0 0 900 100" preserveAspectRatio="none" aria-hidden="true">
+          ${curve ? `<polyline points="${curve}" vector-effect="non-scaling-stroke"/>` : ''}
+          ${memberX == null ? '' : `<line class="snapshot-member-line" x1="${memberX}" x2="${memberX}" y1="0" y2="100" vector-effect="non-scaling-stroke"/>`}
+        </svg>` : ''}
+      </div>
+      ${curve ? `<p class="snapshot-curve-key">${cohort ? 'Curve fitted to EFDP member averages' : 'Curve fitted to this member’s votes'}</p>` : ''}
+      ${cohort && !curve ? '<p class="snapshot-curve-note">Curve needs differing EFDP member averages.</p>' : ''}
+      ${memberAverage == null ? '' : `<p class="snapshot-member-key">Member average <strong>${fmt(memberAverage)}</strong></p>`}
+    </figure>`;
+  }
+
   function commandSnapshot(row) {
     const notes = row.entries.filter(entry => entry.package.packageNote?.trim());
-    const votes = M.scoreValues.map(score => row.entries.filter(entry => entry.score === score).length);
-    const peak = Math.max(1, ...votes);
     return `<div class="detail-head"><span class="eyebrow">BOARD SNAPSHOT</span><h2 id="member-review-title">${esc(memberName(row.name))}</h2><button type="button" class="secondary review-close" data-action="close-member" autofocus>Close</button></div>
       <div class="command-snapshot">
         <dl class="snapshot-metrics">${[['Board average', fmt(row.rankingScore)], ['Final votes', row.entries.length], ['Vote spread', fmt(row.spread)]].map(([title, value]) => `<div><dt>${title}</dt><dd>${value}</dd></div>`).join('')}</dl>
-        <figure class="snapshot-chart">
-          <figcaption>Final votes by score</figcaption>
-          <ol>${votes.map((count, i) => `<li aria-label="Score ${M.scoreValues[i]}, ${count} votes"><span class="snapshot-bar" aria-hidden="true"><span style="--bar-height:${count / peak * 100}%">${count || ''}</span></span><span aria-hidden="true">${M.scoreValues[i]}</span></li>`).join('')}</ol>
-        </figure>
+        ${voteChart(row.entries.map(entry => entry.score), { caption: 'Final votes by score' })}
         <section><h3>Overall package notes</h3>${notes.length ? notes.map(entry => `<details class="snapshot-note"><summary>${esc(entry.grader)}</summary><p>${esc(entry.package.packageNote.trim())}</p></details>`).join('') : '<p>No overall package notes recorded.</p>'}</section>
       </div>`;
   }
@@ -437,42 +462,18 @@
     return `<div class="briefing"><div class="briefing-title"><div><span class="eyebrow">COMMAND BRIEFING · EFDP</span><h1>${esc(state.config.title)}</h1><p>${rows.length} packages · ${Object.keys(state.imports).length} graders · ${state.config.pn} Promote Now / ${state.config.mp} Must Promote</p></div><div class="briefing-actions"><button data-action="print" class="secondary">Print briefing</button></div></div>${activeBoard ? '' : nextBoardStep(rows, s)}<div class="briefing-status ${s.complete ? 'ready' : ''}"><strong>${esc(status)}</strong><span>${s.splits} open splits · ${s.ties} cut-line ties${s.overAllocated ? ' · allocations exceed package count' : ''}${s.missing ? ` · ${s.missing} missing scores` : ''}${activeBoard || s.rosterReady ? '' : ' · confirm voter and MEL rosters'}</span></div><section class="table-card"><div class="section-head"><h2>Board order and allocation lines</h2></div><div class="table-scroll"><table><thead><tr><th>Order</th><th>Member</th><th>Grader average</th><th>Spread</th><th>Placement</th><th>Status</th></tr></thead><tbody>${rows.map((r,i) => `${i === Number(state.config.pn) ? '<tr class="cut"><td colspan="6">PROMOTE NOW CUT LINE</td></tr>' : ''}${i === Number(state.config.pn) + Number(state.config.mp) ? '<tr class="cut mp"><td colspan="6">MUST PROMOTE CUT LINE</td></tr>' : ''}<tr><td>${r.rank}</td><td><strong>${esc(r.name.replace(/\.pdf$/i,'').replace(/^[0-9]+_/, '').replace(/_/g,' '))}</strong></td><td>${fmt(r.average)}</td><td>${fmt(r.spread)}</td><td>${r.placement}</td><td>${r.openSplit ? 'Open grader split' : r.cutTie ? 'Cut-line tie' : r.entries.some(e => e.revision) ? 'Grader votes revised' : 'Aligned'}</td></tr>`).join('')}</tbody></table></div></section><div class="briefing-bottom"><section class="table-card"><div class="section-head"><h2>Items requiring attention</h2></div>${rows.filter(r => r.openSplit || r.cutTie).map(r => `<p class="brief-note"><strong>${esc(r.name)}</strong> · ${r.openSplit ? `grader spread ${fmt(r.spread)}` : 'cut-line tie'}</p>`).join('') || '<p class="pad">No open splits or cut-line ties.</p>'}</section><section class="table-card"><div class="section-head"><h2>Grader revisions</h2></div>${rows.flatMap(r => r.entries.filter(e => e.revision).map(e => `<p class="brief-note"><strong>${esc(r.name)} · ${esc(e.grader)}</strong><br>${e.originalScore} → ${e.score} · ${esc(e.revision.reason)}</p>`)).join('') || '<p class="pad">No grader scores revised in this meeting.</p>'}</section></div><p class="brief-footer">Local board working record · Generated ${esc(date(now()))}. A grader revision changes that grader’s final score; no separate board score is assigned.</p></div>`;
   }
 
-  let feedbackMember;
-  window.addEventListener('afterprint', () => document.getElementById('feedback-print')?.replaceChildren());
+  let feedbackMember, showFeedbackCohort = false, exportingFeedback = false;
   const memberName = name => name.replace(/\.pdf$/i, '').replace(/^[0-9]+_/, '').replace(/_/g, ' ');
 
-  function distribution(scores, memberScore, metric = 'Board average') {
-    if (memberScore == null) return '<p class="feedback-summary">No ratings were recorded for this area.</p>';
-    const comparison = `<p class="feedback-summary">Your score <strong>${fmt(memberScore)}</strong> <span>Group average <strong>${fmt(M.mean(scores))}</strong></span></p>`;
-    const mean = M.mean(scores);
-    const deviation = Math.sqrt(M.mean(scores.map(score => (score - mean) ** 2)));
-    if (scores.length < 3 || deviation === 0) {
-      return `${comparison}<p class="feedback-summary">${scores.length < 3 ? 'At least three candidates are needed to show a fitted curve.' : 'All available averages in this category are equal.'}</p>`;
-    }
-    const x = score => 24 + (score - 6) / 4 * 312;
-    const points = Array.from({ length: 161 }, (_, index) => {
-      const score = 6 + index / 40;
-      const height = Math.exp(-0.5 * ((score - mean) / deviation) ** 2) * 82;
-      return `${x(score)},${106 - height}`;
-    }).join(' ');
-    return `<svg class="feedback-curve" viewBox="0 0 360 133" role="img" aria-label="Fitted bell curve. Your ${esc(metric.toLowerCase())} is ${fmt(memberScore)} and the cohort average is ${fmt(mean)}.">
-      <polygon points="24,106 ${points} 336,106" fill="#d9efeb"/>
-      <polyline points="${points}" fill="none" stroke="#087e83" stroke-width="2"/>
-      <path d="M24 106 H336" stroke="#527174"/>
-      <path d="M${x(memberScore)} 106 V21" stroke="#80501d" stroke-width="2" stroke-dasharray="4 2"/>
-      <circle cx="${x(memberScore)}" cy="21" r="4" fill="#80501d"/>
-      ${[6,7,8,9,10].map(score => `<text x="${x(score)}" y="125" text-anchor="middle">${score}</text>`).join('')}
-    </svg>${comparison}`;
+  function feedbackCohort(rows) {
+    return Object.fromEntries(['final', ...M.areas].map(area => [area, rows.flatMap(row => {
+      const scores = row.entries.map(entry => area === 'final' ? entry.score : entry.package.epbs?.current?.[area]?.score)
+        .filter(M.valid).map(Number);
+      return scores.length ? [M.mean(scores)] : [];
+    })]));
   }
 
-  function feedbackAreaAverages(rows) {
-    return Object.fromEntries(M.areas.map(area => [area, new Map(rows.map(row => {
-      const ratings = row.entries.map(entry => entry.package.epbs?.current?.[area]?.score).filter(M.valid).map(Number);
-      return [row.key, ratings.length ? M.round(M.mean(ratings)) : null];
-    }))]));
-  }
-
-  function memberReport(row, scores, areaAverages) {
+  function memberReport(row, cohort) {
     const groups = new Map();
     const add = (topic, value) => {
       if (typeof value !== 'string' || !value.trim()) return;
@@ -483,12 +484,8 @@
       const pkg = entry.package;
       for (const period of M.periods.slice(1)) add(label(period), M.narrative(pkg, period));
       for (const decoration of pkg.decorations || []) add('Decorations', decoration.note ? [decoration.name, decoration.note].filter(Boolean).join(' · ') : '');
-      add('Overall package', M.packageNote(pkg));
-      add('Regrade feedback', entry.revision?.reason);
     }
     const leadership = state.commander?.comments?.[row.key];
-    const ownScore = state.locked.order.find(item => item.key === row.key).score;
-    const ownDecision = state.commander?.scores?.[row.key];
     const identities = [...new Set([...voters(), state.commander?.name].filter(Boolean))]
       .sort((a, b) => b.length - a.length)
       .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -499,36 +496,52 @@
         ? `<ul>${unique.map(comment => `<li>${esc(comment)}</li>`).join('')}</ul>`
         : '<p class="feedback-summary">No written feedback recorded.</p>';
     };
-    const leaderCard = role => `<section class="feedback-leader">
-      <div class="feedback-role"><h4>${role} feedback</h4>${ownDecision?.[role] ? `<span>Score ${esc(ownDecision[role])}</span>` : ''}</div>
-      ${leadership?.[role]?.trim() ? `<p class="feedback-quote">${esc(redact(leadership[role].trim()))}</p>` : '<p class="feedback-summary">No written feedback recorded.</p>'}
-    </section>`;
+    const voteSection = (title, votes, area) => {
+      const ordered = votes.map(({ score, comment, reason }) => ({
+        score: M.valid(score) ? Number(score) : null,
+        comment: redact(typeof comment === 'string' ? comment.trim() : ''),
+        reason: redact(typeof reason === 'string' ? reason.trim() : ''),
+      })).filter(vote => vote.score != null || vote.comment || vote.reason)
+        .sort((a, b) => (a.score ?? Infinity) - (b.score ?? Infinity) ||
+          a.comment.localeCompare(b.comment) || a.reason.localeCompare(b.reason));
+      const scores = ordered.flatMap(vote => vote.score == null ? [] : [vote.score]);
+      const low = scores[0], high = scores.at(-1);
+      const range = scores.length ? (low === high ? `All votes ${low}` : `Vote range ${low}–${high}`) : 'No scores recorded';
+      return `<section class="feedback-area feedback-votes"${area ? ` data-feedback-area="${area}"` : ''}>
+        <div class="feedback-vote-heading"><h4>${esc(title)}</h4><span>${range}</span></div>
+        <div class="feedback-vote-body">
+        ${scores.length ? voteChart(scores, { fit: true, cohort: cohort?.[area || 'final'] }) : ''}
+        ${ordered.length ? `<ul class="feedback-vote-list">${ordered.map(({ score, comment, reason }) => `
+          <li><strong class="feedback-vote-score" aria-label="${score == null ? 'No score' : `Score ${score}`}">${score ?? '–'}</strong>
+          <div>${comment ? `<p>${esc(comment)}</p>` : reason ? '' : '<p class="feedback-summary">No written comment</p>'}
+          ${reason ? `<p><strong>Regrade feedback</strong> ${esc(reason)}</p>` : ''}</div></li>`).join('')}</ul>` : ''}
+        </div>
+      </section>`;
+    };
+    const leaderCards = ['Leadership', 'Chief', 'Commander'].flatMap(role => {
+      const comment = leadership?.[role];
+      if (typeof comment !== 'string' || !comment.trim()) return [];
+      return [`<section class="feedback-leader">
+        ${role === 'Leadership' ? '' : `<div class="feedback-role"><h4>${role} feedback</h4></div>`}
+        <p class="feedback-quote">${esc(redact(comment.trim()))}</p></section>`];
+    });
     return `<article class="feedback-report">
       <header><p class="feedback-kicker">Member development report</p><h2>${esc(memberName(row.name))}</h2><p>${esc(state.config.title)} · ${esc(new Date(state.locked.at).toLocaleDateString())}</p></header>
-      <section class="feedback-overview">
-        <div class="feedback-section-head"><h3>Overall board score</h3><p>The marker shows your score on each chart.</p></div>
-        <div>${distribution(scores, ownScore)}</div>
-      </section>
-      <section class="feedback-leadership">
-        <div class="feedback-section-head"><h3>Leadership feedback</h3></div>
-        <div class="feedback-leaders">${Object.hasOwn(leadership || {}, 'Leadership') ? `<section class="feedback-leader"><p class="feedback-quote">${esc(redact(leadership.Leadership || 'No written feedback recorded.'))}</p>${['Chief', 'Commander'].filter(role => ownDecision?.[role]).map(role => `<span>${role} score ${esc(ownDecision[role])} </span>`).join('')}</section>` : leaderCard('Chief') + leaderCard('Commander')}</div>
-      </section>
       <section class="feedback-board">
-      <div class="feedback-section-head"><h3>Current EPB <span class="feedback-section-note">Anonymous board feedback</span></h3></div>
-      ${M.areas.map(area => {
-        const averages = areaAverages[area];
-        const cohort = [...averages.values()].filter(score => score != null);
-        const comments = row.entries.map(entry => entry.package.epbs?.current?.[area]?.comment)
-          .filter(comment => typeof comment === 'string' && comment.trim()).map(comment => comment.trim());
-        return `<section class="feedback-area" data-feedback-area="${area}">
-          <h4>${area} · ${esc(label(area))}</h4>
-          <div class="feedback-columns"><div>${distribution(cohort, averages.get(row.key), 'Area average')}</div>
-          <div class="feedback-topic">${commentList(comments)}</div></div>
-        </section>`;
-      }).join('')}
-      <section class="feedback-package"><div class="feedback-section-head"><h3>Package and earlier EPB feedback</h3></div>
-        ${groups.size ? [...groups].map(([topic, comments]) => `<div class="feedback-topic"><h4>${esc(topic)}</h4>${commentList(comments)}</div>`).join('') : '<p class="feedback-summary">No additional written feedback recorded.</p>'}
-      </section></section>
+        <div class="feedback-section-head"><h3>Board feedback <span class="feedback-section-note">Anonymous votes and comments</span></h3></div>
+        ${voteSection('Final package votes', row.entries.map(entry => ({
+          score: entry.score, comment: M.packageNote(entry.package), reason: entry.revision?.reason,
+        })))}
+        ${M.areas.map(area => voteSection(`${area} · ${label(area)}`,
+          row.entries.map(entry => entry.package.epbs?.current?.[area] || {}), area)).join('')}
+      </section>
+      ${leaderCards.length ? `<section class="feedback-leadership">
+        <div class="feedback-section-head"><h3>Leadership feedback</h3></div>
+        <div class="feedback-leaders">${leaderCards.join('')}</div>
+      </section>` : ''}
+      <section class="feedback-package"><div class="feedback-section-head"><h3>Earlier EPBs and decorations</h3></div>
+        ${groups.size ? `<div class="feedback-archive-notes">${[...groups].map(([topic, comments]) => `<div class="feedback-topic"><h4>${esc(topic)}</h4>${commentList(comments)}</div>`).join('')}</div>` : '<p class="feedback-summary">No additional written feedback recorded.</p>'}
+      </section>
       <section class="feedback-next"><h3>Use this in your next feedback conversation</h3><p>Pick one strength to build on and one area to improve. Ask your supervisor what a stronger result would look like and how you can document it on your next EPB.</p></section>
     </article>`;
   }
@@ -539,19 +552,21 @@
     if (!state.locked || (!activeBoard && !status.complete)) return nextBoardStep(rows, status);
     const members = feedbackOrder(rows);
     const row = members.find(item => item.key === feedbackMember) || members[0];
-    const scores = state.locked.order.map(item => item.score);
     return `<section class="feedback-view">
-      <div class="feedback-tools"><div><h2>Member feedback</h2><p>Board comments are grouped by topic without grader names. Read comments before sharing. Free text can still identify its author or mention another member.</p></div>
+      <div class="feedback-tools"><div><h2>Member feedback</h2><p>Each board vote is shown beside its anonymous comment. Read comments before sharing. Free text can still identify its author or mention another member.</p></div>
       <label>Candidate<select id="feedback-member">${members.map(item => `<option value="${esc(item.key)}" ${item.key === row.key ? 'selected' : ''}>${esc(memberName(item.name))}</option>`).join('')}</select></label>
-      <button type="button" class="primary" data-action="print">Print this member</button><button type="button" class="secondary" data-action="print-all-feedback">Print all members</button></div>
-      <div id="feedback-preview">${memberReport(row, scores, feedbackAreaAverages(rows))}</div><div id="feedback-print"></div></section>`;
+      <label class="feedback-cohort-toggle"><input type="checkbox" id="feedback-cohort" ${showFeedbackCohort ? 'checked' : ''}> Show EFDP cohort curve</label>
+      <button type="button" class="primary" data-action="print">Print this member</button><button type="button" class="secondary" data-action="download-feedback-pdfs" ${exportingFeedback ? 'disabled' : ''}>Download member PDFs (ZIP)</button></div>
+      <div id="feedback-preview">${memberReport(row, showFeedbackCohort ? feedbackCohort(rows) : undefined)}</div></section>`;
   }
 
   app.addEventListener('change', event => {
-    if (event.target.id !== 'feedback-member') return;
-    feedbackMember = event.target.value;
+    const { id, value, checked } = event.target;
+    if (id === 'feedback-member') feedbackMember = value;
+    else if (id === 'feedback-cohort') showFeedbackCohort = checked;
+    else return;
     render();
-    document.getElementById('feedback-member')?.focus();
+    document.getElementById(id)?.focus();
   });
 
   const promotionRecommendations = ['Promote Now', 'Must Promote', 'Promote', 'Not Ready Now'];
@@ -798,14 +813,45 @@
       render();
     }
     if (action === 'print') window.print();
-    if (action === 'print-all-feedback') {
+    if (action === 'download-feedback-pdfs' && !exportingFeedback) {
       const rows = M.rows(state);
       if (!state.locked || (!activeBoard && !stats(rows).complete)) return;
-      const host = document.getElementById('feedback-print');
-      const scores = state.locked.order.map(item => item.score);
-      const areaAverages = feedbackAreaAverages(rows);
-      host.innerHTML = feedbackOrder(rows).map(row => memberReport(row, scores, areaAverages)).join('');
-      window.print();
+      const button = e.target.closest('[data-action]');
+      exportingFeedback = true;
+      button.disabled = true;
+      const originalLabel = button.textContent;
+      try {
+        const cohort = showFeedbackCohort ? feedbackCohort(rows) : undefined;
+        const reports = feedbackOrder(rows).map(row => ({
+          name: memberName(row.name),
+          html: memberReport(row, cohort),
+        }));
+        const boardDate = new Date(state.locked.at).toISOString().slice(0, 10);
+        const files = [], usedNames = new Set();
+        const template = document.createElement('template');
+        for (const [index, report] of reports.entries()) {
+          button.textContent = `Preparing ${index + 1} of ${reports.length}…`;
+          template.innerHTML = report.html.trim();
+          const person = report.name.normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 100) || 'Member';
+          const base = `EFDP_Feedback_${person}_${boardDate}`;
+          let filename = base + '.pdf';
+          for (let suffix = 2; usedNames.has(filename.toLowerCase()); suffix++) filename = `${base}_${suffix}.pdf`;
+          usedNames.add(filename.toLowerCase());
+          files.push({ name: filename, bytes: await window.FeedbackExport.pdfFor(template.content.firstElementChild) });
+        }
+        const url = URL.createObjectURL(window.FeedbackExport.archive(files));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `EFDP_Member_Feedback_${boardDate}.zip`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      } catch (error) {
+        toast(`Could not download member PDFs. ${error.message}`);
+      } finally {
+        exportingFeedback = false;
+        const current = app.querySelector('[data-action="download-feedback-pdfs"]');
+        if (current) { current.disabled = false; current.textContent = originalLabel; }
+      }
     }
     if (action === 'export') {
       const blob = new Blob([JSON.stringify({ format: 'efdp-board-room', version: 3, exportedAt: now(), ...state }, null, 2)], { type: 'application/json' });
