@@ -89,7 +89,15 @@
   function event(type, data) { state.history.push({ at: now(), type, ...data }); }
   function scoreMap(report) { return Object.fromEntries(report.packages.map(p => [M.keyOf(p), M.valid(p.finalScore) ? Number(p.finalScore) : null])); }
   function invalidateLock() {
-    if (!state.locked) return;
+    if (state.boardMoves?.length || Object.keys(state.boardPlacements || {}).length) {
+      event('Draft board adjustments cleared', { adjustments: state.boardMoves, placements: state.boardPlacements, reason: 'Board data changed.' });
+    }
+    delete state.boardMoves;
+    delete state.boardPlacements;
+    if (!state.locked) {
+      state.commandDraft = null;
+      return;
+    }
     event('Board order reopened', { recommendation: state.locked, commanderDecision: state.commander, reason: 'Board data changed after the order was recorded.' });
     state.locked = null;
     state.commander = null;
@@ -112,7 +120,7 @@
     ranking: 'Import one JSON export per voter. Use Needs attention to find missing votes, splits, and cut-line ties. Open a candidate to review their votes, feedback, and regrade options.',
     patterns: 'Compare each grader with peers on the same packages. Consistent differences can prompt a discussion. Review the supporting comments before drawing conclusions.',
     history: 'Open a candidate timeline to see imported scores, meeting changes, and their reasons. Export the board record if you need a local copy.',
-    briefing: 'Follow the next action at the top. Confirm the rosters, collect every vote, and settle splits and cut-line ties. Record the board recommendation before the Commander reviews it.',
+    briefing: 'Confirm the rosters, collect every vote, and settle splits and cut-line ties. Use Move on the recommendation table to change a candidate’s position. Add a comment explaining the move for the Commander.',
     command: 'Enter optional Chief and Commander scores and one shared leadership comment for each candidate. Only board votes count toward the board average. Use Commander FD rank to reorder candidates. Set a promotion recommendation for any candidate and stay within the configured Promote Now and Must Promote allocations.',
     feedback: 'Select a candidate and read each vote beside its comment. Review the text for identifying details. Print one member or download individual PDFs together as a ZIP.',
   };
@@ -380,6 +388,10 @@
       const previousRevisions = state.revisions[row.key] ? { ...state.revisions[row.key] } : null;
       const previousHistoryLength = state.history.length;
       const previousLocked = state.locked;
+      const previousMoves = state.boardMoves;
+      const previousPlacements = state.boardPlacements;
+      const previousCommander = state.commander;
+      const previousCommandDraft = state.commandDraft;
       try {
         const batch = now();
         state.revisions[row.key] ||= {};
@@ -400,6 +412,10 @@
         else delete state.revisions[row.key];
         state.history.length = previousHistoryLength;
         state.locked = previousLocked;
+        state.boardMoves = previousMoves;
+        state.boardPlacements = previousPlacements;
+        state.commander = previousCommander;
+        state.commandDraft = previousCommandDraft;
         button.disabled = false;
         errorBox.textContent = `Could not save regrade: ${error.message}`;
       }
@@ -430,9 +446,78 @@
     return `<div class="view-intro"><h2>Grader patterns</h2><p>Each difference compares one grader’s current final score with the other graders’ mean for that same member. This is a discussion aid, not a finding about a person. Small boards provide limited evidence.</p></div><div class="pattern-grid">${cards}</div>`;
   }
 
+  function boardOrderChanges(before, after, placements) {
+    const positions = new Map(before.map((row, index) => [row.key, index]));
+    return after.flatMap((row, index) => {
+      const previous = positions.get(row.key);
+      return index === previous ? [] : [{
+        key: row.key,
+        fromRank: previous + 1,
+        toRank: index + 1,
+        fromStatement: boardPlacementAt(row.key, previous, placements, state.config),
+        toStatement: boardPlacementAt(row.key, index, placements, state.config),
+      }];
+    });
+  }
+
+  function historyEvent(event, names, memberKey) {
+    const name = key => names.get(key) || memberName(String(key ?? ''));
+    const lines = [];
+    if (event.grader) lines.push(event.grader);
+    else if (!memberKey && event.key) lines.push(name(event.key));
+    if (memberKey && event.scores?.[memberKey] !== undefined) lines.push(`Imported score ${event.scores[memberKey]}`);
+    if (memberKey && event.before?.[memberKey] !== undefined) lines.push(`Previous score ${event.before[memberKey]}`);
+    if (event.score !== undefined) lines.push(`Revised to ${event.score}`);
+    if (event.reason) lines.push(event.reason);
+    if (event.comment) lines.push(event.comment);
+    const changes = historyList(event.memberChanges).filter(change => !memberKey || change.key === memberKey);
+    const adjustmentRows = changes.map(change => {
+      const details = [];
+      if (change.fromRank !== change.toRank) details.push(`Position ${change.fromRank} → ${change.toRank}`);
+      if (change.fromStatement !== change.toStatement) details.push(`${change.fromStatement} → ${change.toStatement}`);
+      return details.length ? `${name(change.key)}: ${details.join(' · ')}` : '';
+    }).filter(Boolean);
+
+    const recommendation = event.recommendation;
+    const decision = event.commanderDecision;
+    const order = decision && Array.isArray(decision.order) ? decision.order.map((key, index) => ({
+      key, placement: commandRecommendation(decision, key, index, decision.allocations || recommendation?.allocations || state.config),
+    })) : historyList(recommendation?.order);
+    const orderRows = order.flatMap((row, index) => !memberKey || row.key === memberKey
+      ? [`${index + 1}. ${name(row.key)}${row.placement ? ' · ' + row.placement : ''}`] : []);
+    const adjustments = historyList(recommendation?.adjustments ?? event.adjustments).flatMap(move =>
+      !memberKey || move.key === memberKey
+        ? [`${name(move.key)} · Position ${move.from} → ${move.to}: ${M.boardMoveComment(move)}`] : []);
+    const placements = Object.entries(recommendation?.placements || event.placements || {}).flatMap(([key, item]) =>
+      item?.placement && (!memberKey || key === memberKey) ? [`${name(key)} · ${item.placement}: ${item.comment}`] : []);
+    const list = values => values.length ? `<ul>${values.map(value => `<li>${esc(value)}</li>`).join('')}</ul>` : '';
+    const details = [...adjustments, ...placements];
+    const orderLabel = decision ? 'Final FD order' : 'Board recommendation';
+    const snapshot = orderRows.length || details.length;
+    return `<div class="history-event"><time>${esc(date(event.at))}</time><strong>${esc(event.type)}</strong>
+      ${lines.length ? `<p>${lines.map(esc).join('<br>')}</p>` : ''}${list(adjustmentRows)}
+      ${snapshot ? (memberKey ? list([...orderRows, ...details]) : `<details class="history-snapshot"><summary>${orderRows.length ? orderLabel : 'Board discussion'}${details.length && orderRows.length ? ' and discussion' : ''}</summary>${list(orderRows)}${list(details)}</details>`) : ''}
+      </div>`;
+  }
+
+  const historyList = value => Array.isArray(value) ? value.filter(item => item && typeof item === 'object') : [];
+
   function history(rows) {
     const events = [...state.history].reverse();
-    return `<div class="view-intro"><h2>Score history</h2><p>Every grader import and meeting revision is recorded locally. A grader export cannot reveal edits made before it was exported.</p></div><div class="history-layout"><section class="table-card"><div class="section-head"><h2>Member timelines</h2></div>${rows.length ? rows.map(r => { const relevant = events.filter(e => e.key === r.key || (e.type.includes('import') && e.scores?.[r.key] !== undefined)); return `<details class="history-member"><summary>${esc(r.name.replace(/\.pdf$/i,'').replace(/^[0-9]+_/, '').replace(/_/g,' '))}<span>${relevant.length} events</span></summary>${relevant.map(e => `<div class="history-event"><time>${esc(date(e.at))}</time><strong>${esc(e.type)}</strong><p>${esc(e.grader || '')}${e.scores?.[r.key] !== undefined ? ` · imported score ${esc(e.scores[r.key])}` : ''}${e.before?.[r.key] !== undefined ? ` · previous score ${esc(e.before[r.key])}` : ''}${e.score !== undefined ? ` · revised to ${esc(e.score)}` : ''}${e.reason ? ` · ${esc(e.reason)}` : ''}</p></div>`).join('')}</details>`; }).join('') : '<p class="pad">Import score files to start a member timeline.</p>'}</section><section class="table-card"><div class="section-head"><h2>Board activity</h2></div>${events.map(e => `<div class="history-event"><time>${esc(date(e.at))}</time><strong>${esc(e.type)}</strong><p>${esc(e.grader || e.reason || e.member || '')}</p></div>`).join('') || '<p class="pad">No activity yet.</p>'}</section></div>`;
+    const names = new Map(rows.map(row => [row.key, memberName(row.name)]));
+    const includesMember = (event, key) => event.key === key || event.scores?.[key] !== undefined ||
+      historyList(event.memberChanges).some(change => change.key === key) ||
+      historyList(event.recommendation?.order).some(row => row.key === key) ||
+      (Array.isArray(event.commanderDecision?.order) && event.commanderDecision.order.includes(key)) ||
+      historyList(event.adjustments).some(move => move.key === key) || Object.hasOwn(event.placements || {}, key);
+    const timelines = rows.map(row => {
+      const relevant = events.filter(event => includesMember(event, row.key));
+      return `<details class="history-member"><summary>${esc(names.get(row.key))}<span>${relevant.length} events</span></summary>
+        ${relevant.map(event => historyEvent(event, names, row.key)).join('')}</details>`;
+    });
+    return `<div class="view-intro"><h2>Score history</h2><p>Review imported votes, score revisions, board moves, promotion statement changes, and recorded decisions.</p></div>
+      <div class="history-layout"><section class="table-card"><div class="section-head"><h2>Member timelines</h2></div>${timelines.join('') || '<p class="pad">Import score files to start a member timeline.</p>'}</section>
+      <section class="table-card"><div class="section-head"><h2>Board activity</h2></div>${events.map(event => historyEvent(event, names)).join('') || '<p class="pad">No activity yet.</p>'}</section></div>`;
   }
 
   function nextBoardStep(rows, s) {
@@ -452,14 +537,178 @@
       return `<section class="board-next"><div><h2>Finish the board recommendation</h2><p>${issues.join(' · ')}</p></div><button class="primary" data-tab="${s.overAllocated ? 'briefing' : 'ranking'}" ${s.overAllocated ? 'hidden' : ''}>Open ranking table</button>${s.overAllocated ? '<button class="primary" data-action="settings">Edit allocations</button>' : ''}</section>`;
     }
     if (state.locked) {
-      return `<section class="board-next"><div><h2>${state.commander ? 'Final order recorded' : 'Ready for the Commander'}</h2><p>The board recommendation is saved. The Commander can accept it or set a different order.</p></div><button class="primary" data-tab="command">${state.commander ? 'View final order' : 'Open Commander review'}</button></section>`;
+      const reopen = tab === 'briefing' && !state.commander
+        ? '<button type="button" class="secondary" data-action="reopen-recommendation">Reopen board recommendation</button>' : '';
+      return `<section class="board-next"><div><h2>${state.commander ? 'Final order recorded' : 'Ready for the Commander'}</h2><p>The board recommendation is saved. The Commander can accept it or set a different order.</p></div><div class="board-move-actions">${reopen}<button class="primary" data-tab="command">${state.commander ? 'View final order' : 'Open Commander review'}</button></div></section>`;
     }
-    return '<section class="board-next"><div><h2>Ready for Commander review</h2><p>Record this order as the board’s recommendation. The Commander can then accept it or move candidates to different positions.</p></div><button class="primary" data-action="lock">Record recommendation &amp; continue</button></section>';
+    if (tab !== 'briefing') {
+      return '<section class="board-next"><div><h2>Review the board recommendation</h2><p>Record the board’s proposed order before opening Commander review.</p></div><button class="primary" data-tab="briefing">Open board recommendation</button></section>';
+    }
+    return '<section class="board-next"><div><h2>Ready to record the recommendation</h2><p>Review the proposed order, promotion statements, and cut lines below.</p></div><button class="primary" data-action="lock">Record recommendation &amp; continue</button></section>';
+  }
+
+  function boardTalkingPoints(rows, adjustments, placements, editing = false) {
+    const moves = adjustments ?? [];
+    const overrides = Object.entries(placements ?? {});
+    if (!moves.length && !overrides.length) return '';
+    const names = new Map(rows.map(row => [row.key, memberName(row.name)]));
+    return `<section class="table-card board-talking-points"><div class="section-head"><div><h2>Board discussion for the Commander</h2></div>${editing && moves.length ? '<button type="button" class="secondary" data-action="undo-board-move">Undo last move</button>' : ''}</div>
+      <ol>${moves.map(move => `<li><h3>${esc(names.get(move.key) || move.key)} · Position ${move.from} → ${move.to}</h3>
+        <p>${esc(M.boardMoveComment(move))}</p></li>`).join('')}
+      ${overrides.map(([key, override]) => `<li><h3>${esc(names.get(key) || key)} · Placement → ${esc(override.placement)}</h3><p>${esc(override.comment)}</p></li>`).join('')}</ol></section>`;
+  }
+
+  function proposedOrder(rows) {
+    if (!state.locked) return M.recommendation(rows, state.boardMoves ?? []);
+    const byKey = new Map(rows.map(row => [row.key, row]));
+    return state.locked.order.map(record => byKey.get(record.key));
+  }
+
+  const placementValues = placements => Object.fromEntries(Object.entries(placements || {}).map(([key, value]) => [key, value.placement]));
+  const boardPlacementAt = (key, index, placements, allocations) =>
+    placements[key]?.placement || M.placement(index, allocations);
+
+  function recommendationTable(order, placements, editing) {
+    const { pn, mp } = state.locked?.allocations || state.config;
+    const cuts = index => {
+      if (pn > 0 && index === pn) return '<tr class="cut"><td colspan="6">Promote Now cut line (board order reference)</td></tr>';
+      if (mp > 0 && index === pn + mp) return '<tr class="cut mp"><td colspan="6">Must Promote cut line (board order reference)</td></tr>';
+      return '';
+    };
+    const summary = commandAllocationSummary({ order: order.map(row => row.key), recommendations: placementValues(placements) }, { pn, mp });
+    return `<section class="table-card"><div class="section-head"><div><h2>Board order and allocation lines</h2>
+      <p${summary.overAllocated ? ' role="alert"' : ''}>${summary.label}${summary.overAllocated ? ' · Adjust placements to fit the allocations before recording.' : ''}</p></div></div>
+      <div class="table-scroll"><table><thead><tr><th>Board order</th><th>Member</th><th>Score rank</th><th>Grader average</th><th>Spread</th><th>Promotion statement</th></tr></thead>
+      <tbody>${order.map((row, index) => {
+        const moved = row.rank !== index + 1;
+        const name = memberName(row.name);
+        const defaultStatus = M.placement(index, { pn, mp });
+        const override = placements[row.key];
+        return `${cuts(index)}<tr class="${moved ? 'board-rank-adjusted' : ''}">
+          <td><strong>${index + 1}</strong>
+            ${editing && order.length > 1 ? `<button type="button" class="board-row-action" data-action="move-board-member" data-board-key="${esc(row.key)}" aria-label="Move ${esc(name)}" aria-haspopup="dialog">Move</button>` : ''}
+          </td><td><strong>${esc(name)}</strong></td><td>${row.rank}</td><td>${fmt(row.average)}</td><td>${fmt(row.spread)}</td>
+          <td><strong>${esc(boardPlacementAt(row.key, index, placements, { pn, mp }))}</strong>${override ? `<small>By board order: ${defaultStatus}</small>` : ''}
+            ${editing ? `<button type="button" class="board-row-action" data-action="change-board-placement" data-board-key="${esc(row.key)}" aria-label="Change promotion statement for ${esc(name)}" aria-haspopup="dialog">Change promotion statement</button>` : ''}
+          </td></tr>`;
+      }).join('')}</tbody></table></div></section>`;
   }
 
   function briefing(rows, s) {
     const status = state.locked ? `Recorded ${date(state.locked.at)}` : s.complete ? 'Ready to record' : 'Provisional — open items remain';
-    return `<div class="briefing"><div class="briefing-title"><div><span class="eyebrow">COMMAND BRIEFING · EFDP</span><h1>${esc(state.config.title)}</h1><p>${rows.length} packages · ${Object.keys(state.imports).length} graders · ${state.config.pn} Promote Now / ${state.config.mp} Must Promote</p></div><div class="briefing-actions"><button data-action="print" class="secondary">Print briefing</button></div></div>${activeBoard ? '' : nextBoardStep(rows, s)}<div class="briefing-status ${s.complete ? 'ready' : ''}"><strong>${esc(status)}</strong><span>${s.splits} open splits · ${s.ties} cut-line ties${s.overAllocated ? ' · allocations exceed package count' : ''}${s.missing ? ` · ${s.missing} missing scores` : ''}${activeBoard || s.rosterReady ? '' : ' · confirm voter and MEL rosters'}</span></div><section class="table-card"><div class="section-head"><h2>Board order and allocation lines</h2></div><div class="table-scroll"><table><thead><tr><th>Order</th><th>Member</th><th>Grader average</th><th>Spread</th><th>Placement</th><th>Status</th></tr></thead><tbody>${rows.map((r,i) => `${i === Number(state.config.pn) ? '<tr class="cut"><td colspan="6">PROMOTE NOW CUT LINE</td></tr>' : ''}${i === Number(state.config.pn) + Number(state.config.mp) ? '<tr class="cut mp"><td colspan="6">MUST PROMOTE CUT LINE</td></tr>' : ''}<tr><td>${r.rank}</td><td><strong>${esc(r.name.replace(/\.pdf$/i,'').replace(/^[0-9]+_/, '').replace(/_/g,' '))}</strong></td><td>${fmt(r.average)}</td><td>${fmt(r.spread)}</td><td>${r.placement}</td><td>${r.openSplit ? 'Open grader split' : r.cutTie ? 'Cut-line tie' : r.entries.some(e => e.revision) ? 'Grader votes revised' : 'Aligned'}</td></tr>`).join('')}</tbody></table></div></section><div class="briefing-bottom"><section class="table-card"><div class="section-head"><h2>Items requiring attention</h2></div>${rows.filter(r => r.openSplit || r.cutTie).map(r => `<p class="brief-note"><strong>${esc(r.name)}</strong> · ${r.openSplit ? `grader spread ${fmt(r.spread)}` : 'cut-line tie'}</p>`).join('') || '<p class="pad">No open splits or cut-line ties.</p>'}</section><section class="table-card"><div class="section-head"><h2>Grader revisions</h2></div>${rows.flatMap(r => r.entries.filter(e => e.revision).map(e => `<p class="brief-note"><strong>${esc(r.name)} · ${esc(e.grader)}</strong><br>${e.originalScore} → ${e.score} · ${esc(e.revision.reason)}</p>`)).join('') || '<p class="pad">No grader scores revised in this meeting.</p>'}</section></div><p class="brief-footer">Local board working record · Generated ${esc(date(now()))}. A grader revision changes that grader’s final score; no separate board score is assigned.</p></div>`;
+    const order = proposedOrder(rows);
+    const editing = !activeBoard && !state.locked && s.complete && order;
+    const moves = state.locked ? state.locked.adjustments : state.boardMoves;
+    const placements = (state.locked ? state.locked.placements : state.boardPlacements) ?? {};
+    return `<div class="briefing"><div class="briefing-title"><div><span class="eyebrow">COMMAND BRIEFING · EFDP</span><h1>${esc(state.config.title)}</h1><p>${rows.length} packages · ${Object.keys(state.imports).length} graders · ${state.config.pn} Promote Now / ${state.config.mp} Must Promote</p></div><div class="briefing-actions"><button data-action="print" class="secondary">Print briefing</button></div></div>
+      ${activeBoard ? '' : nextBoardStep(rows, s)}
+      <div class="briefing-status ${s.complete ? 'ready' : ''}"><strong>${esc(status)}</strong><span>${s.splits} open splits · ${s.ties} cut-line ties${s.overAllocated ? ' · allocations exceed package count' : ''}${s.missing ? ` · ${s.missing} missing scores` : ''}${activeBoard || s.rosterReady ? '' : ' · confirm voter and MEL rosters'}</span></div>
+      ${order ? '' : '<p class="pad" role="alert">The saved moves no longer fit this board. Undo them before recording.</p>'}
+      ${recommendationTable(order || rows, placements, editing)}
+      ${boardTalkingPoints(rows, moves, placements, !activeBoard && !state.locked)}
+      ${editing ? '<dialog id="board-move-dialog" class="board-move-dialog" aria-labelledby="board-move-title"></dialog>' : ''}
+      <div class="briefing-bottom"><section class="table-card"><div class="section-head"><h2>Items requiring attention</h2></div>${rows.filter(r => r.openSplit || r.cutTie).map(r => `<p class="brief-note"><strong>${esc(r.name)}</strong> · ${r.openSplit ? `grader spread ${fmt(r.spread)}` : 'cut-line tie'}</p>`).join('') || '<p class="pad">No open splits or cut-line ties.</p>'}</section><section class="table-card"><div class="section-head"><h2>Grader revisions</h2></div>${rows.flatMap(r => r.entries.filter(e => e.revision).map(e => `<p class="brief-note"><strong>${esc(r.name)} · ${esc(e.grader)}</strong><br>${e.originalScore} → ${e.score} · ${esc(e.revision.reason)}</p>`)).join('') || '<p class="pad">No grader scores revised in this meeting.</p>'}</section></div><p class="brief-footer">Local board working record · Generated ${esc(date(now()))}. A grader revision changes that grader’s final score; no separate board score is assigned.</p></div>`;
+  }
+
+  function openBoardMove(key) {
+    const rows = M.rows(state);
+    const order = proposedOrder(rows);
+    const from = order?.findIndex(row => row.key === key) ?? -1;
+    const dialog = document.getElementById('board-move-dialog');
+    if (!dialog || activeBoard || state.locked || !stats(rows).complete || from < 0) return;
+    const name = memberName(order[from].name);
+    dialog.innerHTML = `<form id="board-move-form" data-board-key="${esc(key)}">
+      <h2 id="board-move-title">Move ${esc(name)}</h2>
+      <p>Current board position ${from + 1} · Score rank ${order[from].rank} · Grader average ${fmt(order[from].average)}</p>
+      <label>New board position<select name="position" required autofocus><option value="">Choose a position</option>${order.map((_, index) => index === from ? '' : `<option value="${index + 1}">${index + 1}</option>`).join('')}</select></label>
+      <div class="board-move-preview" role="region" aria-label="Board order preview" tabindex="0" hidden>
+        <table>
+          <thead><tr><th scope="col">Position</th><th scope="col">Current order</th><th scope="col">After move</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="board-move-announcement" role="status" aria-atomic="true"></p>
+      <label>Comment for the Commander<textarea name="comment" required rows="3" maxlength="4000" placeholder="Explain why the board recommends this move."></textarea></label>
+      <p class="board-move-error" role="alert"></p>
+      <div class="board-move-actions"><button type="button" class="secondary" data-action="cancel-board-move">Cancel</button><button type="submit" class="primary">Save move</button></div>
+      </form>`;
+    dialog.showModal();
+  }
+
+  function previewBoardMove(form) {
+    const preview = form.querySelector('.board-move-preview');
+    const body = preview.querySelector('tbody');
+    const announcement = form.querySelector('.board-move-announcement');
+    const order = proposedOrder(M.rows(state));
+    const from = order?.findIndex(row => row.key === form.dataset.boardKey) ?? -1;
+    const to = Number(form.elements.position.value) - 1;
+    const occupant = order?.[to];
+    if (from < 0 || !occupant || from === to) {
+      preview.hidden = true;
+      body.replaceChildren();
+      announcement.textContent = '';
+      return;
+    }
+    const after = [...order];
+    const [candidate] = after.splice(from, 1);
+    after.splice(to, 0, candidate);
+    const first = Math.min(from, to);
+    const last = Math.max(from, to);
+    const positions = new Map(order.map((row, index) => [row.key, index]));
+    const placements = state.boardPlacements ?? {};
+    const { pn, mp } = state.config;
+    const cuts = [
+      { rank: pn, label: 'Promote Now' },
+      ...(mp > 0 ? [{ rank: pn + mp, label: 'Must Promote' }] : []),
+    ].filter(cut => cut.rank > 0 && cut.rank < order.length);
+    const statement = (row, index) => boardPlacementAt(row.key, index, placements, state.config);
+    const person = (row, value, previous) => `<span class="board-preview-name">${esc(memberName(row.name))}</span>
+      <span class="board-preview-statement">${esc(value)}${placements[row.key] ? ' · Manual' : ''}
+        ${previous && previous !== value ? `<span class="board-preview-change"> · Was ${esc(previous)}</span>` : ''}</span>`;
+    let changedCount = 0;
+    let crossingCount = 0;
+    body.innerHTML = order.slice(first, last + 1).map((row, offset) => {
+      const index = first + offset;
+      const moved = after[index];
+      const previousIndex = positions.get(moved.key);
+      const beforeStatement = statement(moved, previousIndex);
+      const afterStatement = statement(moved, index);
+      const changed = beforeStatement !== afterStatement;
+      const crossed = cuts.filter(cut => (previousIndex < cut.rank) !== (index < cut.rank));
+      if (changed) changedCount++;
+      if (crossed.length) crossingCount++;
+      return `<tr><th scope="row">${index + 1}</th><td>${person(row, statement(row, index))}</td>
+        <td class="${index === to ? 'board-move-destination' : ''}">
+          ${person(moved, afterStatement, beforeStatement)}
+          ${crossed.length ? `<span class="board-preview-crossing">Crosses ${crossed.length === 2 ? 'both cut lines' : crossed[0].label + ' cut line'}</span>` : ''}
+        </td></tr>`;
+    }).join('');
+    preview.hidden = false;
+    preview.scrollTop = 0;
+    const destination = body.querySelector('.board-move-destination');
+    preview.scrollTop = Math.max(0, destination.getBoundingClientRect().bottom - preview.getBoundingClientRect().bottom);
+    const shiftedPosition = to + (to < from ? 2 : 0);
+    announcement.textContent = `${memberName(candidate.name)} moves to position ${to + 1}. ${memberName(occupant.name)} shifts to position ${shiftedPosition}. Statement changes: ${changedCount}. Candidates crossing a cut line: ${crossingCount}.`;
+  }
+
+  function openBoardPlacement(key) {
+    const rows = M.rows(state);
+    const order = proposedOrder(rows);
+    const index = order?.findIndex(row => row.key === key) ?? -1;
+    const dialog = document.getElementById('board-move-dialog');
+    if (!dialog || activeBoard || state.locked || !stats(rows).complete || index < 0) return;
+    const fallback = M.placement(index, state.config);
+    const override = state.boardPlacements?.[key];
+    dialog.innerHTML = `<form id="board-placement-form" data-board-key="${esc(key)}">
+      <h2 id="board-move-title">Change promotion statement for ${esc(memberName(order[index].name))}</h2>
+      <p>Board position ${index + 1} · Default statement ${fallback}</p>
+      <label>Recommended promotion statement<select name="placement" autofocus><option value="">By board order · ${fallback}</option>${promotionRecommendations.filter(value => value !== fallback || value === override?.placement).map(value =>
+        `<option ${value === override?.placement ? 'selected' : ''}>${value}</option>`).join('')}</select></label>
+      <label class="board-placement-comment" ${override ? '' : 'hidden'}>Comment for the Commander<textarea name="comment" rows="4" maxlength="4000" ${override ? 'required' : 'disabled'} placeholder="Explain why the board recommends this placement.">${esc(override?.comment)}</textarea></label>
+      <p class="board-move-error" role="alert"></p>
+      <div class="board-move-actions"><button type="button" class="secondary" data-action="cancel-board-move">Cancel</button><button type="submit" class="primary">Save statement</button></div>
+      </form>`;
+    dialog.showModal();
   }
 
   let feedbackMember, showFeedbackCohort = false, exportingFeedback = false;
@@ -570,8 +819,7 @@
   });
 
   const promotionRecommendations = ['Promote Now', 'Must Promote', 'Promote', 'Not Ready Now'];
-  const defaultRecommendation = (index, { pn, mp }) =>
-    index < pn ? 'Promote Now' : index < pn + mp ? 'Must Promote' : 'Promote';
+  const defaultRecommendation = M.placement;
   const commandRecommendation = (record, key, index, allocations) =>
     record.recommendations?.[key] || defaultRecommendation(index, allocations);
 
@@ -602,6 +850,9 @@
 
   function commanderReview(rows) {
     const readiness = stats(rows);
+    if (activeBoard && state.locked && !state.commander) {
+      return nextBoardStep(rows, readiness) + boardTalkingPoints(rows, state.locked.adjustments, state.locked.placements);
+    }
     if (!state.locked || (activeBoard ? !state.commander : !readiness.complete)) return nextBoardStep(rows, readiness);
     const board = state.locked.order;
     const decision = state.commander;
@@ -609,11 +860,19 @@
     const order = decision?.order || draft.order;
     const allocations = decision?.allocations || state.locked.allocations || state.config;
     const { pn, mp } = allocations;
-    const allocationSummary = commandAllocationSummary(decision || draft, allocations);
+    const boardPlacements = placementValues(state.locked.placements);
+    const choices = draft.placementChoices || draft.recommendations || {};
+    const allocationSummary = commandAllocationSummary(decision || {
+      order, recommendations: { ...boardPlacements, ...choices },
+    }, allocations);
     const recommendationField = (key, name, index) => {
       if (decision) return esc(commandRecommendation(decision, key, index, allocations));
-      const override = draft.recommendations?.[key];
-      return `<select name="${esc('recommendation:' + key)}" aria-label="${esc('Promotion recommendation for ' + name)}"><option value="">By FD rank · ${defaultRecommendation(index, allocations)}</option>${promotionRecommendations.map(option => `<option ${option === override ? 'selected' : ''}>${option}</option>`).join('')}</select>`;
+      const choice = choices[key];
+      const byRank = `By FD rank · ${defaultRecommendation(index, allocations)}`;
+      return `<select name="${esc('recommendation:' + key)}" aria-label="${esc('Promotion recommendation for ' + name)}">
+        <option value="">${boardPlacements[key] ? `Board recommended · ${esc(boardPlacements[key])}` : byRank}</option>
+        ${boardPlacements[key] ? `<option value="by-rank" ${choice === null ? 'selected' : ''}>${byRank}</option>` : ''}
+        ${promotionRecommendations.map(option => `<option ${option === choice ? 'selected' : ''}>${option}</option>`).join('')}</select>`;
     };
     const cutLine = rank => {
       if (pn > 0 && rank === pn) return '<tr class="cut"><td colspan="8">Promote Now cut line (FD rank reference)</td></tr>';
@@ -628,7 +887,7 @@
       if (decision) return comment ? `<p class="command-comment">${esc(comment)}</p>` : '';
       return `<textarea class="command-comment" rows="2" name="${esc('leadership-comment:' + key)}" aria-label="${esc('Leadership comment for ' + name)}" placeholder="Strengths and next steps">${esc(comment)}</textarea>`;
     };
-    return `<section class="table-card command-review${decision ? ' final-order' : ''}"><div class="section-head"><div>${decision ? `<p class="eyebrow">${esc(state.config.title)} · Commander decision</p>` : ''}<h2>${decision ? 'Final force distribution' : 'Commander review'}</h2><p>${decision ? `Recorded for ${esc(decision.name)} · ${esc(date(decision.at))} · ${allocationSummary.label}` : 'Select a member to read the board’s feedback. Use Commander FD rank to reorder. Manual promotion recommendations stay with the member.'}</p></div></div>
+    return boardTalkingPoints(rows, state.locked.adjustments, state.locked.placements) + `<section class="table-card command-review${decision ? ' final-order' : ''}"><div class="section-head"><div>${decision ? `<p class="eyebrow">${esc(state.config.title)} · Commander decision</p>` : ''}<h2>${decision ? 'Final force distribution' : 'Commander review'}</h2><p>${decision ? `Recorded for ${esc(decision.name)} · ${esc(date(decision.at))} · ${allocationSummary.label}` : 'Select a member to read the board’s feedback. Use Commander FD rank to reorder. Manual promotion recommendations stay with the member.'}</p></div></div>
       <form id="command-form"><div class="ranking-controls command-filters"><label class="filter-search">Find a candidate<input id="command-search" type="search" value="${esc(commandSearch)}" placeholder="Search by name"></label><span id="command-match-count" class="table-count" role="status"></span></div><div class="table-scroll"><table><thead><tr><th>Member</th><th>Board average</th><th>Chief score</th><th>Commander score</th><th>Board FD rank</th><th>${decision ? 'Final FD rank' : 'Commander FD rank'}</th><th>Promotion recommendation</th><th>Leadership comment</th></tr></thead><tbody>${order.map((key, index) => {
         const boardIndex = board.findIndex(row => row.key === key);
         const name = rows.find(row => row.key === key)?.name || key;
@@ -648,13 +907,30 @@
     const comments = Object.fromEntries(order.map(key => [key, {
       Leadership: String(fields.get('leadership-comment:' + key) || '').trim(),
     }]));
-    const recommendations = Object.fromEntries(order
-      .map(key => [key, fields.get('recommendation:' + key)])
-      .filter(([, value]) => promotionRecommendations.includes(value)));
-    return { order, scores, comments, recommendations, name: String(fields.get('commander-name') || '').trim(), note: state.commandDraft?.note || '' };
+    const placementChoices = Object.fromEntries(order.flatMap(key => {
+      const choice = fields.get('recommendation:' + key);
+      if (choice === 'by-rank') return [[key, null]];
+      return promotionRecommendations.includes(choice) ? [[key, choice]] : [];
+    }));
+    const recommendations = { ...placementValues(state.locked.placements), ...placementChoices };
+    return { order, scores, comments, recommendations, placementChoices, name: String(fields.get('commander-name') || '').trim(), note: state.commandDraft?.note || '' };
   }
 
   app.addEventListener('change', async e => {
+    const moveForm = e.target.closest('#board-move-form');
+    if (moveForm && e.target.name === 'position') {
+      previewBoardMove(moveForm);
+      return;
+    }
+    const placementForm = e.target.closest('#board-placement-form');
+    if (placementForm && e.target.name === 'placement') {
+      const comment = placementForm.elements.comment;
+      comment.required = Boolean(e.target.value);
+      comment.disabled = !comment.required;
+      placementForm.querySelector('.board-placement-comment').hidden = !comment.required;
+      placementForm.querySelector('.board-move-error').textContent = '';
+      return;
+    }
     const form = e.target.closest('#command-form');
     if (activeBoard || !form || !state.locked || state.commander) return;
     const draft = captureCommand(form);
@@ -705,6 +981,80 @@
 
   app.addEventListener('submit', async e => {
     if (activeBoard) { e.preventDefault(); return; }
+    if (e.target.id === 'board-move-form') {
+      e.preventDefault();
+      if (state.locked || tab !== 'briefing') return;
+      const rows = M.rows(state), order = proposedOrder(rows);
+      const key = e.target.dataset.boardKey;
+      const fields = new FormData(e.target);
+      const move = {
+        key,
+        from: (order?.findIndex(row => row.key === key) ?? -1) + 1,
+        to: Number(fields.get('position')),
+        comment: String(fields.get('comment') || '').trim(),
+      };
+      const error = e.target.querySelector('.board-move-error');
+      if (!move.comment) {
+        error.textContent = 'Enter a comment explaining the move.';
+        e.target.elements.comment.focus();
+        return;
+      }
+      const moves = [...(state.boardMoves ?? []), move];
+      const after = M.recommendation(rows, moves);
+      if (!order || !stats(rows).complete || !after) {
+        error.textContent = 'Choose a different position on a board with all score issues resolved.';
+        return;
+      }
+      state.boardMoves = moves;
+      event('Board position changed', { key, comment: move.comment, memberChanges: boardOrderChanges(order, after, state.boardPlacements ?? {}) });
+      e.target.closest('dialog').close();
+      const saved = save();
+      toast('Board position updated. Comment saved for the Commander.');
+      [...app.querySelectorAll('[data-board-key]')].find(button => button.dataset.boardKey === key)?.focus();
+      await saved;
+      return;
+    }
+    if (e.target.id === 'board-placement-form') {
+      e.preventDefault();
+      if (state.locked || tab !== 'briefing') return;
+      const rows = M.rows(state), order = proposedOrder(rows);
+      const key = e.target.dataset.boardKey;
+      if (!stats(rows).complete || !order?.some(row => row.key === key)) return;
+      const placement = e.target.elements.placement.value;
+      const comment = e.target.elements.comment.value.trim();
+      if (placement && !promotionRecommendations.includes(placement)) return;
+      if (placement && !comment) {
+        e.target.querySelector('.board-move-error').textContent = 'Enter a comment explaining the placement.';
+        e.target.elements.comment.focus();
+        return;
+      }
+      const before = state.boardPlacements ?? {};
+      const previous = before[key];
+      const index = order.findIndex(row => row.key === key);
+      const updated = { ...before };
+      if (placement) updated[key] = { placement, comment };
+      else delete updated[key];
+      if (placement !== (previous?.placement || '') || (placement && comment !== previous?.comment)) {
+        const type = !placement ? 'Board promotion statement reset to board order'
+          : previous?.placement === placement ? 'Board promotion statement comment revised' : 'Board promotion statement changed';
+        event(type, {
+          key,
+          comment: placement ? comment : '',
+          memberChanges: [{
+            key, fromRank: index + 1, toRank: index + 1,
+            fromStatement: boardPlacementAt(key, index, before, state.config),
+            toStatement: boardPlacementAt(key, index, updated, state.config),
+          }],
+        });
+      }
+      state.boardPlacements = updated;
+      e.target.closest('dialog').close();
+      const saved = save();
+      toast(placement ? 'Recommended placement saved with the board’s comment.' : 'Placement follows the board order.');
+      [...app.querySelectorAll('[data-action="change-board-placement"]')].find(button => button.dataset.boardKey === key)?.focus();
+      await saved;
+      return;
+    }
     if (e.target.id === 'command-form' && state.locked && !state.commander) {
       e.preventDefault();
       const decision = captureCommand(e.target);
@@ -712,7 +1062,7 @@
       const { pn, mp } = state.locked.allocations || state.config;
       if (commandAllocationSummary(decision, { pn, mp }).overAllocated) return toast('Reduce the Promote Now or Must Promote recommendations to fit the allocations.');
       state.commander = { ...decision, at: now(), allocations: { pn, mp } };
-      event('Final FD order recorded', { commanderDecision: state.commander, reason: decision.note || decision.name });
+      event('Final FD order recorded', { recommendation: state.locked, commanderDecision: state.commander, reason: decision.note || decision.name });
       await save();
       render();
       return;
@@ -799,11 +1149,75 @@
       invalidateLock(); event('Grader meeting revision undone', { key: selected, grader, before: { [selected]: old.score }, score: old.originalScore, reason: old.reason });
       await save(); render();
     }
+    if (action === 'move-board-member') {
+      openBoardMove(e.target.closest('[data-board-key]').dataset.boardKey);
+    }
+    if (action === 'change-board-placement') openBoardPlacement(e.target.closest('[data-board-key]').dataset.boardKey);
+    if (action === 'cancel-board-move') document.getElementById('board-move-dialog')?.close();
+    if (action === 'undo-board-move' && !state.locked && state.boardMoves?.length) {
+      const rows = M.rows(state);
+      const before = proposedOrder(rows);
+      const move = state.boardMoves.pop();
+      const after = proposedOrder(rows);
+      if (before && after) event('Board move undone', {
+        key: move.key, memberChanges: boardOrderChanges(before, after, state.boardPlacements ?? {}),
+      });
+      const saved = save();
+      toast('Last board move undone.');
+      (app.querySelector('[data-action="undo-board-move"]') || app.querySelector('[data-action="move-board-member"]'))?.focus();
+      await saved;
+    }
+    if (action === 'reopen-recommendation' && tab === 'briefing' && state.locked && !state.commander) {
+      const recommendation = state.locked;
+      const moves = recommendation.adjustments ?? [];
+      const order = M.recommendation(M.rows(state), moves);
+      if (!order || order.some((row, index) => row.key !== recommendation.order[index]?.key)) {
+        return toast('This recorded order cannot be reopened because it does not match the board’s saved moves.');
+      }
+      const draft = state.commandDraft;
+      const draftWasReordered = draft?.order.some((key, index) => key !== recommendation.order[index].key);
+      if (draftWasReordered && !window.confirm('Reopen the board recommendation? Commander review will start from the new board order when you record it again. Saved Commander scores, comments, and individual promotion selections will carry forward.')) return;
+      event('Board order reopened', {
+        recommendation, previousCommanderDraftOrder: draftWasReordered ? draft.order : undefined,
+        reason: 'The board reopened its recommendation for editing.',
+      });
+      state.boardMoves = [...moves];
+      state.boardPlacements = { ...recommendation.placements };
+      state.locked = null;
+      const saved = save();
+      toast('Board recommendation reopened. Record it again when it is ready for the Commander.');
+      app.querySelector('[data-action="move-board-member"]')?.focus();
+      await saved;
+    }
     if (action === 'lock') {
+      if (state.locked || tab !== 'briefing') return;
       const rows = M.rows(state), s = stats(rows);
       if (!s.complete) return toast('Confirm the voter and MEL rosters and resolve open splits, ties, and missing scores first.');
-      state.locked = { at: now(), allocations: { pn: state.config.pn, mp: state.config.mp }, order: rows.map(r => ({ key: r.key, score: r.rankingScore, placement: r.placement })) };
-      event('Board order recorded', { reason: `${rows.length} packages; ${state.config.pn} PN; ${state.config.mp} MP` }); await save(); tab = 'command'; render();
+      const order = proposedOrder(rows);
+      if (!order) return toast('Undo the invalid draft moves before recording the recommendation.');
+      const { pn, mp } = state.config;
+      const placements = state.boardPlacements ?? {};
+      const keys = order.map(row => row.key);
+      if (commandAllocationSummary({ order: keys, recommendations: placementValues(placements) }, { pn, mp }).overAllocated) {
+        return toast('Reduce the board’s Promote Now or Must Promote recommendations to fit the allocations.');
+      }
+      state.locked = {
+        at: now(), allocations: { pn, mp }, adjustments: state.boardMoves ?? [], placements,
+        order: order.map((row, index) => ({ key: row.key, score: row.rankingScore, placement: boardPlacementAt(row.key, index, placements, { pn, mp }) })),
+      };
+      if (state.commandDraft) {
+        const choices = state.commandDraft.placementChoices || state.commandDraft.recommendations || {};
+        state.commandDraft = { ...state.commandDraft, order: keys, placementChoices: choices,
+          recommendations: { ...placementValues(placements), ...choices } };
+      }
+      delete state.boardMoves;
+      delete state.boardPlacements;
+      event('Board order recorded', { recommendation: state.locked, reason: `${rows.length} packages; ${pn} PN; ${mp} MP` });
+      const saved = save();
+      tab = 'command';
+      render();
+      app.querySelector('[data-tab="command"]')?.focus();
+      await saved;
     }
     if (action === 'edit-command' && state.commander) {
       state.commandDraft = state.commander;
@@ -912,7 +1326,8 @@
         const report = M.validate(raw);
         return [report.grader, report];
       }));
-      const keys = new Set(M.rows(record).map(row => row.key));
+      const scoreOrder = M.rows(record);
+      const keys = new Set(scoreOrder.map(row => row.key));
       const validOrder = order => keys.size > 0 && Array.isArray(order) && order.length === keys.size &&
         new Set(order).size === keys.size && order.every(key => keys.has(key));
       if ((record.locked && (!Array.isArray(record.locked.order) ||
@@ -921,8 +1336,30 @@
           (record.locked.allocations && !allocations(record.locked.allocations)))) ||
           (record.commander && (!record.locked || !validOrder(record.commander.order) || !object(record.commander.scores) ||
           (record.commander.allocations && !allocations(record.commander.allocations)))) ||
-          (record.commandDraft && (!record.locked || !validOrder(record.commandDraft.order) || !object(record.commandDraft.scores)))) {
+          (record.commandDraft && (!validOrder(record.commandDraft.order) || !object(record.commandDraft.scores)))) {
         throw Error('The archive contains an incomplete board order.');
+      }
+      if (record.boardMoves != null && (record.locked || !M.recommendation(scoreOrder, record.boardMoves))) {
+        throw Error('The archive contains invalid draft board moves.');
+      }
+      if (record.locked?.adjustments != null) {
+        const recommended = M.recommendation(scoreOrder, record.locked.adjustments);
+        if (!recommended || recommended.some((row, index) => row.key !== record.locked.order[index].key)) {
+          throw Error('The archive board adjustments do not match the recorded recommendation.');
+        }
+      }
+      const validPlacements = placements => object(placements) && Object.entries(placements).every(([key, override]) =>
+        keys.has(key) && promotionRecommendations.includes(override?.placement) && typeof override.comment === 'string' && override.comment.trim());
+      if (record.boardPlacements != null && (record.locked || !validPlacements(record.boardPlacements))) {
+        throw Error('The archive contains invalid draft board placements.');
+      }
+      if (record.locked?.placements != null) {
+        const { order, placements } = record.locked;
+        const limits = record.locked.allocations || record.config;
+        if (!validPlacements(placements) || order.some((row, i) => row.placement !== (placements[row.key]?.placement || M.placement(i, limits))) ||
+            commandAllocationSummary({ order: order.map(row => row.key), recommendations: placementValues(placements) }, limits).overAllocated) {
+          throw Error('The archive contains invalid recorded board placements.');
+        }
       }
       regradeWindow?.close();
       activeBoard = { ...(activeBoard || { state, tab, feedbackMember, importErrors, candidateSearch, attentionOnly, commandSearch }), filename: file.name };

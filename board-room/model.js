@@ -99,10 +99,39 @@
     for (let i = 0; i < output.length; i++) {
       const row = output[i];
       row.rank = i + 1;
-      row.placement = i < pn ? 'Promote Now' : i < pn + mp ? 'Must Promote' : 'Promote';
+      row.placement = placement(i, { pn, mp });
       row.cutTie = [pn, pn + mp].some(c => c > 0 && c < output.length && (i === c - 1 || i === c) && output[c - 1].rankingScore === output[c].rankingScore);
     }
     return output;
+  }
+
+  function placement(index, { pn, mp }) {
+    return index < pn ? 'Promote Now' : index < pn + mp ? 'Must Promote' : 'Promote';
+  }
+
+  function boardMoveComment(move) {
+    if (typeof move?.comment === 'string') return move.comment.trim();
+    // Earlier backups stored the reason and talking points separately.
+    const legacy = [move?.reason, move?.talkingPoints];
+    return legacy.every(value => typeof value === 'string' && value.trim())
+      ? legacy.map(value => value.trim()).join('\n\n') : '';
+  }
+
+  // Replay deliberation moves against the score order, preserving the original rows.
+  function recommendation(rows, moves) {
+    if (!Array.isArray(moves)) return null;
+    const order = [...rows];
+    for (const move of moves) {
+      if (!move || typeof move.key !== 'string' || !Number.isInteger(move.from) || !Number.isInteger(move.to) ||
+          move.from === move.to || move.to < 1 || move.to > order.length ||
+          order[move.from - 1]?.key !== move.key ||
+          !boardMoveComment(move)) {
+        return null;
+      }
+      const [row] = order.splice(move.from - 1, 1);
+      order.splice(move.to - 1, 0, row);
+    }
+    return order;
   }
 
   function graderPatterns(rows) {
@@ -116,7 +145,7 @@
     return [...map].map(([grader, comparisons]) => ({ grader, comparisons, tendency: round(mean(comparisons.map(c => c.difference))), largestDifference: Math.max(...comparisons.map(c => Math.abs(c.difference))) })).sort((a, b) => a.grader.localeCompare(b.grader));
   }
 
-  const api = { areas, periods, scoreValues, keyOf, round, mean, valid, narrative, packageNote, validate, roster, rows, graderPatterns, splitPairs, checkRegrade };
+  const api = { areas, periods, scoreValues, keyOf, round, mean, valid, narrative, packageNote, validate, roster, rows, placement, recommendation, boardMoveComment, graderPatterns, splitPairs, checkRegrade };
   root.BoardModel = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window === 'undefined' ? globalThis : window);
